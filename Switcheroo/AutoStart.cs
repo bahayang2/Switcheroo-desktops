@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -20,7 +20,6 @@
 
 using System;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Switcheroo
@@ -36,15 +35,20 @@ namespace Switcheroo
 
             set
             {
-                var appLink = GetAppLinkPath();
-
-                if (value)
+                try
                 {
-                    CreateShortcut(appLink);
+                    var appLink = GetAppLinkPath();
+                    if (value)
+                        CreateShortcut(appLink);
+                    else
+                        File.Delete(appLink);
                 }
-                else if (IsEnabled)
+                catch (Exception ex)
                 {
-                    DeleteShortcut(appLink);
+                    Console.WriteLine($"[ERROR] Exception updating auto-start: {ex.Message}");
+                    throw new AutoStartException(value
+                        ? "It was not possible to create the shortcut to Switcheroo in the startup folder"
+                        : "It was not possible to delete the shortcut to Switcheroo in the startup folder");
                 }
             }
         }
@@ -64,59 +68,38 @@ namespace Switcheroo
 
         private static string GetAppLinkPath()
         {
-            var appDataStart =
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    @"Microsoft\Windows\Start Menu\Programs\Startup");
-            var appLink = Path.Combine(appDataStart, "Switcheroo.lnk");
-            return appLink;
-        }
-
-        private static void DeleteShortcut(string appLink)
-        {
-            try
-            {
-                File.Delete(appLink);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[ERROR] Exception disabling auto-start: {ex.Message}");
-                throw new AutoStartException(
-                    "It was not possible to delete the shortcut to Switcheroo in the startup folder");
-            }
+            var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup,
+                Environment.SpecialFolderOption.DoNotVerify);
+            if (!Path.IsPathRooted(startup))
+                throw new IOException("Windows did not provide a startup folder.");
+            return Path.Combine(startup, "Switcheroo.lnk");
         }
 
         private static void CreateShortcut(string appLink)
         {
+            var executable = Program.ExecutablePath;
+            Directory.CreateDirectory(Path.GetDirectoryName(appLink));
+
+            // Windows Script Host Shell Object
+            var t = Type.GetTypeFromCLSID(new Guid("72C24DD5-D70A-438B-8A42-98424B88AFB8"));
+            dynamic shell = Activator.CreateInstance(t);
             try
             {
-                var exeLocation = Assembly.GetEntryAssembly().Location;
-
-                //Windows Script Host Shell Object
-                var t = Type.GetTypeFromCLSID(new Guid("72C24DD5-D70A-438B-8A42-98424B88AFB8"));
-                dynamic shell = Activator.CreateInstance(t);
+                var lnk = shell.CreateShortcut(appLink);
                 try
                 {
-                    var lnk = shell.CreateShortcut(appLink);
-                    try
-                    {
-                        lnk.TargetPath = exeLocation;
-                        lnk.Save();
-                    }
-                    finally
-                    {
-                        Marshal.FinalReleaseComObject(lnk);
-                    }
+                    lnk.TargetPath = executable;
+                    lnk.WorkingDirectory = Path.GetDirectoryName(executable);
+                    lnk.Save();
                 }
                 finally
                 {
-                    Marshal.FinalReleaseComObject(shell);
+                    Marshal.FinalReleaseComObject(lnk);
                 }
             }
-            catch (Exception ex)
+            finally
             {
-                Console.WriteLine($"[ERROR] Exception enabling auto-start: {ex.Message}");
-                throw new AutoStartException(
-                    "It was not possible to create a shortcut to Switcheroo in the startup folder");
+                Marshal.FinalReleaseComObject(shell);
             }
         }
     }

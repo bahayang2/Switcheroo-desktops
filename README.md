@@ -17,6 +17,10 @@ Switcheroo++ is a fork of [Regin Larsen's Switcheroo](https://github.com/kvakulo
 
 **[Download Switcheroo here](https://github.com/angeldgm/Switcheroo-desktops/releases)**
 
+The Windows x64 installer and portable ZIP both include the .NET runtime. To
+use the portable build, extract the entire ZIP before running `switcheroo.exe`;
+keep its supporting files and folders together.
+
 ## Usage
 
 Action                         | Shortcut          | Remarks
@@ -202,11 +206,30 @@ Pull requests are greatly appreciated. If you plan a larger feature, then please
 How to build
 ------------
 
-```
-nuget.exe restore Switcheroo.sln
-msbuild.exe Switcheroo.sln /p:Configuration=Release
+On Windows, install the .NET 11 SDK specified in `global.json`. From the
+repository root, build the full solution and run the unit tests:
+
+```powershell
+dotnet build .\Switcheroo.sln -c Release
+dotnet test .\Switcheroo.sln -c Release --no-build
 ```
 
+See [Windows integration probes](tests/README.md) for checks that require an
+interactive desktop.
+
+Use Windows PowerShell 5.1 or newer to build both self-contained `win-x64`
+packages. The script uses the bundled Unicode Inno Setup 5.5.4 compiler; no
+separate Inno Setup installation is needed.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Installer\Build.ps1
+```
+
+The script writes `Installer\Output\switcheroo-portable.zip` and
+`Installer\Output\switcheroo-setup.exe`. It uses the project version by default.
+To override the version, add `-Version 1.2.3.4` to the command. Release CI
+supplies its four-part build version and renames these files to
+`Switcheroo-Portable-<version>.zip` and `Switcheroo-Installer-<version>.exe`.
 
 License
 -------

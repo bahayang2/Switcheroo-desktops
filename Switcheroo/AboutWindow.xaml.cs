@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -39,7 +39,7 @@ namespace Switcheroo
             if (hyperlink == null) return;
 
             var navigateUri = hyperlink.NavigateUri.ToString();
-            Process.Start(new ProcessStartInfo(navigateUri));
+            Process.Start(new ProcessStartInfo(navigateUri) { UseShellExecute = true });
             e.Handled = true;
         }
 

@@ -22,14 +22,17 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Setup MSBuild
-        uses: microsoft/setup-msbuild@v3
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
 
-      - name: Setup NuGet
-        uses: nuget/setup-nuget@v4
-
-      - name: Restore NuGet packages
-        run: nuget restore Switcheroo.sln
+      - name: Build and test the Windows solution
+        shell: pwsh
+        run: |
+          dotnet build .\Switcheroo.sln -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test .\Switcheroo.sln -c Release --no-build
 
       - name: Determine version
         id: ver
@@ -76,20 +79,9 @@ jobs:
           "LAST_TAG=$lastTag"          | Out-File $env:GITHUB_ENV -Append -Encoding utf8
         shell: pwsh
       
-      - name: Update AssemblyInfo # Ensure that generated releases have correct version numbers
-        run: |
-          $version = "${{ env.ASM_VERSION }}"
-          $files = Get-ChildItem -Path . -Filter "AssemblyInfo.cs" -Recurse
-          foreach ($file in $files) {
-            (Get-Content $file.FullName) |
-            ForEach-Object { $_ -replace 'AssemblyVersion\(".*"\)', "AssemblyVersion(""$version"")" } |
-            ForEach-Object { $_ -replace 'AssemblyFileVersion\(".*"\)', "AssemblyFileVersion(""$version"")" } |
-            Set-Content $file.FullName
-          }
+      - name: Build Windows x64 packages
         shell: pwsh
-
-      - name: Build Installers
-        run: msbuild Installer\Build.xml /t:Main /p:Configuration=Release /p:Platform="AnyCPU"
+        run: .\Installer\Build.ps1 -Version $env:ASM_VERSION
 
       - name: Find last tag
         id: lasttag

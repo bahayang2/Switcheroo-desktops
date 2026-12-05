@@ -476,7 +476,7 @@ namespace Switcheroo
             }
         }
 
-        private static void ValidateValue(SettingsProperty property, string text)
+        internal static void ValidateValue(SettingsProperty property, string text)
         {
             try
             {

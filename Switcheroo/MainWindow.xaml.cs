@@ -25,7 +25,6 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
 using System.IO;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -47,7 +46,7 @@ using Switcheroo.Properties;
 using System.Windows.Input;
 using System.Windows.Automation.Peers;
 using Application = System.Windows.Application;
-using MenuItem = System.Windows.Forms.MenuItem;
+using MatchType = Switcheroo.Core.Highlighting.MatchType;
 using MessageBox = System.Windows.MessageBox;
 using NotifyIcon = System.Windows.Forms.NotifyIcon;
 
@@ -299,23 +298,34 @@ namespace Switcheroo
         {
             var icon = new System.Drawing.Icon(Properties.Resources.icon, System.Windows.Forms.SystemInformation.SmallIconSize);
 
-            var runOnStartupMenuItem = new MenuItem("Run on &Startup", (s, e) => RunOnStartup(s as MenuItem))
+            var runOnStartupMenuItem = new ToolStripMenuItem("Run on &Startup")
             {
                 Checked = new AutoStart().IsEnabled
             };
+            runOnStartupMenuItem.Click += (s, e) => RunOnStartup(runOnStartupMenuItem);
 
+            var menu = new ContextMenuStrip();
+            menu.Opening += (s, e) => runOnStartupMenuItem.Checked = new AutoStart().IsEnabled;
+            menu.Items.AddRange(new ToolStripItem[]
+            {
+                new ToolStripMenuItem("&Options", null, (s, e) => Options()),
+                runOnStartupMenuItem,
+                new ToolStripMenuItem("&About", null, (s, e) => About()),
+                new ToolStripMenuItem("E&xit", null, (s, e) => Quit())
+            });
             _notifyIcon = new NotifyIcon
             {
                 Text = "Switcheroo",
                 Icon = icon,
-                Visible = true,
-                ContextMenu = new System.Windows.Forms.ContextMenu(new[]
-                {
-                    new MenuItem("&Options", (s, e) => Options()),
-                    runOnStartupMenuItem,
-                    new MenuItem("&About", (s, e) => About()),
-                    new MenuItem("E&xit", (s, e) => Quit())
-                })
+                ContextMenuStrip = menu,
+                Visible = true
+            };
+            Closed += (s, e) =>
+            {
+                _notifyIcon.Dispose();
+                _notifyIcon = null;
+                menu.Dispose();
+                icon.Dispose();
             };
         }
 
@@ -328,19 +338,20 @@ namespace Switcheroo
             };
         }
 
-        private static void RunOnStartup(MenuItem menuItem)
+        private static void RunOnStartup(ToolStripMenuItem menuItem)
         {
+            var autoStart = new AutoStart();
             try
             {
-                var autoStart = new AutoStart
-                {
-                    IsEnabled = !menuItem.Checked
-                };
-                menuItem.Checked = autoStart.IsEnabled;
+                autoStart.IsEnabled = !autoStart.IsEnabled;
             }
             catch (AutoStartException e)
             {
                 MessageBox.Show(e.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                menuItem.Checked = autoStart.IsEnabled;
             }
         }
 
@@ -1023,8 +1034,6 @@ namespace Switcheroo
         /// </summary>
         private void Quit()
         {
-            _notifyIcon.Dispose();
-            _notifyIcon = null;
             _hotkey.Dispose();
             Application.Current.Shutdown();
         }
@@ -1817,8 +1826,7 @@ namespace Switcheroo
                 try
                 {
                     // Get logo path from exe directory
-                    var exeDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-                    var logoPath = Path.Combine(exeDirectory, "logo_toast.png");
+                    var logoPath = Path.Combine(AppContext.BaseDirectory, "logo_toast.png");
 
                     // Toast notifications don't work with network/UNC paths
                     // Check if we're running from a network path and copy to temp if needed

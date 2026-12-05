@@ -1,8 +1,8 @@
 /*
- * ManagedWinapi - A collection of .NET components that wrap PInvoke calls to 
+ * ManagedWinapi - A collection of .NET components that wrap PInvoke calls to
  * access native API by managed code. http://mwinapi.sourceforge.net/
  * Copyright (C) 2006 Michael Schierl
- * 
+ *
  * This library is free software; you can redistribute it and/or
  * modify it under the terms of the GNU Lesser General Public
  * License as published by the Free Software Foundation; either
@@ -11,7 +11,7 @@
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
  * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
  * Lesser General Public License for more details.
- * 
+ *
  * You should have received a copy of the GNU Lesser General Public
  * License along with this library; see the file COPYING. if not, visit
  * http://www.gnu.org/licenses/lgpl.html or write to the Free Software
@@ -25,7 +25,7 @@ namespace ManagedWinapi
 {
 
     /// <summary>
-    /// Utility class to escape literal strings so that they can be used 
+    /// Utility class to escape literal strings so that they can be used
     /// for the <see cref="System.Windows.Forms.SendKeys"/> class.
     /// </summary>
     public class SendKeysEscaper
@@ -34,27 +34,27 @@ namespace ManagedWinapi
         /// <summary>
         /// Specifies if a character needs to be escaped.
         /// </summary>
-        private enum EscapableState { 
-            
+        private enum EscapableState {
+
             /// <summary>
             /// The character cannot be used at all with SendKeys.
             /// </summary>
-            NOT_AT_ALL, 
-            
+            NOT_AT_ALL,
+
             /// <summary>
             /// The character must be escaped by putting it into braces
             /// </summary>
-            BRACED_ONLY, 
-            
+            BRACED_ONLY,
+
             /// <summary>
             /// The character may not be escaped by putting it into braces
             /// </summary>
-            UNBRACED_ONLY, 
-            
+            UNBRACED_ONLY,
+
             /// <summary>
             /// Both ways are okay.
             /// </summary>
-            ALWAYS 
+            ALWAYS
         }
 
         private static SendKeysEscaper _instance;
@@ -79,7 +79,7 @@ namespace ManagedWinapi
             {
                 lookupTable[i] = EscapableState.ALWAYS;
             }
-            foreach (char c in "%()+^`{}~´")
+            foreach (char c in "%()+^`{}~Â´")
             {
                 lookupTable[c] = EscapableState.BRACED_ONLY;
             }
@@ -92,12 +92,12 @@ namespace ManagedWinapi
             lookupTable[133] = EscapableState.UNBRACED_ONLY;
             lookupTable[160] = EscapableState.UNBRACED_ONLY;
             for (int i = 0; i < 9; i++)
-            {  
-               lookupTable[i] = EscapableState.NOT_AT_ALL; 
+            {
+               lookupTable[i] = EscapableState.NOT_AT_ALL;
             }
             for (int i = 14; i < 30; i++)
 			{
-               lookupTable[i] = EscapableState.NOT_AT_ALL; 
+               lookupTable[i] = EscapableState.NOT_AT_ALL;
 			}
             lookupTable[127] = EscapableState.NOT_AT_ALL;
         }

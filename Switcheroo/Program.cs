@@ -21,7 +21,7 @@
 using System;
 using System.Configuration;
 using System.Diagnostics;
-using System.Reflection;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Threading;
@@ -59,6 +59,19 @@ namespace Switcheroo
 
         public const string AppId = "github.com.coezbek.switcheroo";
 
+        internal static string ExecutablePath
+        {
+            get
+            {
+                var path = System.Windows.Forms.Application.ExecutablePath;
+                if (!Path.IsPathRooted(path) ||
+                    !string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(Path.GetFileName(path), "dotnet.exe", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Start Switcheroo using its executable, not the .NET host.");
+                return path;
+            }
+        }
+
         [DllImport("shell32.dll", SetLastError = true)]
         private static extern void SetCurrentProcessExplicitAppUserModelID([MarshalAs(UnmanagedType.LPWStr)] string AppID);
 
@@ -83,8 +96,18 @@ namespace Switcheroo
                 return false;
             }, true);
 #endif
-            RunAsAdministratorIfConfigured();
+#if PORTABLE
+            var portable = MakePortable(Settings.Default);
+            // Recovery may load an older backup: don't use it to request elevation.
+            if (portable.WriteBlockReason == null && TryRestartAsAdministrator())
+                return;
+#else
+            InstalledSettingsMigration.TryMigrate(ExecutablePath);
+            if (TryRestartAsAdministrator())
+                return;
+#endif
 
+            // Start the elevated process before creating the mutex: UAC can launch it as another user.
             using (var mutex = new Mutex(false, mutex_id))
             {
                 var hasHandle = false;
@@ -97,12 +120,8 @@ namespace Switcheroo
                     }
                     catch (AbandonedMutexException)
                     {
-                        // Log the fact the mutex was abandoned in another process, it will still get aquired
+                        hasHandle = true; // WaitOne grants ownership even when it reports abandonment.
                     }
-
-#if PORTABLE
-                    MakePortable(Settings.Default);
-#endif
 
                     MigrateUserSettings();
 
@@ -134,37 +153,46 @@ namespace Switcheroo
             }
         }
 
-        private static void RunAsAdministratorIfConfigured()
+        private static bool TryRestartAsAdministrator()
         {
-            if (RunAsAdminRequested() && !IsRunAsAdmin())
-            {
-                ProcessStartInfo proc = new ProcessStartInfo
-                {
-                    UseShellExecute = true,
-                    WorkingDirectory = Environment.CurrentDirectory,
-                    FileName = Assembly.GetEntryAssembly().CodeBase,
-                    Verb = "runas"
-                };
+            if (!Settings.Default.RunAsAdmin || IsRunAsAdmin())
+                return false;
 
-                Process.Start(proc);
-                Environment.Exit(0);
+            var executable = ExecutablePath;
+            var startInfo = new ProcessStartInfo
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(executable),
+                FileName = executable,
+                Verb = "runas"
+            };
+
+            try
+            {
+                using (Process.Start(startInfo)) { }
+                return true;
+            }
+            catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED
+            {
+                return false; // Let the user open Options and turn off Run as Administrator.
             }
         }
 
-        private static bool RunAsAdminRequested()
+        private static PortableSettingsProvider MakePortable(ApplicationSettingsBase settings)
         {
-            return Settings.Default.RunAsAdmin;
-        }
-
-        private static void MakePortable(ApplicationSettingsBase settings)
-        {
-            var portableSettingsProvider = new PortableSettingsProvider();
+            var portableSettingsProvider = new PortableSettingsProvider(
+                Path.ChangeExtension(ExecutablePath, ".settings"), Environment.MachineName);
+            portableSettingsProvider.Initialize(null, null);
+            var properties = settings.Properties;
+            // Upgrade and Reset enumerate this collection, not just the properties' providers.
+            settings.Providers.Clear();
             settings.Providers.Add(portableSettingsProvider);
-            foreach (SettingsProperty prop in settings.Properties)
+            foreach (SettingsProperty prop in properties)
             {
                 prop.Provider = portableSettingsProvider;
             }
             settings.Reload();
+            return portableSettingsProvider;
         }
 
         private static void MigrateUserSettings()
@@ -180,7 +208,7 @@ namespace Switcheroo
 
         private static bool IsRunAsAdmin()
         {
-            WindowsIdentity id = WindowsIdentity.GetCurrent();
+            using var id = WindowsIdentity.GetCurrent();
             WindowsPrincipal principal = new WindowsPrincipal(id);
 
             return principal.IsInRole(WindowsBuiltInRole.Administrator);

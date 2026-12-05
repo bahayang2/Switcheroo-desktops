@@ -76,6 +76,7 @@ namespace ManagedWinapi
         /// <c>HotkeyPressed</c> event instead of being handled by the active 
         /// application.
         /// </summary>
+        [DefaultValue(false)]
         public bool Enabled
         {
             get
@@ -92,6 +93,7 @@ namespace ManagedWinapi
         /// <summary>
         /// The key code of the hotkey.
         /// </summary>
+        [DefaultValue(Keys.None)]
         public Keys KeyCode
         {
             get
@@ -109,6 +111,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether the shortcut includes the Control modifier.
         /// </summary>
+        [DefaultValue(false)]
         public bool Ctrl {
             get { return _ctrl; }
             set {_ctrl = value; updateHotkey(true);}
@@ -117,6 +120,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether this shortcut includes the Alt modifier.
         /// </summary>
+        [DefaultValue(false)]
         public bool Alt {
             get { return _alt; }
             set {_alt = value; updateHotkey(true);}
@@ -125,6 +129,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether this shortcut includes the shift modifier.
         /// </summary>
+        [DefaultValue(false)]
         public bool Shift {
             get { return _shift; }
             set {_shift = value; updateHotkey(true);}
@@ -135,6 +140,7 @@ namespace ManagedWinapi
         /// is an addition by Microsoft to the keyboard layout. It is located between
         /// Control and Alt and depicts a Windows flag.
         /// </summary>
+        [DefaultValue(false)]
         public bool WindowsKey {
             get { return _windows; }
             set {_windows = value; updateHotkey(true);}

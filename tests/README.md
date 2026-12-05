@@ -1,0 +1,59 @@
+# Windows integration probes
+
+From the repository root on Windows, using the .NET 11 SDK:
+
+```powershell
+dotnet build .\tests\Switcheroo.Probes.csproj -c Release
+$probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
+& $probe settings
+& $probe panel
+& $probe alt-held-pin
+& $probe tray
+& $probe startup-link
+& $probe hook
+& $probe desktops --same-desktop
+& $probe desktops
+```
+
+The project references the production `switcheroo.dll`. It does not start
+`switcheroo.exe` or use an installed app's settings. Each desktop run creates
+and removes its own temporary settings directory. The settings probe creates
+its own fixtures; `settings --verify-deployed <path>` is an optional read-only
+check for a **copy** of a settings file.
+
+For a baseline portable settings copy already staged under `tests\obj`, verify
+the format and that the copy remains byte-identical:
+
+```powershell
+$copy = '.\tests\obj\net11-parity-legacy\switcheroo.settings'
+$before = (Get-FileHash -LiteralPath $copy).Hash
+& $probe settings --verify-deployed $copy
+if ($LASTEXITCODE -ne 0) { throw 'Legacy portable settings format validation failed' }
+if ((Get-FileHash -LiteralPath $copy).Hash -ne $before) { throw 'Settings copy changed' }
+```
+
+This checks portable format compatibility, not installed `user.config` migration.
+
+Run `panel` and `alt-held-pin` sequentially on an unlocked, interactive Windows
+desktop. Open at least three fixture windows from at least two different
+applications on the same virtual desktop. `panel` tests the real WPF layout,
+search and popup behavior; `panel --benchmark` runs the optional search timing
+probe instead.
+
+For `alt-held-pin`, the probe opens its own panel: do **not** press Alt+Tab.
+Hold left Alt, right-click a fixture row that is not already at the top, and
+click **Pin** while still holding Alt. Keep Alt held until the first `PASS`.
+Right-click the pinned fixture row and click **Unpin** while still holding Alt.
+The probe exits successfully only after both actions pass. Its diagnostic
+trace is printed to the invoking console.
+
+`tray` exercises Options, About and Exit on the probe's own tray icon, leaving
+Run on Startup untouched. `startup-link` uses the production shortcut writer
+and reads the saved target and working directory with WScript. It writes only
+to a temporary directory and expects the **probe** apphost as its target, so use
+the `.exe`, not `dotnet Switcheroo.Probes.dll`. `desktops --same-desktop` selects and switches
+between two windows owned by the probe. `desktops` requires two **existing**
+virtual desktops (otherwise exits 3 as inconclusive); it moves only its second
+fixture window, then uses the real panel's switch command to foreground it and
+return to the starting desktop. Run it only when a temporary focus and desktop
+change is acceptable. It does not create or remove desktops or close other apps.

@@ -1,0 +1,580 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+internal static class PanelBehaviorProbe
+{
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+    private static int failures;
+
+    internal static int Run(string settingsPath, bool benchmark)
+    {
+        try
+        {
+            var asm = ProbeProgram.AppAssembly;
+            var appType = asm.GetType("Switcheroo.App", true);
+            var app = (Application)Activator.CreateInstance(appType);
+            app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            appType.GetMethod("InitializeComponent").Invoke(app, null);
+            asm.GetType("Switcheroo.Theme", true).GetMethod("Apply").Invoke(null, null);
+            var type = asm.GetType("Switcheroo.MainWindow", true);
+            var window = (Window)Activator.CreateInstance(type);
+            window.ShowActivated = false;
+            window.Topmost = false;
+            Drain(window);
+            var core = Type.GetType("Switcheroo.Core.MonitorInfo, Switcheroo.Core", true);
+            var monitor = core.Assembly.GetType("Switcheroo.Core.MonitorHelper", true)
+                .GetMethod("GetMonitorFromCursor").Invoke(null, null);
+            var center = type.GetMethod("CenterWindow", Hidden, null, new[] { core }, null);
+            var desktops = ((IEnumerable)type.GetField("_desktopColumns", Hidden).GetValue(window)).Cast<object>().ToArray();
+            var columns = desktops.Select(c => (ListBox)c.GetType().GetProperty("ListBox").GetValue(c, null)).ToArray();
+            int activeIndex = Array.FindIndex(columns, c => c.Items.Count > 2);
+            if (activeIndex < 0) throw new InvalidOperationException("Need a desktop with at least three windows");
+            var list = columns[activeIndex];
+            var active = type.GetMethod("SetActiveColumn", Hidden);
+            var focus = Enum.Parse(type.GetNestedType("InitialFocus", BindingFlags.NonPublic), "NextItem");
+            active.Invoke(window, new[] { (object)activeIndex, focus, false });
+            center.Invoke(window, new[] { monitor });
+            if (benchmark)
+            {
+                BenchmarkSearch(window, list, desktops[activeIndex]);
+                app.Shutdown();
+                return 0;
+            }
+            CheckHighlightTimeout(asm);
+            CheckFormattedSearchText(asm);
+            var layoutTimer = System.Diagnostics.Stopwatch.StartNew();
+            window.Show();
+            window.Opacity = 1;
+            window.UpdateLayout();
+            Drain(window);
+            var border = (Border)window.FindName("Border");
+            double expected = (int)core.GetProperty("Height").GetValue(monitor, null) * 0.8;
+            var baseline = list.Items.Cast<object>().ToArray();
+            Console.WriteLine("OPEN rows={0} ms={1}", baseline.Length, layoutTimer.ElapsedMilliseconds);
+            CheckHeight(window, border, expected, "normal");
+            var wheel = type.GetMethod("MainWindow_PreviewMouseWheel", Hidden);
+            list.SelectedIndex = 0;
+            Wheel(window, wheel, 360);
+            Check(list.SelectedIndex == 0, "wheel stops at first item");
+            list.SelectedIndex = list.Items.Count - 1;
+            Wheel(window, wheel, -360);
+            Check(list.SelectedIndex == list.Items.Count - 1, "wheel stops at last item");
+            list.SelectedIndex = 0;
+            Wheel(window, wheel, -360);
+            Check(list.SelectedIndex > 0, "wheel advances within the list");
+            type.GetMethod("NextItem", Hidden).Invoke(window, null);
+            list.SelectedIndex = list.Items.Count - 1;
+            type.GetMethod("NextItem", Hidden).Invoke(window, null);
+            Check(list.SelectedIndex == 0, "keyboard still cycles");
+
+            var toggle = type.GetMethod("ContextMenu_PinUnpin", Hidden);
+            var search = (TextBox)window.FindName("tb");
+            var sample = list.Items.Cast<object>().Reverse().First(w =>
+                !string.IsNullOrWhiteSpace(ProcessName(w)) &&
+                !StringComparer.OrdinalIgnoreCase.Equals(ProcessName(w), ProcessName(list.Items[0])));
+            var before = list.Items.Cast<object>().ToArray();
+            list.SelectedItem = sample;
+            CheckHighlightButtons(window, list, sample);
+            CheckRenderedRows(window, list, "before Pin");
+            ToggleThroughPopup(window, list, sample);
+            Check(window.IsVisible && window.Opacity == 1 && columns.Contains(list),
+                "Pin keeps the live panel and its desktop list");
+            Check(list.Items.Cast<object>().OrderBy(Handle).SequenceEqual(before.OrderBy(Handle)),
+                "Pin preserves visible window objects");
+            var pinned = list.Items.Cast<object>().First(w => Handle(w) == Handle(sample));
+            Check(IsPinned(pinned), "Pin updates the row");
+            Check(ReferenceEquals(list.SelectedItem, sample), "Pin keeps the same selected window");
+            CheckRenderedRows(window, list, "after Pin");
+            Toggle(window, toggle, pinned);
+            var unpinned = list.Items.Cast<object>().First(w => Handle(w) == Handle(sample));
+            Check(!IsPinned(unpinned), "Unpin updates the row");
+            Check(ReferenceEquals(list.SelectedItem, sample), "Unpin keeps the same selected window");
+            CheckRenderedRows(window, list, "after Unpin");
+
+            list.SelectedItem = unpinned;
+            search.Text = ProcessName(unpinned);
+            FinishLayout(window);
+            var filtered = columns.SelectMany(c => c.Items.Cast<object>()).ToArray();
+            Check(filtered.Any(x => ReferenceEquals(x, unpinned)), "live search includes selected app");
+            Check(ReferenceEquals(list.SelectedItem, unpinned), "live search keeps the selected window when it still matches");
+            string query = search.Text;
+            ToggleThroughPopup(window, list, unpinned);
+            Check(window.IsVisible && window.Opacity == 1 && search.Text == query,
+                "real menu click keeps a visible panel and the search query");
+            Check(columns.SelectMany(c => c.Items.Cast<object>()).OrderBy(Handle).SequenceEqual(filtered.OrderBy(Handle)),
+                "real menu click retains the matching window objects");
+            Check(IsPinned(unpinned), "real menu click pins within search results");
+            ToggleThroughPopup(window, list, unpinned);
+            Check(window.IsVisible && window.Opacity == 1 && !IsPinned(unpinned) && search.Text == query,
+                "real Unpin menu click stays open and retains the search");
+            search.Text = string.Empty;
+            FinishLayout(window);
+
+            CheckScrolledPin(window, list, desktops[activeIndex], unpinned);
+
+            // Reuse live window rows to exercise the production virtualization and scrollbar template.
+            var items = (IList)list.ItemsSource;
+            items.Clear();
+            items.Add(baseline[0]);
+            center.Invoke(window, new[] { monitor });
+            FinishLayout(window);
+            CheckHeight(window, border, expected, "one row");
+            var getScroll = type.GetMethod("GetScrollViewer", BindingFlags.Static | BindingFlags.NonPublic);
+            var scroll = (ScrollViewer)getScroll.Invoke(null, new object[] { list });
+            Check(scroll != null && scroll.ComputedVerticalScrollBarVisibility != Visibility.Visible,
+                "short list hides the vertical scrollbar");
+            layoutTimer.Restart();
+            for (int i = 0; i < 250; i++)
+            {
+                var vmType = baseline[i % baseline.Length].GetType();
+                var appWindow = vmType.GetProperty("AppWindow").GetValue(baseline[i % baseline.Length], null);
+                items.Add(Activator.CreateInstance(vmType, appWindow));
+            }
+            center.Invoke(window, new[] { monitor });
+            FinishLayout(window);
+            CheckHeight(window, border, expected, "overflow");
+            Console.WriteLine("POPULATE rows={0} ms={1}", list.Items.Count, layoutTimer.ElapsedMilliseconds);
+            Check(scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible && scroll.ScrollableHeight > 0,
+                "overflow displays a scrollable vertical scrollbar");
+            scroll.ScrollToBottom();
+            FinishLayout(window);
+            Check(scroll.VerticalOffset > 0 && Math.Abs(scroll.VerticalOffset - scroll.ScrollableHeight) < 1,
+                "scrollbar can reach the bottom");
+            CheckRejectedWindowEdits(window, list, baseline[0], settingsPath);
+            window.Hide();
+            CheckOptionsLayout(asm);
+            app.Shutdown();
+            Console.WriteLine("PANEL_BEHAVIOR_FAILURES=" + failures);
+            return failures == 0 ? 0 : 2;
+        }
+        catch (Exception error) { Console.Error.WriteLine(error); return 1; }
+    }
+
+    private static void Toggle(Window window, MethodInfo toggle, object sample)
+    {
+        toggle.Invoke(window, new object[] { new MenuItem { DataContext = sample }, new RoutedEventArgs() });
+        FinishLayout(window);
+    }
+
+    private static void CheckRejectedWindowEdits(Window window, ListBox list, object sample, string settingsPath)
+    {
+        var settings = ProbeProgram.Settings;
+        var provider = settings.Properties["PinnedProcesses"].Provider;
+        var path = (string)provider.GetType().GetField("_filePath", Hidden).GetValue(provider);
+        if (!string.Equals(path, settingsPath, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Will not damage a non-probe settings file.");
+        var original = File.ReadAllBytes(path);
+        var pins = settings["PinnedProcesses"];
+        var service = window.GetType().GetField("_highlightService", Hidden).GetValue(window);
+        var rules = (IList)service.GetType().GetProperty("Rules").GetValue(service, null);
+        var before = rules.Cast<object>().ToArray();
+        var ruleType = Type.GetType("Switcheroo.Core.Highlighting.HighlightRule, Switcheroo.Core", true);
+        var candidate = Activator.CreateInstance(ruleType);
+        var pinsBefore = list.Items.Cast<object>().Where(IsPinned).ToArray();
+        try
+        {
+            File.WriteAllText(path, "<settings><broken");
+            Toggle(window, window.GetType().GetMethod("ContextMenu_PinUnpin", Hidden), sample);
+            Check(ReferenceEquals(pins, settings["PinnedProcesses"])
+                && list.Items.Cast<object>().Where(IsPinned).SequenceEqual(pinsBefore),
+                "failed pin save leaves the displayed and in-memory pins unchanged");
+            Check(!(bool)service.GetType().GetMethod("AddRule").Invoke(service, new[] { candidate })
+                && rules.Cast<object>().SequenceEqual(before), "failed highlight save leaves existing rules unchanged");
+            Check(File.ReadAllText(path) == "<settings><broken", "failed window edits preserve the damaged settings file");
+        }
+        finally
+        {
+            File.WriteAllBytes(path, original);
+        }
+    }
+
+    private static void CheckOptionsLayout(Assembly assembly)
+    {
+        var type = assembly.GetType("Switcheroo.OptionsWindow", true);
+        var options = (Window)Activator.CreateInstance(type);
+        options.ShowActivated = false;
+        options.Show();
+        FinishLayout(options);
+        var scroll = Descendants<ScrollViewer>(options).First();
+        scroll.ScrollToBottom();
+        FinishLayout(options);
+        foreach (string name in new[] { "ExportSettingsButton", "ImportSettingsButton", "RestoreSettingsButton", "Ok" })
+        {
+            var button = (Button)options.FindName(name);
+            var bounds = button.TransformToAncestor(scroll).TransformBounds(new Rect(button.RenderSize));
+            Check(button.IsVisible && bounds.Width > 0 && bounds.Top >= 0 && bounds.Bottom <= scroll.ActualHeight + 1,
+                "portable Options renders an accessible " + name + " button");
+        }
+        options.Close();
+    }
+
+    private static void CheckHighlightTimeout(Assembly assembly)
+    {
+        var core = Type.GetType("Switcheroo.Core.Highlighting.HighlightRule, Switcheroo.Core", true);
+        var serviceType = assembly.GetType("Switcheroo.Highlighting.HighlightService", true);
+        var service = Activator.CreateInstance(serviceType);
+        var rules = (IList)serviceType.GetProperty("Rules").GetValue(service, null);
+        rules.Clear();
+        var matchType = core.GetProperty("MatchType");
+        var argument = core.GetProperty("Argument");
+        var slow = Activator.CreateInstance(core);
+        var invalid = Activator.CreateInstance(core);
+        var normal = Activator.CreateInstance(core);
+        foreach (var rule in new[] { slow, invalid, normal })
+        {
+            matchType.SetValue(rule, Enum.Parse(matchType.PropertyType, "WindowTitleRegex"), null);
+            rules.Add(rule);
+        }
+        argument.SetValue(slow, @"\A(a+)+\z", null);
+        argument.SetValue(invalid, "[", null);
+        argument.SetValue(normal, "!$", null);
+        var report = serviceType.GetEvent("RuleTimedOut", Hidden);
+        var reports = new System.Collections.Generic.List<object>();
+        Action<object> record = reports.Add;
+        report.GetAddMethod(true).Invoke(service, new object[]
+        {
+            Delegate.CreateDelegate(report.EventHandlerType, record.Target, record.Method)
+        });
+        var find = serviceType.GetMethod("FindMatch");
+        var begin = serviceType.GetMethod("BeginMatchPass", Hidden);
+        begin.Invoke(service, null);
+        Check(ReferenceEquals(normal, find.Invoke(service, new object[] { "", new string('a', 1000) + "!", "" })),
+            "slow and invalid highlight rules leave the following valid rule usable");
+        Check(reports.SequenceEqual(new[] { slow }), "timeout identifies the offending rule");
+        Check(find.Invoke(service, new object[] { "", "aaa", "" }) == null,
+            "a timed-out rule is skipped for the remainder of this pass");
+        begin.Invoke(service, null);
+        Check(ReferenceEquals(slow, find.Invoke(service, new object[] { "", "aaa", "" })),
+            "a subsequent pass can evaluate the rule again");
+        Check(ReferenceEquals(normal, find.Invoke(service, new object[] { "", new string('a', 1000) + "!", "" }))
+            && reports.Count == 1, "a repeated timeout does not spam warnings or suppress later rules");
+        argument.SetValue(invalid, "^repaired$", null);
+        Check(ReferenceEquals(invalid, find.Invoke(service, new object[] { "", "repaired", "" })),
+            "editing an invalid rule clears its cached parse failure");
+    }
+
+    private static void CheckFormattedSearchText(Assembly assembly)
+    {
+        var attachedProperty = assembly.GetType("Switcheroo.FormattedTextAttribute", true).GetMethod("SetFormattedText");
+        var text = new TextBlock();
+        attachedProperty.Invoke(null, new object[] { text, " a &amp; <Bold>&lt;b&gt;</Bold> <Bold>c</Bold> " });
+        var value = new System.Windows.Documents.TextRange(text.ContentStart, text.ContentEnd).Text;
+        Check(value == " a & <b> c ", "search highlighting preserves escaped characters and spaces");
+        Check(text.Inlines.OfType<System.Windows.Documents.Bold>()
+            .Select(bold => new System.Windows.Documents.TextRange(bold.ContentStart, bold.ContentEnd).Text)
+            .SequenceEqual(new[] { "<b>", "c" }), "search highlighting draws only the matched segments in bold");
+        attachedProperty.Invoke(null, new object[] { text, "<Bold>x</Bold><Unexpected/>" });
+        Check(new System.Windows.Documents.TextRange(text.ContentStart, text.ContentEnd).Text ==
+            "<Bold>x</Bold><Unexpected/>", "unexpected markup renders as literal text");
+    }
+
+    private static void BenchmarkSearch(Window window, ListBox list, object desktop)
+    {
+        var samples = list.Items.Cast<object>().Where(w => ProcessName(w).Length > 2)
+            .GroupBy(ProcessName, StringComparer.OrdinalIgnoreCase).Take(2).Select(g => g.First()).ToArray();
+        if (samples.Length != 2)
+            throw new InvalidOperationException("Benchmark needs two different applications");
+        var type = window.GetType();
+        var filter = type.GetMethod("FilterList", Hidden);
+        var snapshot = (IList)type.GetField("_unfilteredWindowList", Hidden).GetValue(window);
+        var displayOrder = (IList)desktop.GetType().GetProperty("DisplayOrder").GetValue(desktop, null);
+        var appWindow = samples[0].GetType().GetProperty("AppWindow");
+        var title = samples[0].GetType().GetProperty("FormattedTitle");
+        var processTitle = samples[0].GetType().GetProperty("FormattedProcessTitle");
+        foreach (int count in new[] { 13, 251 })
+        {
+            window.Hide();
+            snapshot.Clear();
+            displayOrder.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                var sample = samples[i % 2];
+                var row = Activator.CreateInstance(sample.GetType(), appWindow.GetValue(sample, null));
+                title.SetValue(row, title.GetValue(sample, null), null);
+                processTitle.SetValue(row, processTitle.GetValue(sample, null), null);
+                snapshot.Add(row);
+                displayOrder.Add(row);
+            }
+            var open = new double[7];
+            var searchTimes = new double[7];
+            var stopwatch = new System.Diagnostics.Stopwatch();
+            for (int i = -1; i < 7; i++)
+            {
+                window.Hide();
+                var items = (IList)list.ItemsSource;
+                items.Clear();
+                foreach (var row in snapshot) items.Add(row);
+                stopwatch.Restart();
+                window.Show();
+                window.Opacity = 1;
+                FinishLayout(window);
+                if (i >= 0) open[i] = stopwatch.Elapsed.TotalMilliseconds;
+
+                stopwatch.Restart();
+                filter.Invoke(window, new object[] { ProcessName(samples[0]) + "." });
+                FinishLayout(window);
+                if (i >= 0) searchTimes[i] = stopwatch.Elapsed.TotalMilliseconds;
+                if (list.Items.Count != (count + 1) / 2)
+                    throw new InvalidOperationException("Benchmark query did not produce the expected row count");
+            }
+            Array.Sort(open);
+            Array.Sort(searchTimes);
+            Console.WriteLine("BENCH rows={0} open_ms={1:F1} search_ms={2:F1}", count, open[3], searchTimes[3]);
+        }
+        window.Hide();
+    }
+
+    private static System.Collections.Generic.IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T) yield return (T)child;
+            foreach (var element in Descendants<T>(child)) yield return element;
+        }
+    }
+
+    private static void CheckHighlightButtons(Window window, ListBox list, object sample)
+    {
+        list.ScrollIntoView(sample);
+        FinishLayout(window);
+        var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(sample);
+        var menu = row.ContextMenu;
+        string[] tags = { "Red", "Orange", "Green", "Blue", "Purple", "Gold", "Cyan", "HotPink", "Teal", "Silver",
+            "Flag", "Star", "Warn", "Fire" };
+        string[] markers = { "\U0001F6A9", "\u2B50", "\u26A0\uFE0F", "\U0001F525" };
+        for (int i = 0; i < tags.Length; i++)
+        {
+            menu.PlacementTarget = row;
+            menu.IsOpen = true;
+            FinishLayout(window);
+            var button = Descendants<Button>(menu).Single(b => Equals(b.Tag, tags[i]));
+            Check(button.IsVisible && button.ActualWidth > 0, "visible highlight button " + tags[i]);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+            FinishLayout(window);
+            if (i < 10)
+            {
+                var brush = (SolidColorBrush)sample.GetType().GetProperty("HighlightBackgroundBrush").GetValue(sample, null);
+                var expected = (Color)ColorConverter.ConvertFromString(tags[i]);
+                Check(brush != null && brush.Color == Color.FromArgb(64, expected.R, expected.G, expected.B), "row color " + tags[i]);
+            }
+            else
+            {
+                string expected = markers[i - 10];
+                Check(Equals(sample.GetType().GetProperty("Marker").GetValue(sample, null), expected)
+                    && Descendants<FrameworkElement>(row).Any(el => el.GetType().Assembly.GetName().Name == "Emoji.Wpf"
+                        && el.GetType().GetProperty("Text") != null && Equals(el.GetType().GetProperty("Text").GetValue(el, null), expected)),
+                    "row displays Unicode " + tags[i]);
+            }
+        }
+    }
+    private static void ToggleThroughPopup(Window window, ListBox list, object item)
+    {
+        list.ScrollIntoView(item);
+        FinishLayout(window);
+        var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(item);
+        if (row == null) throw new InvalidOperationException("Could not realize the context menu's window row");
+        var menu = row.ContextMenu;
+        menu.PlacementTarget = row;
+        menu.IsOpen = true;
+        FinishLayout(window);
+        if (!menu.IsOpen) throw new InvalidOperationException("Context menu failed to open");
+        var pin = menu.Items.OfType<MenuItem>().Single(m => Equals(m.Tag, "PinUnpin"));
+        Check(ReferenceEquals(pin.DataContext, item), "real menu targets the current row");
+        bool closed = false;
+        bool changedBeforeClose = false;
+        RoutedEventHandler onClosed = (sender, args) => closed = true;
+        System.ComponentModel.PropertyChangedEventHandler onPinChanged = (sender, args) =>
+        {
+            if (args.PropertyName == "IsPinned" && !closed)
+                changedBeforeClose = true;
+        };
+        var model = (System.ComponentModel.INotifyPropertyChanged)item;
+        bool wasPinned = IsPinned(item);
+        menu.Closed += onClosed;
+        model.PropertyChanged += onPinChanged;
+        try
+        {
+            typeof(MenuItem).GetMethod("OnClick", Hidden).Invoke(pin, null);
+            WaitForMenuUpdate(window, () => closed && IsPinned(item) != wasPinned);
+        }
+        finally
+        {
+            menu.Closed -= onClosed;
+            model.PropertyChanged -= onPinChanged;
+        }
+        Check(!menu.IsOpen, "real menu closes after click");
+        Check(!changedBeforeClose, "Pin/Unpin waits for the popup to finish closing");
+        var rows = list.Items.Cast<object>().Select(x => list.ItemContainerGenerator.ContainerFromItem(x))
+            .OfType<ListBoxItem>().ToArray();
+        Check(window.IsVisible && window.Opacity == 1 && rows.Any(HasRenderedLabel),
+            "Pin/Unpin returns a painted list without reopening or scrolling the panel");
+    }
+
+    private static void WaitForMenuUpdate(Window window, Func<bool> complete)
+    {
+        var frame = new DispatcherFrame();
+        var deadline = System.Diagnostics.Stopwatch.StartNew();
+        var timer = new DispatcherTimer(DispatcherPriority.ContextIdle, window.Dispatcher)
+        {
+            Interval = TimeSpan.FromMilliseconds(15)
+        };
+        timer.Tick += (sender, args) =>
+        {
+            if (complete() || deadline.Elapsed > TimeSpan.FromSeconds(3))
+                frame.Continue = false;
+        };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+        timer.Stop();
+        if (!complete())
+            throw new InvalidOperationException("Popup or pin update did not finish");
+    }
+    private static void Wheel(Window window, MethodInfo wheel, int delta)
+    {
+        var args = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta)
+        {
+            RoutedEvent = Mouse.PreviewMouseWheelEvent
+        };
+        wheel.Invoke(window, new object[] { window, args });
+    }
+    private static void CheckRenderedRows(Window window, ListBox list, string state)
+    {
+        var scroll = (ScrollViewer)window.GetType().GetMethod("GetScrollViewer", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { list });
+        scroll.ScrollToTop();
+        FinishLayout(window);
+        double bottom = 0;
+        int count = Math.Min(list.Items.Count, (int)scroll.ViewportHeight);
+        for (int i = 0; i < count; i++)
+        {
+            var row = list.ItemContainerGenerator.ContainerFromIndex(i) as ListBoxItem;
+            if (row == null || !ReferenceEquals(row.Content, list.Items[i]) || row.ActualHeight <= 0)
+            {
+                Check(false, state + " missing or incorrect rendered row " + i);
+                return;
+            }
+            double top = row.TranslatePoint(new Point(), scroll).Y;
+            if (Math.Abs(top - bottom) > 1.5)
+            {
+                Check(false, state + " row " + i + " gap=" + (top - bottom));
+                return;
+            }
+            if (!HasRenderedLabel(row))
+            {
+                Check(false, state + " no text at row " + i);
+                return;
+            }
+            bottom = top + row.ActualHeight;
+        }
+        Check(count >= 3, state + " contiguous labeled rows (" + count + ")");
+    }
+
+    private static void CheckScrolledPin(Window window, ListBox list, object desktop, object sample)
+    {
+        var type = window.GetType();
+        var getScroll = type.GetMethod("GetScrollViewer", BindingFlags.Static | BindingFlags.NonPublic);
+        var scroll = (ScrollViewer)getScroll.Invoke(null, new object[] { list });
+        var original = list.Items.Cast<object>().ToArray();
+        var other = original.First(w => !StringComparer.OrdinalIgnoreCase.Equals(ProcessName(w), ProcessName(sample)));
+        var vmType = sample.GetType();
+        var property = vmType.GetProperty("AppWindow");
+        var snapshot = (IList)type.GetField("_unfilteredWindowList", Hidden).GetValue(window);
+        var displayOrder = (IList)desktop.GetType().GetProperty("DisplayOrder").GetValue(desktop, null);
+        var items = (IList)list.ItemsSource;
+        items.Clear();
+        displayOrder.Clear();
+        snapshot.Clear();
+        for (int i = 0; i < 100; i++)
+        {
+            var fixture = i % 4 == 3 ? sample : other;
+            var item = Activator.CreateInstance(vmType, property.GetValue(fixture, null));
+            vmType.GetProperty("FormattedTitle").SetValue(item, "Window " + (i + 1), null);
+            vmType.GetProperty("FormattedProcessTitle").SetValue(item, ProcessName(item), null);
+            items.Add(item);
+            displayOrder.Add(item);
+            snapshot.Add(item);
+        }
+        var target = items[79];
+        var selected = items[76];
+        var secondSelection = items[77];
+        list.SelectedItem = selected;
+        list.SelectedItems.Add(secondSelection);
+        list.ScrollIntoView(target);
+        FinishLayout(window);
+        Check(scroll.VerticalOffset > 0, "long-list fixture is scrolled");
+        CheckViewportRows(list, scroll, "before scrolled Pin");
+        var before = items.Cast<object>().ToArray();
+        ToggleThroughPopup(window, list, target);
+        Check(list.SelectedItems.Contains(selected) && list.SelectedItems.Contains(secondSelection) &&
+            list.SelectedItems.Count == 2, "scrolled Pin preserves both selected windows");
+        var expected = before.Where((item, index) => index % 4 == 3)
+            .Concat(before.Where((item, index) => index % 4 != 3));
+        Check(list.Items.Cast<object>().SequenceEqual(expected), "scrolled Pin groups all matching rows while preserving their relative order");
+        CheckViewportRows(list, scroll, "after scrolled Pin");
+        ToggleThroughPopup(window, list, target);
+        CheckViewportRows(list, scroll, "after scrolled Unpin");
+        Check(list.Items.Cast<object>().SequenceEqual(displayOrder.Cast<object>()), "scrolled Unpin restores original row order");
+        CheckRenderedRows(window, list, "after returning to top");
+    }
+
+    private static void CheckViewportRows(ListBox list, ScrollViewer scroll, string state)
+    {
+        var rows = Enumerable.Range(0, list.Items.Count).Select(index => new
+        {
+            Index = index,
+            Row = list.ItemContainerGenerator.ContainerFromIndex(index) as ListBoxItem
+        }).Where(item => item.Row != null).Select(item => new
+        {
+            item.Index,
+            item.Row,
+            Top = item.Row.TranslatePoint(new Point(), scroll).Y
+        }).Where(item => item.Top + item.Row.ActualHeight > 1 && item.Top < scroll.ActualHeight - 1)
+            .OrderBy(item => item.Top).ToArray();
+        bool contiguous = rows.Length > 2 && rows.Select((item, i) =>
+            ReferenceEquals(item.Row.Content, list.Items[item.Index]) && HasRenderedLabel(item.Row) &&
+            (i == 0 || (item.Index == rows[i - 1].Index + 1 &&
+                Math.Abs(item.Top - rows[i - 1].Top - rows[i - 1].Row.ActualHeight) <= 1.5))).All(x => x);
+        Check(contiguous, state + " contiguous visual rows; offset=" + scroll.VerticalOffset +
+            "; indices=" + string.Join(",", rows.Select(item => item.Index)));
+    }
+
+    private static bool HasRenderedLabel(DependencyObject visual)
+    {
+        var text = visual as TextBlock;
+        if (text != null && text.IsVisible && text.Inlines.Count > 0 &&
+                !string.IsNullOrWhiteSpace(new System.Windows.Documents.TextRange(text.ContentStart, text.ContentEnd).Text))
+            return true;
+        return Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(visual))
+            .Any(i => HasRenderedLabel(VisualTreeHelper.GetChild(visual, i)));
+    }
+    private static void Drain(Window window)
+    {
+        var frame = new DispatcherFrame();
+        window.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => frame.Continue = false));
+        Dispatcher.PushFrame(frame);
+    }
+    private static void FinishLayout(Window window) { window.UpdateLayout(); Drain(window); window.UpdateLayout(); }
+    private static void CheckHeight(Window window, Border border, double expected, string state)
+    {
+        var source = PresentationSource.FromVisual(window);
+        double actual = border.ActualHeight * source.CompositionTarget.TransformToDevice.M22;
+        Check(Math.Abs(expected - actual) < 2, "height " + state + " actual=" + actual + " expected=" + expected);
+    }
+    private static string ProcessName(object item) { return (string)item.GetType().GetProperty("ProcessTitle").GetValue(item, null); }
+    private static long Handle(object item) { return ((IntPtr)item.GetType().GetProperty("HWnd").GetValue(item, null)).ToInt64(); }
+    private static bool IsPinned(object item) { return (bool)item.GetType().GetProperty("IsPinned").GetValue(item, null); }
+    private static void Check(bool pass, string message)
+    {
+        Console.WriteLine((pass ? "PASS: " : "FAIL: ") + message);
+        if (!pass) failures++;
+    }
+}

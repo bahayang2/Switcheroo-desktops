@@ -66,6 +66,7 @@ namespace ManagedWinapi.Accessibility
         /// <summary>
         /// Enables this listener so that it reports accessible events.
         /// </summary>
+        [DefaultValue(false)]
         public bool Enabled
         {
             get
@@ -82,6 +83,7 @@ namespace ManagedWinapi.Accessibility
         /// <summary>
         /// The minimal event type to listen to.
         /// </summary>
+        [DefaultValue(AccessibleEventType.EVENT_MIN)]
         public AccessibleEventType MinimalEventType
         {
             get { return min; }
@@ -91,6 +93,7 @@ namespace ManagedWinapi.Accessibility
         /// <summary>
         /// The maximal event type to listen to.
         /// </summary>
+        [DefaultValue(AccessibleEventType.EVENT_MAX)]
         public AccessibleEventType MaximalEventType
         {
             get { return max; }
@@ -101,6 +104,7 @@ namespace ManagedWinapi.Accessibility
         /// The Process ID to listen to.
         /// Default 0 listens to all processes.
         /// </summary>
+        [DefaultValue(0u)]
         public UInt32 ProcessId
         {
             get { return processId; }
@@ -111,6 +115,7 @@ namespace ManagedWinapi.Accessibility
         /// The Thread ID to listen to.
         /// Default 0 listens to all threads.
         /// </summary> 
+        [DefaultValue(0u)]
         public UInt32 ThreadId
         {
             get { return threadId; }

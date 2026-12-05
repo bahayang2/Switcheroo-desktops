@@ -68,7 +68,15 @@ namespace ManagedWinapi.Hooks
         {
             if (Hooked) return;
             lmh.StartHook();
-            base.StartHook();
+            try
+            {
+                base.StartHook();
+            }
+            catch
+            {
+                lmh.Unhook();
+                throw;
+            }
         }
 
         /// <summary>

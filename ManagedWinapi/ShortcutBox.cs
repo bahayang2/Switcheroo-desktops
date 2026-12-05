@@ -45,6 +45,7 @@ namespace ManagedWinapi
         /// The "non-modifier" key code of the currently selected shortcut, or
         /// <see cref="Keys.None"/> if no key is selected.
         /// </summary>
+        [DefaultValue(Keys.None)]
         public Keys KeyCode
         {
             get { return key; }
@@ -54,6 +55,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether the currently selected shortcut includes the Shift key.
         /// </summary>
+        [DefaultValue(false)]
         public bool Shift
         {
             get { return shift; }
@@ -63,6 +65,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether the currently selected shortcut includes the Alt key.
         /// </summary>
+        [DefaultValue(false)]
         public bool Alt
         {
             get { return alt; }
@@ -72,6 +75,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether the currently selected shortcut includes the Control key.
         /// </summary>
+        [DefaultValue(false)]
         public bool Ctrl
         {
             get { return ctrl; }
@@ -81,6 +85,7 @@ namespace ManagedWinapi
         /// <summary>
         /// Whether the currently selected shortcut includes the Windows key.
         /// </summary>
+        [DefaultValue(false)]
         public bool WindowsKey
         {
             get { return windowsKey; }
@@ -91,6 +96,7 @@ namespace ManagedWinapi
         /// The textual representation of the currently selected key.
         /// This property cannot be set.
         /// </summary>
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public override string Text
         {
             get

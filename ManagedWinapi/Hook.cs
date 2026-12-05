@@ -19,6 +19,7 @@
  */
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -95,6 +96,7 @@ namespace ManagedWinapi.Hooks
         /// <summary>
         /// The type of the hook.
         /// </summary>
+        [DefaultValue((HookType)0)]
         public HookType Type
         {
             get { return type; }
@@ -115,12 +117,13 @@ namespace ManagedWinapi.Hooks
         public virtual void StartHook()
         {
             if (hooked) return;
+            if (wrapCallback && RuntimeInformation.ProcessArchitecture != Architecture.X86)
+                throw new PlatformNotSupportedException("Wrapped hooks require the legacy x86 ManagedWinapiNativeHelper.dll.");
+
             IntPtr delegt = Marshal.GetFunctionPointerForDelegate(managedDelegate);
             if (wrapCallback)
             {
-                wrappedDelegate = AllocHookWrapper(delegt);
-                hWrapperInstance = LoadLibrary("ManagedWinapiNativeHelper.dll");
-                hHook = SetWindowsHookEx(type, wrappedDelegate, hWrapperInstance, 0);
+                StartWrappedHook(delegt);
             }
             else if (global)
             {
@@ -130,17 +133,54 @@ namespace ManagedWinapi.Hooks
             }
             else
             {
-                hHook = SetWindowsHookEx(type, delegt, IntPtr.Zero, getThreadID());
+                hHook = SetWindowsHookEx(type, delegt, IntPtr.Zero, GetCurrentThreadId());
             }
             if (hHook == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
             hooked = true;
         }
 
-        private uint getThreadID()
+        private void StartWrappedHook(IntPtr callback)
         {
-#pragma warning disable 0618
-            return (uint)AppDomain.GetCurrentThreadId();
-#pragma warning restore 0618
+            // Resolve the exports and register the hook against the very same module.
+            var path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ManagedWinapiNativeHelper.dll");
+            var module = LoadLibraryEx(path, IntPtr.Zero, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (module == IntPtr.Zero)
+                throw new Win32Exception(Marshal.GetLastWin32Error(), $"Unable to load the x86 hook helper at '{path}'.");
+
+            HookWrapperFree free = null;
+            IntPtr wrapper = IntPtr.Zero;
+            try
+            {
+                var alloc = GetHelperExport<HookWrapperAlloc>(module, "_AllocHookWrapper@4");
+                free = GetHelperExport<HookWrapperFree>(module, "_FreeHookWrapper@4");
+                wrapper = alloc(callback);
+                if (wrapper == IntPtr.Zero)
+                    throw new InvalidOperationException("The x86 hook helper could not allocate a callback wrapper.");
+                hHook = SetWindowsHookEx(type, wrapper, module, 0);
+                if (hHook == IntPtr.Zero)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+
+                wrappedDelegate = wrapper;
+                freeHookWrapper = free;
+                hWrapperInstance = module;
+            }
+            finally
+            {
+                if (hHook == IntPtr.Zero)
+                {
+                    if (wrapper != IntPtr.Zero)
+                        free(wrapper);
+                    FreeLibrary(module);
+                }
+            }
+        }
+
+        private static T GetHelperExport<T>(IntPtr module, string name) where T : Delegate
+        {
+            var address = GetProcAddress(module, name);
+            if (address == IntPtr.Zero)
+                throw new EntryPointNotFoundException(name);
+            return Marshal.GetDelegateForFunctionPointer<T>(address);
         }
 
         /// <summary>
@@ -150,12 +190,14 @@ namespace ManagedWinapi.Hooks
         {
             if (!hooked) return;
             if (!UnhookWindowsHookEx(hHook)) throw new Win32Exception(Marshal.GetLastWin32Error());
+            hooked = false;
+            hHook = IntPtr.Zero;
             if (wrapCallback)
             {
-                if (!FreeHookWrapper(wrappedDelegate)) throw new Win32Exception();
+                var freedWrapper = freeHookWrapper(wrappedDelegate);
                 if (!FreeLibrary(hWrapperInstance)) throw new Win32Exception();
+                if (!freedWrapper) throw new InvalidOperationException("The x86 hook helper could not free its callback wrapper.");
             }
-            hooked = false;
         }
 
         /// <summary>
@@ -199,11 +241,24 @@ namespace ManagedWinapi.Hooks
         internal static extern int CallNextHookEx(IntPtr hhk, int nCode, IntPtr wParam,
            IntPtr lParam);
 
-        [DllImport("ManagedWinapiNativeHelper.dll")]
-        private static extern IntPtr AllocHookWrapper(IntPtr callback);
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        private static extern uint GetCurrentThreadId();
 
-        [DllImport("ManagedWinapiNativeHelper.dll")]
-        private static extern bool FreeHookWrapper(IntPtr wrapper);
+        private const uint LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR = 0x00000100;
+        private const uint LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800;
+        [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr LoadLibraryEx(string path, IntPtr reserved, uint flags);
+
+        [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Ansi)]
+        private static extern IntPtr GetProcAddress(IntPtr module, string name);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate IntPtr HookWrapperAlloc(IntPtr callback);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate bool HookWrapperFree(IntPtr wrapper);
+
+        private HookWrapperFree freeHookWrapper;
 
         [DllImport("kernel32.dll")]
         private static extern IntPtr LoadLibrary(string lpFileName);
