@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <SettingsFile xmlns="http://schemas.microsoft.com/VisualStudio/2004/01/settings" CurrentProfile="(Default)" GeneratedClassNamespace="Switcheroo.Properties" GeneratedClassName="Settings">
   <Profiles />
   <Settings>
@@ -37,6 +37,9 @@
     </Setting>
     <Setting Name="UserWidth" Type="System.Double" Scope="User">
       <Value Profile="(Default)">600</Value>
+    </Setting>
+    <Setting Name="MaxPanelWidthPercent" Type="System.Double" Scope="User">
+      <Value Profile="(Default)">66.66666666666667</Value>
     </Setting>
     <Setting Name="MiddleClickAction" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">0</Value>

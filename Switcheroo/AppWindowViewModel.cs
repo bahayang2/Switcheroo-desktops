@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -39,6 +39,21 @@ namespace Switcheroo
         public IntPtr HWnd
         {
             get { return AppWindow.HWnd; }
+        }
+
+        private bool _isPinned;
+
+        public bool IsPinned
+        {
+            get { return _isPinned; }
+            internal set
+            {
+                if (_isPinned == value)
+                    return;
+
+                _isPinned = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsPinned)));
+            }
         }
 
         private string _formattedTitle;

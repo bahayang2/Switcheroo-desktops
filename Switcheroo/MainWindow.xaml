@@ -7,7 +7,7 @@
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
         Closing="OnClose" ShowInTaskbar="False" WindowStyle="None" AllowsTransparency="True"
         SizeToContent="Manual"
-        Title="" MinWidth="750" Deactivated="MainWindow_OnLostFocus" Loaded="MainWindow_OnLoaded"
+        Title="" Deactivated="MainWindow_OnLostFocus" Loaded="MainWindow_OnLoaded"
         BorderBrush="Transparent" BorderThickness="1"
         Background="Transparent" KeyDown="MainWindow_KeyDown"
         PreviewMouseWheel="MainWindow_PreviewMouseWheel"
@@ -196,7 +196,10 @@
                         </Setter>
                     </Style>
 
-                    <ContextMenu x:Key="ListBoxItemContextMenu" KeyDown="ContextMenu_KeyDown" Foreground="{DynamicResource PrimaryTextBrush}" Background="{DynamicResource ControlBackgroundBrush}">
+                    <ContextMenu x:Key="ListBoxItemContextMenu" KeyDown="ContextMenu_KeyDown"
+                                 Opened="ContextMenu_Opened" Closed="ContextMenu_Closed"
+                                 DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
+                                 Foreground="{DynamicResource PrimaryTextBrush}" Background="{DynamicResource ControlBackgroundBrush}">
                         <ContextMenu.Template>
                             <ControlTemplate TargetType="ContextMenu">
                                 <Border Background="{TemplateBinding Background}"
@@ -365,6 +368,7 @@
                         <Setter Property="MinWidth" Value="150"/>
                         <Setter Property="HorizontalContentAlignment" Value="Stretch"/> 
                         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+                        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
                         <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
                     </Style>
@@ -391,6 +395,11 @@
 
                             <!-- Content -->
                             <DockPanel Margin="4">
+                                <Path x:Name="PinGlyph" DockPanel.Dock="Right" Width="13" Height="13"
+                                      Margin="6,0,1,0" VerticalAlignment="Center" Stretch="Uniform"
+                                      Fill="{DynamicResource PrimaryTextBrush}" Visibility="Collapsed"
+                                      ToolTip="Pinned application" AutomationProperties.Name="Pinned application"
+                                      Data="M 4,0 H 12 L 10.5,2 V 6 L 13,9 V 10 H 8.8 V 13 L 8,16 L 7.2,13 V 10 H 3 V 9 L 5.5,6 V 2 Z" />
                                 <!-- Right-Aligned Marker -->
                                 <emoji:TextBlock DockPanel.Dock="Right"
                                            Text="{Binding Marker}"
@@ -461,6 +470,9 @@
                         </Grid>
                         
                         <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsPinned}" Value="True">
+                                <Setter TargetName="PinGlyph" Property="Visibility" Value="Visible" />
+                            </DataTrigger>
                             <!-- 
                                 When Selected, switch to the SOLID highlight brush so the user's color 
                                 remains visible and strong against the blue selection background.

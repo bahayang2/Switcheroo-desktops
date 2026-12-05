@@ -21,6 +21,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
 using System.IO;
@@ -79,6 +80,9 @@ namespace Switcheroo
         private readonly List<DesktopColumn> _desktopColumns = new List<DesktopColumn>();
         private HighlightService _highlightService;
         private HighlightConfigWindow _highlightConfigWindow;
+        private System.Windows.Controls.ContextMenu _rowContextMenu;
+        private bool _deactivatedDuringRowMenu;
+        private AppWindowViewModel _pendingPinWindow;
 
         private readonly List<PerformanceListBox> _listBoxes = new List<PerformanceListBox>();
         private List<PerformanceListBox> _visibleListBoxes = new List<PerformanceListBox>();
@@ -87,8 +91,6 @@ namespace Switcheroo
         public MainWindow()
         {
             InitializeComponent();
-
-            WindowState = WindowState.Maximized;
 
             // Initialize Highlight Service
             _highlightService = new HighlightService();
@@ -142,6 +144,7 @@ namespace Switcheroo
 
             public VirtualDesktop Desktop { get; private set; }
             public ObservableCollection<AppWindowViewModel> Windows { get; set; }
+            public List<AppWindowViewModel> DisplayOrder { get; set; } = new List<AppWindowViewModel>();
             public PerformanceListBox ListBox { get; private set; }
             public ColumnDefinition ColumnDefinition { get; private set; }
             public DockPanel Panel { get; private set; }
@@ -266,10 +269,7 @@ namespace Switcheroo
                 }
                 else
                 {
-                    if (scrollUpLeft) 
-                        PreviousItem();
-                    else
-                        NextItem();
+                    MoveSelection(scrollUpLeft ? -1 : 1, wrap: false);
                 }
 
                 _wheelRemainder += (scrollUpLeft ? -WHEEL_DELTA : WHEEL_DELTA);
@@ -505,9 +505,18 @@ namespace Switcheroo
             var sw = System.Diagnostics.Stopwatch.StartNew();
 
             // 1. Fetch Windows
+            var pinnedProcesses = Settings.Default.PinnedProcesses;
+            var pinnedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (pinnedProcesses != null)
+            {
+                foreach (string process in pinnedProcesses)
+                    if (!string.IsNullOrWhiteSpace(process))
+                        pinnedNames.Add(process.Trim());
+            }
             _unfilteredWindowList = new WindowFinder().GetWindows().Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
+                vm.IsPinned = pinnedNames.Contains(vm.ProcessTitle?.Trim());
                 var rule = _highlightService.FindMatch(vm.ProcessTitle, vm.WindowTitle, window.ClassName);
                 vm.ApplyHighlight(rule, false);
                 return vm;
@@ -551,8 +560,8 @@ namespace Switcheroo
 
             foreach (var column in _desktopColumns)
             {
-                column.Windows = new ObservableCollection<AppWindowViewModel>(desktopWindowLists[column.Desktop.Id]);
-                column.ListBox.ItemsSource = column.Windows;
+                column.DisplayOrder = desktopWindowLists[column.Desktop.Id];
+                BindDesktopRows(column, column.DisplayOrder.OrderByDescending(window => window.IsPinned));
             }
 
             long tBinding = sw.ElapsedMilliseconds;
@@ -595,7 +604,19 @@ namespace Switcheroo
             long tAfterSelection = sw.ElapsedMilliseconds;
 
             // 4. Determine Active Column & Focus
-            int newActiveIndex = GetInitialActiveColumnIndex(isReload, firstWindow, focus);
+            int newActiveIndex = GetInitialActiveColumnIndex(isReload, firstWindow);
+            if (!isReload)
+            {
+                // Alt+Tab still targets the same window in the original Windows order.
+                var originalOrder = desktopWindowLists[_desktopColumns[newActiveIndex].Desktop.Id];
+                if (originalOrder.Count > 0)
+                {
+                    int initialIndex = focus == InitialFocus.PreviousItem
+                        ? originalOrder.Count - 1
+                        : Math.Min(1, originalOrder.Count - 1);
+                    _listBoxes[newActiveIndex].SelectedItem = originalOrder[initialIndex];
+                }
+            }
             long tBeforeSetActiveColumn = sw.ElapsedMilliseconds;
 
             // Activate the calculated column
@@ -719,7 +740,7 @@ namespace Switcheroo
             }
         }
 
-        private int GetInitialActiveColumnIndex(bool isReload, AppWindowViewModel firstWindow, InitialFocus focus)
+        private int GetInitialActiveColumnIndex(bool isReload, AppWindowViewModel firstWindow)
         {
             int newActiveIndex;
 
@@ -752,18 +773,6 @@ namespace Switcheroo
                 {
                     newActiveIndex = firstNonEmptyIndex;
                 }
-            }
-
-            var activeListBox = _listBoxes[newActiveIndex];
-            if (activeListBox.Items.Count > 1 && !isReload && focus == InitialFocus.NextItem)
-            {
-                activeListBox.SelectedIndex = 1;
-            }
-            else if (activeListBox.Items.Count > 0)
-            {
-                activeListBox.SelectedIndex = (!isReload && focus == InitialFocus.PreviousItem)
-                    ? activeListBox.Items.Count - 1
-                    : 0;
             }
 
             return newActiveIndex;
@@ -880,11 +889,10 @@ namespace Switcheroo
         }
 
         /// <summary>
-        /// Sets the visibility and width for each of the five columns in the grid based on whether their
-        /// corresponding ListBox contains items.
+        /// Shows the desktop columns with equal widths.
         /// </summary>
         /// <returns>The total number of visible columns.</returns>
-        private int ConfigureColumnLayout(double columnWidthInDips)
+        private int ConfigureColumnLayout()
         {
             _visibleListBoxes.Clear();
 
@@ -903,83 +911,36 @@ namespace Switcheroo
         {
             if (monitor == null) throw new ArgumentNullException(nameof(monitor));
 
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-
             EnsureWindowIsOnCorrectMonitor(monitor);
-
-            long tEnsureOnMonitor = sw.ElapsedMilliseconds;
             
             double baseColumnWidth = Settings.Default.UserWidth > 0 ? Settings.Default.UserWidth : 250;
             double columnWidthInDips = Math.Max(100, baseColumnWidth / Math.Sqrt(monitor.DpiScale));
 
             // 1. Configure Grid Columns
-            int numVisibleColumns = ConfigureColumnLayout(columnWidthInDips);
+            int numVisibleColumns = ConfigureColumnLayout();
 
             // 2. Calculate Width
-            double calculatedWidth = numVisibleColumns * columnWidthInDips;
-            double maxWidth = monitor.WpfWorkAreaWidth * 0.95;
-            double finalWidth = Math.Min(calculatedWidth, maxWidth);
+            double workWidth = monitor.WpfWorkAreaWidth;
+            double percent = Settings.Default.MaxPanelWidthPercent;
+            double panelWidth = percent == 0
+                ? Math.Min(Math.Max(numVisibleColumns * columnWidthInDips, 750), workWidth * 0.95)
+                : Settings.CalculatePanelWidthLimit(workWidth, percent);
+            // The transparent margin and window border are outside the visible panel.
+            double finalWidth = panelWidth + Border.Margin.Left + Border.Margin.Right
+                + BorderThickness.Left + BorderThickness.Right;
             
             // Apply Width
             if (Width != finalWidth)
                 Width = finalWidth;
-            if (calculatedWidth > finalWidth)
-            {
-                foreach (var column in _desktopColumns)
-                {
-                    column.ColumnDefinition.Width = new GridLength(1, GridUnitType.Star);
-                }
-            }
             
-            long tCalculateAndSetWidth = sw.ElapsedMilliseconds;
-
-            // 3. Calculate Height (Manually, to avoid UpdateLayout/Measure)
-            double maxHeight = monitor.WpfWorkAreaHeight * 0.9;
-
-            if (Border.MaxHeight != maxHeight)
-                Border.MaxHeight = maxHeight;
-
-            long tSetMaxHeight = sw.ElapsedMilliseconds;
-
-            // Find max items in any visible column to estimate height
-            int maxItems = 0;
-            foreach (var column in _desktopColumns)
-            {
-                if (column.Panel.Visibility == Visibility.Visible)
-                {
-                    maxItems = Math.Max(maxItems, column.Windows.Count);
-                }
-            }
-
-            long countItems = sw.ElapsedMilliseconds;
-
-            // Estimate: Header (~45px) + Items (~42px each) + Padding
-            double estimatedHeight = 45 + (maxItems * 42) + 20;
-            double finalHeight = Math.Min(estimatedHeight, maxHeight);
-
-            // Enforce minimum height to look good if empty and round to integer
-            finalHeight = Math.Max(200, Math.Round(finalHeight));
-
-            if (Height != finalHeight) {
-                // Console.WriteLine($"[DEBUG] Setting Height: {finalHeight} (Estimated: {estimatedHeight}, Max: {maxHeight}, Current: {Height})");
+            // Transparent margins and the window border are outside the visible panel.
+            double panelHeight = monitor.Height * 0.8 / monitor.DpiScale;
+            double finalHeight = panelHeight + Border.Margin.Top + Border.Margin.Bottom
+                + BorderThickness.Top + BorderThickness.Bottom;
+            if (Height != finalHeight)
                 Height = finalHeight;
-            }
 
-            long tCalculateAndSetHeight = sw.ElapsedMilliseconds;
-
-            // 4. Position
-            // Use the calculated dimensions (finalWidth/finalHeight) instead of ActualWidth/ActualHeight
             CalculateAndSetPosition(monitor, finalWidth, finalHeight);
-
-            long tCalculateAndSetPosition = sw.ElapsedMilliseconds;
-
-            // Console.WriteLine($"[DEBUG] CenterWindow timings (ms):\n" + 
-            //                   $"  EnsureOnMonitor: {tEnsureOnMonitor}\n" +
-            //                   $"  CalculateAndSetWidth: {tCalculateAndSetWidth - tEnsureOnMonitor}\n" +
-            //                   $"  SetMaxHeight: {tSetMaxHeight - tCalculateAndSetWidth}\n" +
-            //                   $"  CountItems: {countItems - tSetMaxHeight}\n" +
-            //                   $"  CalculateAndSetHeight: {tCalculateAndSetHeight - countItems}\n" +
-            //                   $"  CalculateAndSetPosition: {tCalculateAndSetPosition - tCalculateAndSetHeight}");
         }
 
         private void CalculateAndSetPosition(MonitorInfo monitor, double widthInDips, double heightInDips)
@@ -992,9 +953,6 @@ namespace Switcheroo
             double physicalCenterOfMonitorX = monitor.WorkArea.Left + (monitor.WorkAreaWidth / 2.0);
             double desiredLeftInPixels = physicalCenterOfMonitorX - (actualWidthInPixels / 2.0);
             
-            // Clamp X
-            desiredLeftInPixels = Math.Max(monitor.WorkArea.Left, Math.Min(desiredLeftInPixels, monitor.WorkArea.Left + monitor.WorkAreaWidth - actualWidthInPixels));
-
             // Vertical Center / Top Preferred
             // Prefer 256px from top, unless that pushes the window off bottom, or unless the window is so tall it looks better centered.
             // Simple logic: Min(Top+256, Centered)
@@ -1044,6 +1002,7 @@ namespace Switcheroo
             }
 
             _altTabAutoSwitch = false;
+            _wheelRemainder = 0;
             _currentMonitor = null; // Clear cached monitor so it's detected fresh next time
             Opacity = 0;
             Dispatcher.BeginInvoke(new Action(Hide), DispatcherPriority.Input);
@@ -1394,11 +1353,6 @@ namespace Switcheroo
 
         private void FilterList(string query)
         {
-            foreach (var column in _desktopColumns)
-            {
-                column.Windows.Clear();
-            }
-
             var context = new WindowFilterContext<AppWindowViewModel>
             {
                 Windows = _unfilteredWindowList,
@@ -1412,6 +1366,7 @@ namespace Switcheroo
                 filterResultsEnumerable = filterResultsEnumerable.Take(Settings.Default.MaximumResultCount);
             }
 
+            var desktopResults = _desktopColumns.ToDictionary(c => c.Desktop.Id, c => new List<AppWindowViewModel>());
             var unmatchedWindows = new List<AppWindowViewModel>();
             foreach (var filterResult in filterResultsEnumerable)
             {
@@ -1426,26 +1381,23 @@ namespace Switcheroo
                 filterResult.AppWindow.FormattedProcessTitle = GetFormattedTitleFromBestResult(filterResult.ProcessTitleMatchResults);
 
                 var desktopId = GetWindowDesktopId(filterResult.AppWindow.HWnd);
-                var column = desktopId.HasValue
-                    ? _desktopColumns.FirstOrDefault(c => c.Desktop.Id == desktopId.Value)
-                    : null;
-
-                if (column != null)
-                {
-                    column.Windows.Add(filterResult.AppWindow);
-                }
+                if (desktopId.HasValue && desktopResults.TryGetValue(desktopId.Value, out var results))
+                    results.Add(filterResult.AppWindow);
                 else
-                {
                     unmatchedWindows.Add(filterResult.AppWindow);
-                }
             }
 
             if (unmatchedWindows.Count > 0 && _desktopColumns.Count > 0)
             {
-                foreach (var window in unmatchedWindows)
-                {
-                    _desktopColumns[0].Windows.Add(window);
-                }
+                desktopResults[_desktopColumns[0].Desktop.Id].AddRange(unmatchedWindows);
+            }
+
+            foreach (var column in _desktopColumns)
+            {
+                column.DisplayOrder = desktopResults[column.Desktop.Id];
+                column.Windows.Clear();
+                foreach (var window in column.DisplayOrder.OrderByDescending(window => window.IsPinned))
+                    column.Windows.Add(window);
             }
 
             if (_visibleListBoxes.Count == 0)
@@ -1528,8 +1480,8 @@ namespace Switcheroo
                             // Update Pin/Unpin text
                             if (menuItem.Tag != null && menuItem.Tag.ToString() == "PinUnpin")
                             {
-                                bool isPinned = IsProcessPinned(window.ProcessTitle);
-                                menuItem.Header = isPinned ? "Unpin" : "Pin";
+                                menuItem.Header = window.IsPinned ? "Unpin" : "Pin";
+                                menuItem.IsEnabled = !string.IsNullOrWhiteSpace(window.ProcessTitle);
                             }
 
                             // Update Class Menu Header to show cleaned class name
@@ -1542,23 +1494,6 @@ namespace Switcheroo
                     }
                 }
             }
-        }
-
-        private bool IsProcessPinned(string processTitle)
-        {
-            if (Settings.Default.PinnedProcesses == null)
-                return false;
-
-            var processLower = processTitle.ToLowerInvariant();
-            foreach (string pinnedProcess in Settings.Default.PinnedProcesses)
-            {
-                if (!string.IsNullOrWhiteSpace(pinnedProcess) &&
-                    pinnedProcess.Trim().ToLowerInvariant() == processLower)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private async void ListBoxItem_PreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -1697,7 +1632,7 @@ namespace Switcheroo
             }
 
             // 5. Re-evaluate which columns are visible now that data has changed.
-            ConfigureColumnLayout(0); // Width doesn't matter here, this just updates visibility.
+            ConfigureColumnLayout();
             _visibleListBoxes.Clear();
             _visibleListBoxes.AddRange(_listBoxes.Where(lb => lb.Visibility == Visibility.Visible));
 
@@ -1791,6 +1726,7 @@ namespace Switcheroo
             foreach (var column in _desktopColumns)
             {
                 column.Windows.Remove(window);
+                column.DisplayOrder.Remove(window);
             }
             _unfilteredWindowList.Remove(window);
         }
@@ -1803,25 +1739,7 @@ namespace Switcheroo
 
         private void PreviousItem()
         {
-            // Add this guard clause to prevent out-of-range exceptions.
-            if (_visibleListBoxes.Count == 0 || _activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
-            {
-                return;
-            }
-
-            var currentListBox = _visibleListBoxes[_activeColumnIndex];
-            if (currentListBox.Items.Count > 0)
-            {
-                if (currentListBox.SelectedIndex > 0)
-                {
-                    currentListBox.SelectedIndex--;
-                }
-                else
-                {
-                    currentListBox.SelectedIndex = currentListBox.Items.Count - 1;
-                }
-                ScrollSelectedItemIntoView();
-            }
+            MoveSelection(-1, wrap: true);
         }
 
         private void ScrollListDown(object sender, ExecutedRoutedEventArgs e)
@@ -1832,30 +1750,35 @@ namespace Switcheroo
 
         private void NextItem()
         {
-            // Add this guard clause to prevent out-of-range exceptions.
-            if (_visibleListBoxes.Count == 0 || _activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
-            {
+            MoveSelection(1, wrap: true);
+        }
+
+        private void MoveSelection(int direction, bool wrap)
+        {
+            if (_activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
                 return;
-            }
 
             var currentListBox = _visibleListBoxes[_activeColumnIndex];
-            if (currentListBox.Items.Count > 0)
-            {
-                if (currentListBox.SelectedIndex < currentListBox.Items.Count - 1)
-                {
-                    currentListBox.SelectedIndex++;
-                }
-                else
-                {
-                    currentListBox.SelectedIndex = 0;
-                }
+            int last = currentListBox.Items.Count - 1;
+            if (last < 0)
+                return;
 
-                ScrollSelectedItemIntoView();
-            }
+            int next = currentListBox.SelectedIndex + direction;
+            next = next < 0 ? (wrap ? last : 0)
+                : next > last ? (wrap ? 0 : last)
+                : next;
+            if (next == currentListBox.SelectedIndex)
+                return;
+
+            currentListBox.SelectedIndex = next;
+            ScrollSelectedItemIntoView();
         }
 
         private void ScrollSelectedItemIntoView()
         {
+            if (_activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
+                return;
+
             var currentListBox = _visibleListBoxes[_activeColumnIndex];
             if (currentListBox.SelectedItem != null)
             {
@@ -1865,9 +1788,38 @@ namespace Switcheroo
 
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {
-            // If Config is open, MainWindow is already hidden via ContextMenu_HighlightConfigure.
-            // If Config is NOT open, we want to hide when user clicks away.
-            HideWindow();
+            if (_rowContextMenu == null)
+                HideWindow();
+            else
+                _deactivatedDuringRowMenu = true;
+        }
+
+        private void ContextMenu_Opened(object sender, RoutedEventArgs e)
+        {
+            _rowContextMenu = (System.Windows.Controls.ContextMenu)sender;
+            _deactivatedDuringRowMenu = false;
+        }
+
+        private void ContextMenu_Closed(object sender, RoutedEventArgs e)
+        {
+            if (!ReferenceEquals(sender, _rowContextMenu))
+                return;
+
+            // Wait for the popup to return focus and dispatch the menu command.
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                if (!ReferenceEquals(sender, _rowContextMenu) || _rowContextMenu.IsOpen)
+                    return;
+
+                _rowContextMenu = null;
+                var pendingPin = _pendingPinWindow;
+                _pendingPinWindow = null;
+                if (pendingPin != null)
+                    ToggleApplicationPin(pendingPin);
+
+                if (_deactivatedDuringRowMenu && IsVisible && !IsActive)
+                    HideWindow();
+            }));
         }
 
         private void MainWindow_OnLoaded(object sender, RoutedEventArgs e)
@@ -2071,44 +2023,75 @@ namespace Switcheroo
         private void ContextMenu_PinUnpin(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as System.Windows.Controls.MenuItem;
-            if (menuItem?.DataContext is AppWindowViewModel window)
+            if (!(menuItem?.DataContext is AppWindowViewModel window))
+                return;
+
+            // The popup's placement target is a list row that the reorder can recycle.
+            if (_rowContextMenu != null && _rowContextMenu.Items.Contains(menuItem))
             {
-                string processTitle = window.ProcessTitle.Trim().ToLowerInvariant();
-                bool isPinned = IsProcessPinned(window.ProcessTitle);
-
-                if (Settings.Default.PinnedProcesses == null)
-                {
-                    Settings.Default.PinnedProcesses = new System.Collections.Specialized.StringCollection();
-                }
-
-                if (isPinned)
-                {
-                    // Unpin: Remove from the collection
-                    var itemsToRemove = new List<string>();
-                    foreach (string pinnedProcess in Settings.Default.PinnedProcesses)
-                    {
-                        if (!string.IsNullOrWhiteSpace(pinnedProcess) &&
-                            pinnedProcess.Trim().ToLowerInvariant() == processTitle)
-                        {
-                            itemsToRemove.Add(pinnedProcess);
-                        }
-                    }
-                    foreach (var item in itemsToRemove)
-                    {
-                        Settings.Default.PinnedProcesses.Remove(item);
-                    }
-                }
-                else
-                {
-                    // Pin: Add to the collection
-                    Settings.Default.PinnedProcesses.Add(processTitle);
-                }
-
-                Settings.Default.Save();
-
-                // Reload the data to reflect the changes
-                LoadData(InitialFocus.NextItem);
+                _pendingPinWindow = window;
+                return;
             }
+
+            ToggleApplicationPin(window);
+        }
+
+        private void ToggleApplicationPin(AppWindowViewModel window)
+        {
+            string processTitle = window.ProcessTitle?.Trim();
+            if (string.IsNullOrEmpty(processTitle))
+                return;
+
+            var pinnedProcesses = Settings.Default.PinnedProcesses;
+            if (pinnedProcesses == null)
+                Settings.Default.PinnedProcesses = pinnedProcesses = new StringCollection();
+
+            bool MatchesProcess(string name) => StringComparer.OrdinalIgnoreCase.Equals(name?.Trim(), processTitle);
+            var matches = pinnedProcesses.Cast<string>().Where(MatchesProcess).ToArray();
+            bool isPinned = matches.Length == 0;
+            if (isPinned)
+                pinnedProcesses.Add(processTitle.ToLowerInvariant());
+            else
+                foreach (var name in matches)
+                    pinnedProcesses.Remove(name);
+
+            Settings.Default.Save();
+
+            foreach (var item in _unfilteredWindowList)
+            {
+                if (MatchesProcess(item.ProcessTitle))
+                    item.IsPinned = isPinned;
+            }
+
+            // Keep the active Alt+Tab gesture's rows, selection and viewport intact.
+            // LoadData applies the saved order the next time the panel opens.
+            if (_altTabAutoSwitch || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+                return;
+
+            foreach (var column in _desktopColumns)
+            {
+                var ordered = column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray();
+                if (column.Windows.SequenceEqual(ordered))
+                    continue;
+
+                var list = column.ListBox;
+                var selected = list.SelectedItems.Cast<AppWindowViewModel>().ToArray();
+                var scroll = GetScrollViewer(list);
+                var offset = scroll?.VerticalOffset ?? 0;
+
+                // Rebind instead of mutating the focused virtualized view after a mouse menu.
+                BindDesktopRows(column, ordered);
+                foreach (var item in selected)
+                    list.SelectedItems.Add(item);
+                scroll?.ScrollToVerticalOffset(offset);
+            }
+            ScrollSelectedItemIntoView();
+        }
+
+        private static void BindDesktopRows(DesktopColumn column, IEnumerable<AppWindowViewModel> rows)
+        {
+            column.Windows = new ObservableCollection<AppWindowViewModel>(rows);
+            column.ListBox.ItemsSource = column.Windows;
         }
 
         private void ContextMenu_CopyWindowTitle(object sender, RoutedEventArgs e)

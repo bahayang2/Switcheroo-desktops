@@ -169,6 +169,18 @@ namespace Switcheroo.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("66.66666666666667")]
+        public double MaxPanelWidthPercent {
+            get {
+                return ((double)(this["MaxPanelWidthPercent"]));
+            }
+            set {
+                this["MaxPanelWidthPercent"] = value;
+            }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("0")]
         public int MiddleClickAction {
             get {

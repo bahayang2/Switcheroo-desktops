@@ -19,6 +19,7 @@
  */
 
 using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -82,6 +83,12 @@ namespace Switcheroo
             RunAsAdministrator.IsChecked = Settings.Default.RunAsAdmin;
             NumberOfAppColumnsComboBox.SelectedIndex = Settings.Default.NumberOfAppColumns;
             ColumnWidth.Text = Settings.Default.UserWidth.ToString();
+            var widthPercent = Settings.Default.MaxPanelWidthPercent;
+            if (!Settings.IsPanelWidthPercentValid(widthPercent))
+                widthPercent = Settings.DefaultMaxPanelWidthPercent;
+            MaxPanelWidthBox.Text = widthPercent == Settings.DefaultMaxPanelWidthPercent
+                ? widthPercent.ToString("0.##")
+                : widthPercent.ToString("R");
 
             // Set the theme combobox based on current setting
             var currentTheme = Settings.Default.Theme;
@@ -122,6 +129,21 @@ namespace Switcheroo
 
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
+            double widthPercent;
+            if (!double.TryParse(MaxPanelWidthBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture,
+                    out widthPercent) || !Settings.IsPanelWidthPercentValid(widthPercent))
+            {
+                MessageBox.Show(this, "Enter a panel width between 20 and 100 percent, or 0 for automatic width.",
+                    "Invalid panel width", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MaxPanelWidthBox.Focus();
+                MaxPanelWidthBox.SelectAll();
+                return;
+            }
+
+            // Keep the displayed two-thirds default exact when saving it unchanged.
+            if (widthPercent == 66.67)
+                widthPercent = Settings.DefaultMaxPanelWidthPercent;
+
             try
             {
                 _hotkey.Enabled = false;
@@ -177,6 +199,7 @@ namespace Switcheroo
             {
                 Settings.Default.UserWidth = columnWidth;
             }
+            Settings.Default.MaxPanelWidthPercent = widthPercent;
 
             // Save theme setting
             if (ThemeComboBox.SelectedItem is System.Windows.Controls.ComboBoxItem selectedTheme)
