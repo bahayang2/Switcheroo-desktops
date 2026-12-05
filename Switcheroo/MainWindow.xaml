@@ -228,7 +228,7 @@
                         <MenuItem StaysOpenOnClick="True">
                              <MenuItem.Template>
                                  <ControlTemplate>
-                                     <WrapPanel Orientation="Horizontal" Margin="30,0,5,5"
+                                     <UniformGrid Columns="5" Rows="2" Margin="30,0,5,5"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}">
 
                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="Highlight Window Class with Red">
@@ -246,7 +246,22 @@
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="Highlight Window Class with Purple">
                                              <Ellipse Width="14" Height="14" Fill="Purple" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                     </WrapPanel>
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="Highlight Window Class with Gold">
+                                             <Ellipse Width="14" Height="14" Fill="Gold" Stroke="Black" StrokeThickness="0.5"/>
+                                         </Button>
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="Highlight Window Class with Cyan">
+                                             <Ellipse Width="14" Height="14" Fill="Cyan" Stroke="Black" StrokeThickness="0.5"/>
+                                         </Button>
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="Highlight Window Class with HotPink">
+                                             <Ellipse Width="14" Height="14" Fill="HotPink" Stroke="Black" StrokeThickness="0.5"/>
+                                         </Button>
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="Highlight Window Class with Teal">
+                                             <Ellipse Width="14" Height="14" Fill="Teal" Stroke="Black" StrokeThickness="0.5"/>
+                                         </Button>
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="Highlight Window Class with Silver">
+                                             <Ellipse Width="14" Height="14" Fill="Silver" Stroke="Black" StrokeThickness="0.5"/>
+                                         </Button>
+                                     </UniformGrid>
                                  </ControlTemplate>
                              </MenuItem.Template>
                         </MenuItem>

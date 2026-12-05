@@ -35,6 +35,18 @@ namespace Switcheroo.Highlighting
                 using (var reader = new StringReader(data))
                 {
                     Rules = (List<HighlightRule>)_serializer.Deserialize(reader);
+                    // Older portable builds compiled the UTF-8 presets as Windows-1252.
+                    // Repair only those exact values; custom markers stay untouched.
+                    foreach (var rule in Rules)
+                    {
+                        switch (rule.Marker)
+                        {
+                            case "\u00F0\u0178\u0161\u00A9": rule.Marker = "\U0001F6A9"; break;
+                            case "\u00E2\u00AD\u0090": rule.Marker = "\u2B50"; break;
+                            case "\u00E2\u0161\u00A0\u00EF\u00B8\u008F": rule.Marker = "\u26A0\uFE0F"; break;
+                            case "\u00F0\u0178\u201D\u00A5": rule.Marker = "\U0001F525"; break;
+                        }
+                    }
                 }
             }
             catch (Exception ex)

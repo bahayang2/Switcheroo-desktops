@@ -35,6 +35,11 @@ namespace Switcheroo.Highlighting
                 new ConfiguredColor("Green", Colors.Green),
                 new ConfiguredColor("Blue", Colors.Blue),
                 new ConfiguredColor("Purple", Colors.Purple),
+                new ConfiguredColor("Gold", Colors.Gold),
+                new ConfiguredColor("Cyan", Colors.Cyan),
+                new ConfiguredColor("HotPink", Colors.HotPink),
+                new ConfiguredColor("Teal", Colors.Teal),
+                new ConfiguredColor("Silver", Colors.Silver),
             };
             CmbColor.ItemsSource = colors;
 

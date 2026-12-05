@@ -2186,7 +2186,7 @@ namespace Switcheroo
                     MatchType = type,
                     Argument = argument,
                     ColorHex = "#FFFF0000",
-                    Marker = "🚩"
+                    Marker = "\U0001F6A9"
                 };
                 _highlightConfigWindow.SetupNewRule(newRule);
             }
@@ -2303,11 +2303,16 @@ namespace Switcheroo
                 case "Green": newColorHex = Colors.Green.ToString(); isColorUpdate = true; break;
                 case "Blue": newColorHex = Colors.Blue.ToString(); isColorUpdate = true; break;
                 case "Purple": newColorHex = Colors.Purple.ToString(); isColorUpdate = true; break;
+                case "Gold": newColorHex = Colors.Gold.ToString(); isColorUpdate = true; break;
+                case "Cyan": newColorHex = Colors.Cyan.ToString(); isColorUpdate = true; break;
+                case "HotPink": newColorHex = Colors.HotPink.ToString(); isColorUpdate = true; break;
+                case "Teal": newColorHex = Colors.Teal.ToString(); isColorUpdate = true; break;
+                case "Silver": newColorHex = Colors.Silver.ToString(); isColorUpdate = true; break;
                 
-                case "Flag": newMarker = "🚩"; isMarkerUpdate = true; break;
-                case "Star": newMarker = "⭐"; isMarkerUpdate = true; break;
-                case "Warn": newMarker = "⚠️"; isMarkerUpdate = true; break;
-                case "Fire": newMarker = "🔥"; isMarkerUpdate = true; break;
+                case "Flag": newMarker = "\U0001F6A9"; isMarkerUpdate = true; break;
+                case "Star": newMarker = "\u2B50"; isMarkerUpdate = true; break;
+                case "Warn": newMarker = "\u26A0\uFE0F"; isMarkerUpdate = true; break;
+                case "Fire": newMarker = "\U0001F525"; isMarkerUpdate = true; break;
             }
 
             if (isColorUpdate)
@@ -2417,13 +2422,18 @@ namespace Switcheroo
                     case "Green": targetColor = (Color)ColorConverter.ConvertFromString("#40008000"); break;
                     case "Blue": targetColor = (Color)ColorConverter.ConvertFromString("#400000FF"); break;
                     case "Purple": targetColor = (Color)ColorConverter.ConvertFromString("#40800080"); break;
+                    case "Gold": targetColor = (Color)ColorConverter.ConvertFromString("#40FFD700"); break;
+                    case "Cyan": targetColor = (Color)ColorConverter.ConvertFromString("#4000FFFF"); break;
+                    case "HotPink": targetColor = (Color)ColorConverter.ConvertFromString("#40FF69B4"); break;
+                    case "Teal": targetColor = (Color)ColorConverter.ConvertFromString("#40008080"); break;
+                    case "Silver": targetColor = (Color)ColorConverter.ConvertFromString("#40C0C0C0"); break;
                     
                     // Symbols
-                    case "Flag": targetMarker = "🚩"; break;
-                    case "Star": targetMarker = "⭐"; break;
-                    case "Check": targetMarker = "✅"; break;
-                    case "Warn": targetMarker = "⚠️"; break;
-                    case "Fire": targetMarker = "🔥"; break;
+                    case "Flag": targetMarker = "\U0001F6A9"; break;
+                    case "Star": targetMarker = "\u2B50"; break;
+                    case "Check": targetMarker = "\u2705"; break;
+                    case "Warn": targetMarker = "\u26A0\uFE0F"; break;
+                    case "Fire": targetMarker = "\U0001F525"; break;
                 }
             }
             catch { return false; }
