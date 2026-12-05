@@ -58,6 +58,7 @@ namespace Switcheroo
     {
         private WindowCloser _windowCloser;
         private List<AppWindowViewModel> _unfilteredWindowList;
+        private readonly Dictionary<IntPtr, Guid?> _searchDesktopIds = new Dictionary<IntPtr, Guid?>();
         private NotifyIcon _notifyIcon;
         private HotKey _hotkey;
 
@@ -473,10 +474,12 @@ namespace Switcheroo
 
             var desktopWindowLists = _desktopColumns.ToDictionary(c => c.Desktop.Id, c => new List<AppWindowViewModel>());
             var unmatchedWindows = new List<AppWindowViewModel>();
+            _searchDesktopIds.Clear();
 
             foreach (var window in _unfilteredWindowList)
             {
                 var desktopId = GetWindowDesktopId(window.HWnd);
+                _searchDesktopIds[window.HWnd] = desktopId;
                 if (desktopId.HasValue && desktopWindowLists.ContainsKey(desktopId.Value))
                 {
                     desktopWindowLists[desktopId.Value].Add(window);
@@ -1320,7 +1323,12 @@ namespace Switcheroo
                 }
                 filterResult.AppWindow.FormattedProcessTitle = GetFormattedTitleFromBestResult(filterResult.ProcessTitleMatchResults);
 
-                var desktopId = GetWindowDesktopId(filterResult.AppWindow.HWnd);
+                var handle = filterResult.AppWindow.HWnd;
+                if (!_searchDesktopIds.TryGetValue(handle, out var desktopId))
+                {
+                    desktopId = GetWindowDesktopId(handle);
+                    _searchDesktopIds[handle] = desktopId;
+                }
                 if (desktopId.HasValue && desktopResults.TryGetValue(desktopId.Value, out var results))
                     results.Add(filterResult.AppWindow);
                 else
@@ -1335,9 +1343,7 @@ namespace Switcheroo
             foreach (var column in _desktopColumns)
             {
                 column.DisplayOrder = desktopResults[column.Desktop.Id];
-                column.Windows.Clear();
-                foreach (var window in column.DisplayOrder.OrderByDescending(window => window.IsPinned))
-                    column.Windows.Add(window);
+                RebindDesktopRows(column, column.DisplayOrder.OrderByDescending(window => window.IsPinned).ToArray());
             }
 
             if (_visibleListBoxes.Count == 0)
@@ -2005,21 +2011,27 @@ namespace Switcheroo
 
             foreach (var column in _desktopColumns)
             {
-                var ordered = column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray();
-                if (column.Windows.SequenceEqual(ordered))
-                    continue;
-
-                var list = column.ListBox;
-                var selected = list.SelectedItems.Cast<AppWindowViewModel>().ToArray();
-                var scroll = GetScrollViewer(list);
-                var offset = scroll?.VerticalOffset ?? 0;
-
-                BindDesktopRows(column, ordered);
-                foreach (var item in selected)
-                    list.SelectedItems.Add(item);
-                scroll?.ScrollToVerticalOffset(offset);
+                RebindDesktopRows(column, column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray());
             }
             ScrollSelectedItemIntoView();
+        }
+
+        private static void RebindDesktopRows(DesktopColumn column, AppWindowViewModel[] rows)
+        {
+            if (column.Windows.SequenceEqual(rows))
+                return;
+
+            var list = column.ListBox;
+            var selected = list.SelectedItems.Cast<AppWindowViewModel>().ToArray();
+            var remaining = new HashSet<AppWindowViewModel>(rows);
+            var scroll = GetScrollViewer(list);
+            var offset = scroll?.VerticalOffset ?? 0;
+
+            BindDesktopRows(column, rows);
+            foreach (var item in selected)
+                if (remaining.Contains(item))
+                    list.SelectedItems.Add(item);
+            scroll?.ScrollToVerticalOffset(offset);
         }
 
         private static void BindDesktopRows(DesktopColumn column, IEnumerable<AppWindowViewModel> rows)

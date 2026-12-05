@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -18,10 +18,11 @@
  * along with Switcheroo.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Markup;
+using System.Xml;
 
 namespace Switcheroo
 {
@@ -59,21 +60,42 @@ namespace Switcheroo
                 return;
             }
 
-            // SLOW PATH: Only used when search terms are actually matched and highlighted
-            var xaml =
-                @"<Span xml:space=""preserve"" xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"">" +
-                formattedText +
-                "</Span>";
-
             textBlock.Inlines.Clear();
-            try 
+            try
             {
-                var result = (Span) XamlReader.Parse(xaml);
-                textBlock.Inlines.Add(result);
+                // XamlHighlighter emits escaped text and <Bold> runs only.
+                using (var reader = XmlReader.Create(new StringReader(formattedText), new XmlReaderSettings
+                {
+                    ConformanceLevel = ConformanceLevel.Fragment,
+                    DtdProcessing = DtdProcessing.Prohibit,
+                    XmlResolver = null
+                }))
+                {
+                    while (reader.Read())
+                    {
+                        switch (reader.NodeType)
+                        {
+                            case XmlNodeType.Element:
+                                if (reader.Name != "Bold" || reader.HasAttributes)
+                                    throw new XmlException("Unexpected highlight markup.");
+                                textBlock.Inlines.Add(new Bold(new Run(reader.ReadString())));
+                                break;
+                            case XmlNodeType.Text:
+                            case XmlNodeType.SignificantWhitespace:
+                            case XmlNodeType.Whitespace:
+                                textBlock.Inlines.Add(new Run(reader.Value));
+                                break;
+                            case XmlNodeType.EndElement:
+                                break;
+                            default:
+                                throw new XmlException("Unexpected highlight markup.");
+                        }
+                    }
+                }
             }
-            catch
+            catch (XmlException)
             {
-                // Fallback for malformed XML (shouldn't happen with XamlHighlighter, but safety first)
+                textBlock.Inlines.Clear();
                 textBlock.Inlines.Add(new Run(formattedText));
             }
         }

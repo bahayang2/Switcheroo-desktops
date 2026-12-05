@@ -63,6 +63,7 @@ namespace Switcheroo
             get { return _formattedTitle; }
             set
             {
+                if (_formattedTitle == value) return;
                 _formattedTitle = value;
                 NotifyOfPropertyChange(() => FormattedTitle);
             }
@@ -75,6 +76,7 @@ namespace Switcheroo
             get { return _formattedProcessTitle; }
             set
             {
+                if (_formattedProcessTitle == value) return;
                 _formattedProcessTitle = value;
                 NotifyOfPropertyChange(() => FormattedProcessTitle);
             }
