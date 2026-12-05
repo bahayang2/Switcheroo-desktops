@@ -59,12 +59,14 @@ internal static class ProbeProgram
                     return 0;
                 case ["alt-tab-callback"]:
                     return RunDesktop((_, _) => AltTabCallbackProbe.Run());
+                case ["alt-tab-foreground"]:
+                    return RunDesktop((_, _) => AltTabForegroundProbe.Run());
                 case ["desktops"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(true));
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | desktops [--same-desktop]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | alt-tab-foreground | desktops [--same-desktop]");
                     return 1;
             }
         }

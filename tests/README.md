@@ -42,6 +42,18 @@ passes through and forward/reverse cycling wrap correctly. It sends no
 keystrokes and cannot verify physical Alt+Tab delivery, first activation, or
 foreground switching.
 
+Run `& $probe alt-tab-foreground` on an unlocked Windows desktop to verify
+physical Alt+Tab in the production panel with isolated settings. Wait for
+`READY`, click fixture **A**, hold **left Alt**, tap **Tab** until fixture **B**
+is selected, then release Alt without clicking B. The probe sends no input,
+routes the native hook to the panel only while A or the probe panel is
+foreground, and does not allow a keyboard commit to an unrelated row.
+Exit `0` requires both the panel and B to become the Windows foreground window,
+in that order, and the panel to dismiss. Exit `2` means an intercepted gesture
+failed its foreground check; exit `3` means the 45-second run was inconclusive.
+Other Alt+Tab replacements can interfere; do not change their settings as
+part of this probe.
+
 Run `panel` and `alt-held-pin` sequentially on an unlocked, interactive Windows
 desktop. Open at least three fixture windows from at least two different
 applications on the same virtual desktop. `panel` tests the real WPF layout,
