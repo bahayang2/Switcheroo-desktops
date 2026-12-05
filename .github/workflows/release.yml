@@ -108,6 +108,8 @@ jobs:
           if [ -z "$BODY" ]; then
             BODY="$(git log -1 --pretty=%B)"
           fi
+
+          BODY="${BODY}"$'\n\n'"The Windows x64 portable ZIP requires the [.NET 11 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/11.0). The installer includes the runtime."
       
           {
             echo 'body<<EOF'

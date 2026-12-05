@@ -17,9 +17,14 @@ Switcheroo++ is a fork of [Regin Larsen's Switcheroo](https://github.com/kvakulo
 
 **[Download Switcheroo here](https://github.com/angeldgm/Switcheroo-desktops/releases)**
 
-The Windows x64 installer and portable ZIP both include the .NET runtime. To
-use the portable build, extract the entire ZIP before running `switcheroo.exe`;
-keep its supporting files and folders together.
+The Windows x64 installer includes the .NET runtime. The Windows x64 portable
+ZIP requires the [.NET 11 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/11.0)
+to be installed on each computer. Extract the entire ZIP before running
+`switcheroo.exe` and keep its supporting files and folders together.
+
+When upgrading from an older self-contained portable build, extract this ZIP
+into a clean folder instead of overwriting the old files. Keep any
+`switcheroo.settings` and `switcheroo.settings.bak` files with the new executable.
 
 ## Usage
 
@@ -217,9 +222,9 @@ dotnet test .\Switcheroo.sln -c Release --no-build
 See [Windows integration probes](tests/README.md) for checks that require an
 interactive desktop.
 
-Use Windows PowerShell 5.1 or newer to build both self-contained `win-x64`
-packages. The script uses the bundled Unicode Inno Setup 5.5.4 compiler; no
-separate Inno Setup installation is needed.
+Use Windows PowerShell 5.1 or newer to build the framework-dependent `win-x64`
+portable ZIP and the self-contained `win-x64` installer. The script uses the
+bundled Unicode Inno Setup 5.5.4 compiler; no separate installation is needed.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Installer\Build.ps1

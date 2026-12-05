@@ -19,9 +19,10 @@ function Publish-Switcheroo {
 
     $variantRoot = Join-Path $stage $Variant
     $publishDir = Join-Path $variantRoot 'publish'
+    $selfContained = if ($Portable) { 'false' } else { 'true' }
     $publishArgs = @(
         'publish', $project, '--configuration', 'Release', '--runtime', 'win-x64',
-        '--self-contained', 'true', '--output', $publishDir,
+        '--self-contained', $selfContained, '-p:UseAppHost=true', '--output', $publishDir,
         '--artifacts-path', (Join-Path $variantRoot 'build'),
         # Redirecting SDK outputs also changes its default bin/obj glob exclusions.
         '-p:DefaultItemExcludesInProjectFolder=bin/**%3Bobj/**'
@@ -39,6 +40,27 @@ function Publish-Switcheroo {
     }
 
     $exe = Get-Item -LiteralPath (Join-Path $publishDir 'switcheroo.exe')
+    $runtime = (Get-Content -LiteralPath (Join-Path $publishDir 'switcheroo.runtimeconfig.json') -Raw |
+        ConvertFrom-Json).runtimeOptions
+    if ($Portable) {
+        if ($runtime.includedFrameworks -or 'Microsoft.WindowsDesktop.App' -notin $runtime.frameworks.name) {
+            throw 'The portable package must require the installed Windows Desktop Runtime.'
+        }
+        $deps = Get-Content -LiteralPath (Join-Path $publishDir 'switcheroo.deps.json') -Raw | ConvertFrom-Json
+        # The Windows SDK projection is an app dependency, not a .NET shared framework.
+        $runtimePacks = $deps.libraries.PSObject.Properties.Name -match '^runtimepack\.Microsoft\.(NETCore|WindowsDesktop|AspNetCore)\.App[./]'
+        $runtimeFiles = Get-ChildItem -LiteralPath $publishDir -File -Recurse | Where-Object {
+            $_.Name -in 'coreclr.dll', 'hostfxr.dll', 'hostpolicy.dll', 'System.Private.CoreLib.dll',
+                'PresentationFramework.dll', 'System.Windows.Forms.dll'
+        }
+        if ($runtimePacks -or $runtimeFiles) {
+            throw "The portable publish directory contains .NET shared framework components: $($runtimePacks -join ', ') $($runtimeFiles.Name -join ', ')"
+        }
+    }
+    elseif ('Microsoft.WindowsDesktop.App' -notin $runtime.includedFrameworks.name -or
+        -not (Test-Path -LiteralPath (Join-Path $publishDir 'coreclr.dll') -PathType Leaf)) {
+        throw 'The installer must include the Windows Desktop Runtime.'
+    }
     if ($Version) {
         $info = $exe.VersionInfo
         $actualVersion = '{0}.{1}.{2}.{3}' -f $info.FileMajorPart, $info.FileMinorPart,
@@ -78,7 +100,7 @@ try {
     $setup = Get-Item -LiteralPath (Join-Path $stage $setupName)
     New-Item -ItemType Directory -Path $output -Force | Out-Null
     Copy-Item -LiteralPath $setup.FullName, $zip -Destination $output -Force
-    Write-Host "Packages written to $output"
+    Write-Host "Windows x64 packages written to $output (portable: framework-dependent; installer: self-contained)."
 }
 finally {
     Remove-Item -LiteralPath $stage -Recurse -Force
