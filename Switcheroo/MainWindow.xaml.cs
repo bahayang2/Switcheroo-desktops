@@ -25,7 +25,6 @@ using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
 using System.IO;
-using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -113,8 +112,6 @@ namespace Switcheroo
             SetUpAltTabHook();
 
             SetUpToastNotifications();
-
-            CheckForUpdates();
 
             ShowStartupNotification();
 
@@ -325,63 +322,6 @@ namespace Switcheroo
             {
                 MessageBox.Show(e.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
-        }
-
-        private static void CheckForUpdates()
-        {
-            var currentVersion = Assembly.GetEntryAssembly().GetName().Version;
-            if (currentVersion == new Version(0, 0, 0, 0))
-            {
-                return;
-            }
-
-            var timer = new DispatcherTimer();
-
-            timer.Tick += async (sender, args) =>
-            {
-                timer.Stop();
-                var latestVersion = await GetLatestVersion();
-                if (latestVersion != null && latestVersion > currentVersion)
-                {
-                    var result = MessageBox.Show(
-                        string.Format(
-                            "Switcheroo v{0} is available (you have v{1}).\r\n\r\nDo you want to download it?",
-                            latestVersion, currentVersion),
-                        "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Information);
-                    if (result == MessageBoxResult.Yes)
-                    {
-                        Process.Start("https://github.com/kvakulo/Switcheroo/releases/latest");
-                    }
-                }
-                else
-                {
-                    timer.Interval = new TimeSpan(24, 0, 0);
-                    timer.Start();
-                }
-            };
-
-            timer.Interval = new TimeSpan(0, 0, 0);
-            timer.Start();
-        }
-
-        private static async Task<Version> GetLatestVersion()
-        {
-            try
-            {
-                var versionAsString =
-                    await
-                        new WebClient().DownloadStringTaskAsync(
-                            "https://raw.github.com/kvakulo/Switcheroo/update/version.txt");
-                Version newVersion;
-                if (Version.TryParse(versionAsString, out newVersion))
-                {
-                    return newVersion;
-                }
-            }
-            catch (WebException)
-            {
-            }
-            return null;
         }
 
         private void RebuildDesktopColumns()
