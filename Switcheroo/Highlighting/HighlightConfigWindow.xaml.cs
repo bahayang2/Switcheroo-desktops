@@ -204,7 +204,7 @@ namespace Switcheroo.Highlighting
                     {
                         new System.Text.RegularExpressions.Regex(TxtPattern.Text);
                     }
-                    catch (Exception ex)
+                    catch (ArgumentException ex)
                     {
                         MessageBox.Show("Invalid Regex Pattern: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                         return;

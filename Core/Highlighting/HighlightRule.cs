@@ -29,6 +29,7 @@ namespace Switcheroo.Core.Highlighting
                 {
                     _argument = value;
                     _cachedRegex = null;
+                    _invalidRegex = false;
                 }
             }
         }
@@ -39,18 +40,19 @@ namespace Switcheroo.Core.Highlighting
 
         [XmlIgnore]
         private Regex _cachedRegex;
+        private bool _invalidRegex;
 
         public Regex GetRegex()
         {
-            if (_cachedRegex == null && MatchType == MatchType.WindowTitleRegex && !string.IsNullOrEmpty(Argument))
+            if (_cachedRegex == null && !_invalidRegex && MatchType == MatchType.WindowTitleRegex && !string.IsNullOrEmpty(Argument))
             {
                 try
                 {
-                    _cachedRegex = new Regex(Argument, RegexOptions.IgnoreCase);
+                    _cachedRegex = new Regex(Argument, RegexOptions.IgnoreCase, TimeSpan.FromMilliseconds(10));
                 }
-                catch
+                catch (ArgumentException)
                 {
-                    // Invalid regex, ignore or handle gracefully
+                    _invalidRegex = true;
                 }
             }
             return _cachedRegex;

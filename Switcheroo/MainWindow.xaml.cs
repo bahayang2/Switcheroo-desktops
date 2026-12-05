@@ -97,6 +97,17 @@ namespace Switcheroo
             _highlightService.SaveFailed += message =>
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                     _notifyIcon?.ShowBalloonTip(6000, "Could not save highlight rules", message, ToolTipIcon.Warning)));
+            _highlightService.RuleTimedOut += rule =>
+            {
+                var name = string.IsNullOrWhiteSpace(rule.Name) ? rule.Id : rule.Name;
+                Trace.TraceWarning("Title matching timed out for highlight rule '{0}'.", name);
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                {
+                    if (_notifyIcon != null)
+                        _notifyIcon.ShowBalloonTip(5000, "Highlight rule skipped",
+                            "Title matching timed out: " + name, ToolTipIcon.Warning);
+                }));
+            };
             _highlightService.RulesChanged += (s, e) =>
             {
                 if (this.IsVisible)
@@ -462,6 +473,7 @@ namespace Switcheroo
                     if (!string.IsNullOrWhiteSpace(process))
                         pinnedNames.Add(process.Trim());
             }
+            _highlightService.BeginMatchPass();
             _unfilteredWindowList = new WindowFinder().GetWindows().Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
@@ -2112,6 +2124,7 @@ namespace Switcheroo
         {
             if (_unfilteredWindowList == null) return;
 
+            _highlightService.BeginMatchPass();
             // Iterate existing view models and re-evaluate rules only
             foreach (var vm in _unfilteredWindowList)
             {

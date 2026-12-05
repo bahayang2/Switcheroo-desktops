@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Xml.Serialization;
 using Switcheroo.Core.Highlighting;
 using Switcheroo.Properties;
@@ -12,10 +13,18 @@ namespace Switcheroo.Highlighting
         private static readonly XmlSerializer _serializer = new XmlSerializer(typeof(List<HighlightRule>));
         
         private readonly HighlightMatcher _matcher = new HighlightMatcher();
+        private readonly HashSet<HighlightRule> _timedOutThisPass = new HashSet<HighlightRule>();
+        private readonly Dictionary<HighlightRule, string> _reportedTimeouts = new Dictionary<HighlightRule, string>();
 
         public List<HighlightRule> Rules { get; private set; }
         public event EventHandler RulesChanged;
+        internal event Action<HighlightRule> RuleTimedOut;
         internal event Action<string> SaveFailed;
+
+        internal void BeginMatchPass()
+        {
+            _timedOutThisPass.Clear();
+        }
 
         public HighlightService()
         {
@@ -88,9 +97,21 @@ namespace Switcheroo.Highlighting
         {
             foreach (var rule in Rules)
             {
-                if (_matcher.IsMatch(rule, processTitle, windowTitle, className))
+                if (_timedOutThisPass.Contains(rule))
+                    continue;
+                try
                 {
-                    return rule;
+                    if (_matcher.IsMatch(rule, processTitle, windowTitle, className))
+                        return rule;
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    _timedOutThisPass.Add(rule);
+                    if (!_reportedTimeouts.TryGetValue(rule, out var pattern) || pattern != rule.Argument)
+                    {
+                        _reportedTimeouts[rule] = rule.Argument;
+                        RuleTimedOut?.Invoke(rule);
+                    }
                 }
             }
             return null;
@@ -111,6 +132,11 @@ namespace Switcheroo.Highlighting
             Rules[index] = replacement;
             if (SaveRules())
             {
+                _timedOutThisPass.Remove(original);
+                if (original.Argument == replacement.Argument && original.MatchType == replacement.MatchType &&
+                    _reportedTimeouts.TryGetValue(original, out var warned))
+                    _reportedTimeouts[replacement] = warned;
+                _reportedTimeouts.Remove(original);
                 return true;
             }
             Rules[index] = original;
@@ -124,6 +150,8 @@ namespace Switcheroo.Highlighting
             Rules.RemoveAt(index);
             if (SaveRules())
             {
+                _reportedTimeouts.Remove(rule);
+                _timedOutThisPass.Remove(rule);
                 return true;
             }
             Rules.Insert(index, rule);
