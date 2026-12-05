@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Switcheroo Options" ResizeMode="NoResize" SizeToContent="Height"
         ShowInTaskbar="False" WindowStyle="ToolWindow" Width="420"
+        MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
         Background="{DynamicResource WindowBackgroundBrush}">
     <Window.Resources>
     </Window.Resources>
@@ -10,7 +11,9 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="5,5,5,5">
+            <StackPanel x:Name="EditableOptions">
             <CheckBox Name="HotKeyCheckBox" Margin="5,5,5,1" Checked="HotKeyCheckBox_Checked" Unchecked="HotKeyCheckBox_OnUnchecked">Activate Switcheroo with this shortcut:</CheckBox>
             <TextBox Name="HotkeyPreview" Margin="25,5,0,10"
                      PreviewKeyDown="HotkeyPreview_OnPreviewKeyDown"
@@ -78,13 +81,32 @@
                 Enter 0 to size the panel using Base Column Width instead.
             </TextBlock>
             <TextBlock Margin="5,10,5,1">Theme:</TextBlock>
-            <ComboBox Name="ThemeComboBox" Margin="25,5,0,5" Width="150" HorizontalAlignment="Left" SelectionChanged="ThemeComboBox_SelectionChanged">
+            <ComboBox Name="ThemeComboBox" Margin="25,5,0,5" Width="150" HorizontalAlignment="Left">
                 <ComboBoxItem Content="Light" Tag="Light"/>
                 <ComboBoxItem Content="Dark" Tag="Dark"/>
                 <ComboBoxItem Content="System" Tag="System"/>
             </ComboBox>
             <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
                 Choose the color theme. System follows your Windows theme settings.
+            </TextBlock>
+            </StackPanel>
+            <StackPanel x:Name="PortableSettingsPanel" Margin="5,5,5,8" Visibility="Collapsed">
+                <TextBlock FontWeight="SemiBold">Portable settings</TextBlock>
+                <TextBlock Margin="0,4,0,5" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}"
+                           TextWrapping="Wrap">
+                    Export saved settings, including pins, highlighting, and hotkeys. Import and restore take effect
+                    after you restart Switcheroo and keep this computer's Run as Administrator setting.
+                </TextBlock>
+                <WrapPanel>
+                    <Button x:Name="ExportSettingsButton" Margin="0,0,6,0" Padding="8,2" Click="ExportSettings_Click">Export…</Button>
+                    <Button x:Name="ImportSettingsButton" Margin="0,0,6,0" Padding="8,2" Click="ImportSettings_Click">Import…</Button>
+                    <Button x:Name="RestoreSettingsButton" Padding="8,2" Click="RestoreSettings_Click">Restore last good backup</Button>
+                </WrapPanel>
+                <TextBlock x:Name="PortableSettingsStatus" Margin="0,5,0,0" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+            </StackPanel>
+            <TextBlock Margin="5,0,5,6" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
+                Automatic update checks are unavailable in this local build because there is no compatible update source.
             </TextBlock>
             <Grid Margin="5">
                 <Grid.ColumnDefinitions>
@@ -95,6 +117,7 @@
                 <Button Name="Cancel" Width="60" Click="Cancel_Click" IsCancel="True" Margin="5,0,0,0" Grid.Column="1">Cancel</Button>
             </Grid>
         </StackPanel>
+        </ScrollViewer>
     </Grid>
 
 </Window>

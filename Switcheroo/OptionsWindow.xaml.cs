@@ -20,6 +20,7 @@
 
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
@@ -38,7 +39,17 @@ namespace Switcheroo
     public partial class OptionsWindow : Window
     {
         private readonly HotKey _hotkey;
+        private readonly PortableSettingsProvider _portableSettings;
         private HotkeyViewModel _hotkeyViewModel;
+        private static readonly string[] EditableSettings =
+        {
+            nameof(Settings.HotKey), nameof(Settings.WindowsKey), nameof(Settings.Alt), nameof(Settings.Ctrl),
+            nameof(Settings.Shift), nameof(Settings.EnableHotKey), nameof(Settings.AltTabHook),
+            nameof(Settings.AutoSwitch), nameof(Settings.SwitchOnSingleClick), nameof(Settings.MiddleClickAction),
+            nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
+            nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
+            nameof(Settings.Theme)
+        };
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -48,6 +59,7 @@ namespace Switcheroo
         public OptionsWindow()
         {
             InitializeComponent();
+            _portableSettings = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
 
             // Show what's already selected     
             _hotkey = (HotKey) Application.Current.Properties["hotkey"];
@@ -100,6 +112,77 @@ namespace Switcheroo
                     break;
                 }
             }
+            RefreshPortableSettingsControls();
+        }
+
+        private void RefreshPortableSettingsControls()
+        {
+            if (_portableSettings == null)
+                return;
+            PortableSettingsPanel.Visibility = Visibility.Visible;
+            var recovery = _portableSettings.RecoveryNotice;
+            var blocked = _portableSettings.WriteBlockReason;
+            Ok.IsEnabled = blocked == null;
+            EditableOptions.IsEnabled = blocked == null;
+            ImportSettingsButton.IsEnabled = blocked == null || recovery != null;
+            RestoreSettingsButton.IsEnabled = _portableSettings.CanRestoreBackup;
+            PortableSettingsStatus.Text = (recovery == null ? "" : recovery + " ") + (blocked ?? "");
+            PortableSettingsStatus.Visibility = blocked == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ExportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = "Switcheroo-export.settings",
+                Filter = "Switcheroo settings (*.settings)|*.settings",
+                DefaultExt = ".settings",
+                OverwritePrompt = false
+            };
+            if (dialog.ShowDialog(this) == true)
+                RunSettingsAction("Export settings", () => _portableSettings.ExportSettings(dialog.FileName),
+                    "Settings exported. Export uses a new file and never overwrites an existing file.");
+        }
+
+        private void ImportSettings_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Filter = "Switcheroo settings (*.settings)|*.settings|All files (*.*)|*.*",
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(this) == true &&
+                ConfirmSettingsReplacement("Import settings", "Replace saved settings with the selected file?"))
+                RunSettingsAction("Import settings", () => _portableSettings.ImportSettings(dialog.FileName),
+                    "Settings imported. Restart Switcheroo to apply them.");
+        }
+
+        private void RestoreSettings_Click(object sender, RoutedEventArgs e)
+        {
+            if (ConfirmSettingsReplacement("Restore settings", "Replace saved settings with the last good backup?"))
+                RunSettingsAction("Restore settings", _portableSettings.RestoreBackup,
+                    "Backup restored. Restart Switcheroo to apply it.");
+        }
+
+        private bool ConfirmSettingsReplacement(string title, string question)
+        {
+            return MessageBox.Show(this, question + "\n\nUnsaved Options changes are not included. " +
+                "The current Run as Administrator setting is kept. Restart Switcheroo to apply the replacement.",
+                title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+
+        private void RunSettingsAction(string title, Action action, string success)
+        {
+            try
+            {
+                action();
+                RefreshPortableSettingsControls();
+                MessageBox.Show(this, success, title, MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex))
+            {
+                MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -129,6 +212,9 @@ namespace Switcheroo
 
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
+            if (_portableSettings?.WriteBlockReason != null)
+                return;
+
             double widthPercent;
             if (!double.TryParse(MaxPanelWidthBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture,
                     out widthPercent) || !Settings.IsPanelWidthPercentValid(widthPercent))
@@ -144,19 +230,23 @@ namespace Switcheroo
             if (widthPercent == 66.67)
                 widthPercent = Settings.DefaultMaxPanelWidthPercent;
 
+            bool enableHotkey = HotKeyCheckBox.IsChecked.GetValueOrDefault();
+            if (enableHotkey && _hotkeyViewModel.KeyCode == Key.None)
+            {
+                MessageBox.Show(this, "No shortcut key has been selected. Please select a key or disable the shortcut.",
+                    "Invalid shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // Register the new shortcut before saving (it could already be in use).
+            // Roll back every editable property and the registration if persistence fails.
+            var previous = EditableSettings.ToDictionary(name => name, name => Settings.Default[name]);
             try
             {
                 _hotkey.Enabled = false;
 
-                if (HotKeyCheckBox.IsChecked.GetValueOrDefault())
+                if (enableHotkey)
                 {
-                    if (_hotkeyViewModel.KeyCode == Key.None)
-                    {
-                        MessageBox.Show("No shortcut key has been selected. Please select a key or disable the shortcut.",
-                            "Invalid shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
-                        return;
-                    }
-                
                     // Change the active hotkey
                     _hotkey.Alt = _hotkeyViewModel.Alt;
                     _hotkey.Shift = _hotkeyViewModel.Shift;
@@ -164,11 +254,16 @@ namespace Switcheroo
                     _hotkey.WindowsKey = _hotkeyViewModel.Windows;
                     _hotkey.KeyCode = (Keys) KeyInterop.VirtualKeyFromKey(_hotkeyViewModel.KeyCode);
                     _hotkey.Enabled = true;
-                    _hotkey.SaveSettings();
+                    Settings.Default.HotKey = (int)_hotkey.KeyCode;
+                    Settings.Default.WindowsKey = _hotkey.WindowsKey;
+                    Settings.Default.Alt = _hotkey.Alt;
+                    Settings.Default.Ctrl = _hotkey.Ctrl;
+                    Settings.Default.Shift = _hotkey.Shift;
                 }
             }
             catch (HotkeyAlreadyInUseException)
             {
+                RestoreHotkey();
                 var boxText = "Sorry! The selected shortcut for activating Switcheroo is in use by another program. " +
                               "Please choose another.";
                 MessageBox.Show(boxText, "Shortcut already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -207,9 +302,45 @@ namespace Switcheroo
                 Settings.Default.Theme = selectedTheme.Tag.ToString();
             }
 
-            Settings.Default.Save();
-                
+            string saveError;
+            try
+            {
+                Settings.Default.Save();
+                saveError = _portableSettings?.LastSaveError;
+            }
+            catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex) || ex is System.Configuration.ConfigurationErrorsException)
+            {
+                saveError = ex.Message;
+            }
+            if (saveError != null)
+            {
+                foreach (var setting in previous)
+                    Settings.Default[setting.Key] = setting.Value;
+                RestoreHotkey();
+                MessageBox.Show(this, saveError, "Could not save settings",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                RefreshPortableSettingsControls();
+                return;
+            }
+
+            if (!Equals(previous[nameof(Settings.Theme)], Settings.Default.Theme))
+                Theme.Apply();
             Close();
+        }
+
+        private void RestoreHotkey()
+        {
+            _hotkey.Enabled = false;
+            _hotkey.LoadSettings();
+            try
+            {
+                _hotkey.Enabled = Settings.Default.EnableHotKey;
+            }
+            catch (HotkeyAlreadyInUseException)
+            {
+                MessageBox.Show(this, "The previous shortcut could not be registered again because another program is using it.",
+                    "Shortcut already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void HotkeyPreview_OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -321,7 +452,7 @@ namespace Switcheroo
         {
             try
             {
-                _hotkey.Enabled = true;
+                _hotkey.Enabled = Settings.Default.EnableHotKey;
             }
             catch (HotkeyAlreadyInUseException)
             {
@@ -366,15 +497,5 @@ namespace Switcheroo
             e.Handled = regex.IsMatch(e.Text);
         }
 
-        private void ThemeComboBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            // Apply the theme immediately when changed
-            if (ThemeComboBox.SelectedItem is System.Windows.Controls.ComboBoxItem selectedTheme)
-            {
-                Settings.Default.Theme = selectedTheme.Tag.ToString();
-                Theme.Apply();
-                UpdateWindowChrome();
-            }
-        }
     }
 }

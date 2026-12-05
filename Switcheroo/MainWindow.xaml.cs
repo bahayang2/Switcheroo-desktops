@@ -94,6 +94,9 @@ namespace Switcheroo
 
             // Initialize Highlight Service
             _highlightService = new HighlightService();
+            _highlightService.SaveFailed += message =>
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                    _notifyIcon?.ShowBalloonTip(6000, "Could not save highlight rules", message, ToolTipIcon.Warning)));
             _highlightService.RulesChanged += (s, e) =>
             {
                 if (this.IsVisible)
@@ -115,6 +118,11 @@ namespace Switcheroo
             SetUpToastNotifications();
 
             ShowStartupNotification();
+            var portable = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
+            if (portable?.RecoveryNotice is string recovery)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+                    _notifyIcon?.ShowBalloonTip(8000, "Switcheroo settings recovery",
+                        recovery + " Open Options for recovery actions.", ToolTipIcon.Warning)));
 
             Opacity = 0;
 
@@ -1988,9 +1996,17 @@ namespace Switcheroo
             if (string.IsNullOrEmpty(processTitle))
                 return;
 
-            var pinnedProcesses = Settings.Default.PinnedProcesses;
-            if (pinnedProcesses == null)
-                Settings.Default.PinnedProcesses = pinnedProcesses = new StringCollection();
+            var portable = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
+            if (portable?.WriteBlockReason is string blocked)
+            {
+                ReportPinSaveFailure(blocked);
+                return;
+            }
+
+            var previous = Settings.Default.PinnedProcesses;
+            var pinnedProcesses = new StringCollection();
+            if (previous != null)
+                pinnedProcesses.AddRange(previous.Cast<string>().ToArray());
 
             bool MatchesProcess(string name) => StringComparer.OrdinalIgnoreCase.Equals(name?.Trim(), processTitle);
             var matches = pinnedProcesses.Cast<string>().Where(MatchesProcess).ToArray();
@@ -2001,7 +2017,14 @@ namespace Switcheroo
                 foreach (var name in matches)
                     pinnedProcesses.Remove(name);
 
+            Settings.Default.PinnedProcesses = pinnedProcesses;
             Settings.Default.Save();
+            if (portable?.LastSaveError is string error)
+            {
+                Settings.Default.PinnedProcesses = previous;
+                ReportPinSaveFailure(error);
+                return;
+            }
 
             foreach (var item in _unfilteredWindowList)
             {
@@ -2014,6 +2037,11 @@ namespace Switcheroo
                 RebindDesktopRows(column, column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray());
             }
             ScrollSelectedItemIntoView();
+        }
+
+        private void ReportPinSaveFailure(string message)
+        {
+            _notifyIcon?.ShowBalloonTip(6000, "Could not change pinned applications", message, ToolTipIcon.Warning);
         }
 
         private static void RebindDesktopRows(DesktopColumn column, AppWindowViewModel[] rows)
@@ -2202,7 +2230,15 @@ namespace Switcheroo
                 if (rule != null)
                 {
                     // Modify existing rule
-                    UpdateRule(rule, tag);
+                    var changed = new HighlightRule
+                    {
+                        Id = rule.Id, Name = rule.Name, MatchType = rule.MatchType, Argument = rule.Argument,
+                        ColorHex = rule.ColorHex, Marker = rule.Marker
+                    };
+                    if (UpdateRule(changed, tag))
+                        _highlightService.ReplaceRule(rule, changed);
+                    else
+                        _highlightService.RemoveRule(rule);
                 }
                 else
                 {
@@ -2237,11 +2273,11 @@ namespace Switcheroo
                 ColorHex = Colors.Transparent.ToString(), 
                 Marker = ""
             };
-            _highlightService.AddRule(rule);
-            UpdateRule(rule, tag);
+            if (UpdateRule(rule, tag))
+                _highlightService.AddRule(rule);
         }
 
-        private void UpdateRule(HighlightRule rule, string tag)
+        private static bool UpdateRule(HighlightRule rule, string tag)
         {
             string newColorHex = null;
             string newMarker = null;
@@ -2288,14 +2324,7 @@ namespace Switcheroo
             bool hasColor = !string.IsNullOrEmpty(rule.ColorHex) && !rule.ColorHex.StartsWith("#00");
             bool hasMarker = !string.IsNullOrEmpty(rule.Marker);
 
-            if (!hasColor && !hasMarker)
-            {
-                _highlightService.RemoveRule(rule);
-            }
-            else
-            {
-                _highlightService.SaveRules();
-            }
+            return hasColor || hasMarker;
         }
 
         private void EnsureHighlightConfigWindow()

@@ -15,6 +15,7 @@ namespace Switcheroo.Highlighting
 
         public List<HighlightRule> Rules { get; private set; }
         public event EventHandler RulesChanged;
+        internal event Action<string> SaveFailed;
 
         public HighlightService()
         {
@@ -56,22 +57,31 @@ namespace Switcheroo.Highlighting
             }
         }
 
-        public void SaveRules()
+        private bool SaveRules()
         {
+            var previous = Settings.Default.HighlightRules;
             try
             {
+                var portable = Settings.Default.Properties[nameof(Settings.HighlightRules)].Provider as PortableSettingsProvider;
+                if (portable?.WriteBlockReason is string blocked)
+                    throw new InvalidOperationException(blocked);
                 using (var writer = new StringWriter())
                 {
                     _serializer.Serialize(writer, Rules);
                     Settings.Default.HighlightRules = writer.ToString();
                     Settings.Default.Save();
+                    if (portable?.LastSaveError is string error)
+                        throw new IOException(error);
                 }
-                RulesChanged?.Invoke(this, EventArgs.Empty);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex) || ex is System.Configuration.ConfigurationErrorsException)
             {
-                Console.WriteLine("Error saving highlight rules: " + ex.Message);
+                Settings.Default.HighlightRules = previous;
+                SaveFailed?.Invoke(ex.Message);
+                return false;
             }
+            RulesChanged?.Invoke(this, EventArgs.Empty);
+            return true;
         }
 
         public HighlightRule FindMatch(string processTitle, string windowTitle, string className)
@@ -86,16 +96,38 @@ namespace Switcheroo.Highlighting
             return null;
         }
 
-        public void AddRule(HighlightRule rule)
+        public bool AddRule(HighlightRule rule)
         {
             Rules.Add(rule);
-            SaveRules();
+            if (SaveRules()) return true;
+            Rules.RemoveAt(Rules.Count - 1);
+            return false;
         }
 
-        public void RemoveRule(HighlightRule rule)
+        public bool ReplaceRule(HighlightRule original, HighlightRule replacement)
         {
-            Rules.Remove(rule);
-            SaveRules();
+            var index = Rules.IndexOf(original);
+            if (index < 0) return false;
+            Rules[index] = replacement;
+            if (SaveRules())
+            {
+                return true;
+            }
+            Rules[index] = original;
+            return false;
+        }
+
+        public bool RemoveRule(HighlightRule rule)
+        {
+            var index = Rules.IndexOf(rule);
+            if (index < 0) return false;
+            Rules.RemoveAt(index);
+            if (SaveRules())
+            {
+                return true;
+            }
+            Rules.Insert(index, rule);
+            return false;
         }
 
         public void MoveRuleUp(HighlightRule rule)
@@ -105,7 +137,11 @@ namespace Switcheroo.Highlighting
             {
                 Rules.RemoveAt(index);
                 Rules.Insert(index - 1, rule);
-                SaveRules();
+                if (!SaveRules())
+                {
+                    Rules.RemoveAt(index - 1);
+                    Rules.Insert(index, rule);
+                }
             }
         }
 
@@ -116,7 +152,11 @@ namespace Switcheroo.Highlighting
             {
                 Rules.RemoveAt(index);
                 Rules.Insert(index + 1, rule);
-                SaveRules();
+                if (!SaveRules())
+                {
+                    Rules.RemoveAt(index + 1);
+                    Rules.Insert(index, rule);
+                }
             }
         }
     }

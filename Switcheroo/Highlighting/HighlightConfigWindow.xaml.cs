@@ -102,7 +102,7 @@ namespace Switcheroo.Highlighting
 
         public void SetupNewRule(HighlightRule rule)
         {
-            _service.AddRule(rule);
+            if (!_service.AddRule(rule)) return;
             RefreshList();
             SelectRule(rule);
         }
@@ -152,7 +152,7 @@ namespace Switcheroo.Highlighting
                 MatchType = MatchType.ProcessName,
                 ColorHex = Colors.Transparent.ToString()
             };
-            _service.AddRule(rule);
+            if (!_service.AddRule(rule)) return;
             RefreshList();
             RulesList.SelectedItem = rule;
         }
@@ -162,7 +162,7 @@ namespace Switcheroo.Highlighting
             if (RulesList.SelectedItem is HighlightRule rule)
             {
                 int selectedIndex = RulesList.SelectedIndex;
-                _service.RemoveRule(rule);
+                if (!_service.RemoveRule(rule)) return;
                 _currentRule = null;
                 RefreshList();
 
@@ -210,15 +210,18 @@ namespace Switcheroo.Highlighting
                         return;
                     }
                 }
-                _currentRule.Name = TxtName.Text;
-                _currentRule.MatchType = (MatchType)CmbType.SelectedItem;
-                _currentRule.Argument = TxtPattern.Text;
-                _currentRule.Marker = TxtMarker.Text;
-                _currentRule.ColorHex = (string)CmbColor.SelectedValue;
-
-                _service.SaveRules();
+                var edited = new HighlightRule
+                {
+                    Id = _currentRule.Id,
+                    Name = TxtName.Text,
+                    MatchType = (MatchType)CmbType.SelectedItem,
+                    Argument = TxtPattern.Text,
+                    Marker = TxtMarker.Text,
+                    ColorHex = (string)CmbColor.SelectedValue
+                };
+                if (!_service.ReplaceRule(_currentRule, edited)) return;
                 RefreshList();
-                RulesList.SelectedItem = _currentRule;
+                RulesList.SelectedItem = edited;
             }
         }
 

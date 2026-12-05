@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -170,6 +170,8 @@ namespace Switcheroo
         private static void MigrateUserSettings()
         {
             if (!Settings.Default.FirstRun) return;
+            var portable = Settings.Default.Properties[nameof(Settings.FirstRun)].Provider as PortableSettingsProvider;
+            if (portable?.WriteBlockReason != null) return;
 
             Settings.Default.Upgrade();
             Settings.Default.FirstRun = false;
