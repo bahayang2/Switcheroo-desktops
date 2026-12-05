@@ -17,7 +17,7 @@ internal static class ProbeProgram
         (PortableSettingsProvider)Activator.CreateInstance(typeof(PortableSettingsProvider),
             BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { path, machine }, null);
 
-    internal static void ShowPanel(MainWindow panel)
+    internal static void ShowPanel(MainWindow panel, bool activate = true)
     {
         // Drain the constructor's deferred Hide before loading an isolated panel.
         panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -28,7 +28,8 @@ internal static class ProbeProgram
             .Invoke(panel, new[] { Enum.Parse(focus, "NextItem") });
         panel.Show();
         panel.Opacity = 1;
-        panel.Activate();
+        if (activate)
+            panel.Activate();
     }
 
     [STAThread]
@@ -56,12 +57,14 @@ internal static class ProbeProgram
                     using (var hook = new AltTabHook())
                         Console.WriteLine("PASS: Windows registered the production Alt+Tab hook.");
                     return 0;
+                case ["alt-tab-callback"]:
+                    return RunDesktop((_, _) => AltTabCallbackProbe.Run());
                 case ["desktops"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(true));
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | alt-held-pin | tray | startup-link | hook | desktops [--same-desktop]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | desktops [--same-desktop]");
                     return 1;
             }
         }

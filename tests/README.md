@@ -11,6 +11,7 @@ $probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
 & $probe tray
 & $probe startup-link
 & $probe hook
+& $probe alt-tab-callback
 & $probe desktops --same-desktop
 & $probe desktops
 ```
@@ -33,6 +34,13 @@ if ((Get-FileHash -LiteralPath $copy).Hash -ne $before) { throw 'Settings copy c
 ```
 
 This checks portable format compatibility, not installed `user.config` migration.
+
+`hook` verifies native registration. `alt-tab-callback` opens its own two
+fixture windows without activating them and checks that the real panel lists
+both. Once the panel is visible, the probe verifies that the disabled shortcut
+passes through and forward/reverse cycling wrap correctly. It sends no
+keystrokes and cannot verify physical Alt+Tab delivery, first activation, or
+foreground switching.
 
 Run `panel` and `alt-held-pin` sequentially on an unlocked, interactive Windows
 desktop. Open at least three fixture windows from at least two different
