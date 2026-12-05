@@ -2063,11 +2063,6 @@ namespace Switcheroo
                     item.IsPinned = isPinned;
             }
 
-            // Keep the active Alt+Tab gesture's rows, selection and viewport intact.
-            // LoadData applies the saved order the next time the panel opens.
-            if (_altTabAutoSwitch || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
-                return;
-
             foreach (var column in _desktopColumns)
             {
                 var ordered = column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray();
@@ -2079,7 +2074,6 @@ namespace Switcheroo
                 var scroll = GetScrollViewer(list);
                 var offset = scroll?.VerticalOffset ?? 0;
 
-                // Rebind instead of mutating the focused virtualized view after a mouse menu.
                 BindDesktopRows(column, ordered);
                 foreach (var item in selected)
                     list.SelectedItems.Add(item);

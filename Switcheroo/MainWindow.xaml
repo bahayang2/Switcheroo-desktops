@@ -359,8 +359,11 @@
 
                     <Style x:Key="ColumnListBoxStyle" TargetType="{x:Type core:PerformanceListBox}">
                         <Setter Property="ItemContainerStyle" Value="{StaticResource WindowItemContainerStyle}" />
-                        <Setter Property="VirtualizingStackPanel.IsVirtualizing" Value="True"/>
-                        <Setter Property="VirtualizingStackPanel.VirtualizationMode" Value="Recycling"/>
+                        <Setter Property="ItemsPanel">
+                            <Setter.Value>
+                                <ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate>
+                            </Setter.Value>
+                        </Setter>
                         <Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
                         <Setter Property="SelectionMode" Value="Extended"/>
                         <Setter Property="BorderThickness" Value="0"/>
