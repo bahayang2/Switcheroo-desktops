@@ -7,6 +7,7 @@ dotnet build .\tests\Switcheroo.Probes.csproj -c Release
 $probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
 & $probe settings
 & $probe panel
+& $probe marker-layout
 & $probe alt-held-pin
 & $probe tray
 & $probe startup-link
@@ -34,6 +35,11 @@ if ((Get-FileHash -LiteralPath $copy).Hash -ne $before) { throw 'Settings copy c
 ```
 
 This checks portable format compatibility, not installed `user.config` migration.
+
+`marker-layout` renders the production window-row template with a test window's
+app icon. It measures marker placement and spacing, then saves and reloads the
+settings through an isolated Options session. Pass `--capture <directory>` to
+save light and dark samples of the rendered rows.
 
 `hook` verifies native registration. `alt-tab-callback` opens its own two
 fixture windows without activating them and checks that the real panel lists

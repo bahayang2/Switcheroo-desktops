@@ -47,6 +47,10 @@ internal static class ProbeProgram
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, false));
                 case ["panel", "--benchmark"]:
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, true));
+                case ["marker-layout"]:
+                    return RunDesktop((_, path) => MarkerLayoutProbe.Run(path, null));
+                case ["marker-layout", "--capture", var directory]:
+                    return RunDesktop((_, path) => MarkerLayoutProbe.Run(path, directory));
                 case ["alt-held-pin"]:
                     return RunDesktop((folder, _) => AltHeldPinProbe.Run(folder));
                 case ["tray"]:
@@ -66,7 +70,7 @@ internal static class ProbeProgram
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | alt-tab-foreground | desktops [--same-desktop]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--benchmark] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | alt-tab-foreground | desktops [--same-desktop]");
                     return 1;
             }
         }

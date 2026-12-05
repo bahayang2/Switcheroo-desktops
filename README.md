@@ -45,6 +45,14 @@ Launch Explorer                | `Alt + E`         | Opens a new File Explorer w
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
 Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
 
+### Window markers
+
+Pin icons and highlighting markers appear at the left of each window row,
+10 px before the app icon by default. In **Options**, change **Marker-to-icon
+gap (px)** (0–64) or turn off **Show window markers before the app icon** to
+restore their original position on the right. Switching sides keeps your
+saved gap for the next time you use the left-side layout.
+
 ### Mouse Usage
 
 - Double click a window to switch to it. (Configurable in _Options_ if single click is also possible.)

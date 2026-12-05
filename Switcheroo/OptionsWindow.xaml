@@ -80,6 +80,15 @@
                 20–100% of the monitor's usable width. Default: two-thirds.<LineBreak />
                 Enter 0 to size the panel using Base Column Width instead.
             </TextBlock>
+            <CheckBox x:Name="MarkersOnLeftCheckBox" Margin="5,5,5,1">Show window markers before the app icon</CheckBox>
+            <StackPanel Margin="25,5,5,10"
+                        IsEnabled="{Binding IsChecked, ElementName=MarkersOnLeftCheckBox}">
+                <TextBlock x:Name="MarkerIconGapLabel">Marker-to-icon gap (px):</TextBlock>
+                <TextBox x:Name="MarkerIconGapBox" Width="75" Margin="0,5,0,5" HorizontalAlignment="Left"
+                         AutomationProperties.LabeledBy="{Binding ElementName=MarkerIconGapLabel}" />
+                <TextBlock x:Name="MarkerIconGapHelp" FontSize="10" TextWrapping="Wrap"
+                           Foreground="{DynamicResource SecondaryTextBrush}" />
+            </StackPanel>
             <TextBlock Margin="5,10,5,1">Theme:</TextBlock>
             <ComboBox Name="ThemeComboBox" Margin="25,5,0,5" Width="150" HorizontalAlignment="Left">
                 <ComboBoxItem Content="Light" Tag="Light"/>

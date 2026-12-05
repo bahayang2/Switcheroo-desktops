@@ -48,7 +48,7 @@ namespace Switcheroo
             nameof(Settings.AutoSwitch), nameof(Settings.SwitchOnSingleClick), nameof(Settings.MiddleClickAction),
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
-            nameof(Settings.Theme)
+            nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme)
         };
 
         [DllImport("dwmapi.dll")]
@@ -101,6 +101,11 @@ namespace Switcheroo
             MaxPanelWidthBox.Text = widthPercent == Settings.DefaultMaxPanelWidthPercent
                 ? widthPercent.ToString("0.##")
                 : widthPercent.ToString("R");
+            MarkersOnLeftCheckBox.IsChecked = Settings.Default.MarkersOnLeft;
+            int gap = Settings.Default.MarkerIconGap;
+            MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
+                ? gap : MarkerGapToMarginConverter.DefaultGap).ToString();
+            MarkerIconGapHelp.Text = $"0–{MarkerGapToMarginConverter.MaximumGap} px. Default: {MarkerGapToMarginConverter.DefaultGap} px.";
 
             // Set the theme combobox based on current setting
             var currentTheme = Settings.Default.Theme;
@@ -230,6 +235,18 @@ namespace Switcheroo
             if (widthPercent == 66.67)
                 widthPercent = Settings.DefaultMaxPanelWidthPercent;
 
+            bool markersOnLeft = MarkersOnLeftCheckBox.IsChecked == true;
+            bool validGap = int.TryParse(MarkerIconGapBox.Text, out int gap) &&
+                            MarkerGapToMarginConverter.IsValidGap(gap);
+            if (markersOnLeft && !validGap)
+            {
+                MessageBox.Show(this, $"Enter a marker-to-icon gap from 0 to {MarkerGapToMarginConverter.MaximumGap} px.",
+                    "Invalid marker-to-icon gap", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MarkerIconGapBox.Focus();
+                MarkerIconGapBox.SelectAll();
+                return;
+            }
+
             bool enableHotkey = HotKeyCheckBox.IsChecked.GetValueOrDefault();
             if (enableHotkey && _hotkeyViewModel.KeyCode == Key.None)
             {
@@ -295,6 +312,10 @@ namespace Switcheroo
                 Settings.Default.UserWidth = columnWidth;
             }
             Settings.Default.MaxPanelWidthPercent = widthPercent;
+            Settings.Default.MarkersOnLeft = markersOnLeft;
+            // Switching sides does not reset a valid custom gap.
+            if (validGap)
+                Settings.Default.MarkerIconGap = gap;
 
             // Save theme setting
             if (ThemeComboBox.SelectedItem is System.Windows.Controls.ComboBoxItem selectedTheme)
