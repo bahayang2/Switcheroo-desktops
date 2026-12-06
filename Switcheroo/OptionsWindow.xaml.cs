@@ -19,7 +19,12 @@
  */
 
 using System;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -48,7 +53,8 @@ namespace Switcheroo
             nameof(Settings.AutoSwitch), nameof(Settings.SwitchOnSingleClick), nameof(Settings.MiddleClickAction),
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
-            nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme)
+            nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme),
+            nameof(Settings.AppShortcutProcesses)
         };
 
         [DllImport("dwmapi.dll")]
@@ -60,7 +66,10 @@ namespace Switcheroo
         {
             InitializeComponent();
             if (MonitorHelper.GetMonitorFromCursor() is { } monitor)
+            {
                 MaxHeight = monitor.WpfWorkAreaHeight;
+                MaxWidth = monitor.WpfWorkAreaWidth;
+            }
             _portableSettings = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
 
             // Show what's already selected     
@@ -130,7 +139,8 @@ namespace Switcheroo
             BackupTab.Visibility = Visibility.Visible;
             var recovery = _portableSettings.RecoveryNotice;
             var blocked = _portableSettings.WriteBlockReason;
-            Ok.IsEnabled = ControlOptions.IsEnabled = AppearanceOptions.IsEnabled = AdvancedOptions.IsEnabled = blocked == null;
+            Ok.IsEnabled = ControlOptions.IsEnabled = AppearanceOptions.IsEnabled = AdvancedOptions.IsEnabled =
+                AppShortcutOptions.IsEnabled = blocked == null;
             if (blocked != null)
                 OptionsTabs.SelectedItem = BackupTab;
             ImportSettingsButton.IsEnabled = blocked == null || recovery != null;
@@ -217,6 +227,93 @@ namespace Switcheroo
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             Close();
+        }
+
+        private void AppShortcutOptions_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (AppShortcutRows.ItemsSource == null)
+                RefreshShortcutApps_Click(sender, e);
+        }
+
+        private string[] GetShortcutDraft()
+        {
+            var slots = AppShortcuts.Read(Settings.Default.AppShortcutProcesses);
+            foreach (var row in AppShortcutRows.Items.OfType<ShortcutRow>())
+                slots[row.Digit] = row.SelectedApp.Key;
+            return slots;
+        }
+
+        private void RefreshShortcutApps_Click(object sender, RoutedEventArgs e)
+        {
+            var slots = GetShortcutDraft();
+            var apps = new Dictionary<string, ShortcutApp>(AppShortcuts.AppComparer);
+            var unassigned = new ShortcutApp(string.Empty, "Not assigned", IntPtr.Zero);
+            foreach (var window in new WindowFinder().GetWindows())
+            {
+                if (AppShortcuts.GetAppKey(window) is not { } key || apps.ContainsKey(key) ||
+                    window.ProcessId == Environment.ProcessId)
+                    continue;
+                apps.Add(key, new ShortcutApp(key, GetShortcutAppName(window, key), window.HWnd));
+            }
+            foreach (var key in slots.Where(key => !string.IsNullOrEmpty(key)))
+                apps.TryAdd(key, new ShortcutApp(key, $"{key} (not open)", IntPtr.Zero));
+
+            var choices = apps.Values.OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Prepend(unassigned).ToArray();
+            var rows = Enumerable.Range(1, AppShortcuts.SlotCount).Select(i => i % AppShortcuts.SlotCount)
+                .Select(digit => new ShortcutRow(digit, choices,
+                    string.IsNullOrEmpty(slots[digit]) ? unassigned : apps[slots[digit]])).ToArray();
+            foreach (var row in rows)
+            {
+                row.PropertyChanged += (_, _) =>
+                {
+                    if (row.SelectedApp == unassigned)
+                        return;
+                    foreach (var previous in rows.Where(previous => previous != row && previous.SelectedApp == row.SelectedApp))
+                        previous.SelectedApp = unassigned;
+                };
+            }
+            AppShortcutRows.ItemsSource = rows;
+        }
+
+        private static string GetShortcutAppName(AppWindow window, string key)
+        {
+            try
+            {
+                var path = window.ExecutablePath;
+                if (AppShortcuts.AppComparer.Equals(Path.GetFileNameWithoutExtension(path), key) &&
+                    FileVersionInfo.GetVersionInfo(path).FileDescription?.Trim() is { Length: > 0 } description &&
+                    !AppShortcuts.AppComparer.Equals(description, key))
+                    return $"{description} ({key})";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or Win32Exception)
+            {
+                // The process can exit or its executable can be inaccessible.
+            }
+            return key;
+        }
+
+        private sealed record ShortcutApp(string Key, string Name, IntPtr Handle);
+
+        private sealed class ShortcutRow(int digit, ShortcutApp[] apps, ShortcutApp selected) : INotifyPropertyChanged
+        {
+            public int Digit { get; } = digit;
+            public string Label => $"Alt+{Digit}";
+            public ShortcutApp[] Apps { get; } = apps;
+            private ShortcutApp _selected = selected;
+            public ShortcutApp SelectedApp
+            {
+                get => _selected;
+                set
+                {
+                    if (value == null || value == _selected)
+                        return;
+                    _selected = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedApp)));
+                }
+            }
+
+            public event PropertyChangedEventHandler PropertyChanged;
         }
 
         private void FocusAppearanceField(System.Windows.Controls.TextBox field)
@@ -335,6 +432,15 @@ namespace Switcheroo
             if (ThemeComboBox.SelectedItem is System.Windows.Controls.ComboBoxItem selectedTheme)
             {
                 Settings.Default.Theme = selectedTheme.Tag.ToString();
+            }
+
+            var shortcuts = GetShortcutDraft();
+            if (!AppShortcuts.Read(Settings.Default.AppShortcutProcesses).Select(key => key ?? string.Empty)
+                    .SequenceEqual(shortcuts.Select(key => key ?? string.Empty), AppShortcuts.AppComparer))
+            {
+                var values = new StringCollection();
+                values.AddRange(shortcuts.Select(key => key ?? string.Empty).ToArray());
+                Settings.Default.AppShortcutProcesses = values;
             }
 
             string saveError;

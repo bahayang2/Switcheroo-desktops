@@ -5,7 +5,10 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Threading;
+using ManagedWinapi.Hooks;
 using Switcheroo;
+using Keys = System.Windows.Forms.Keys;
 
 internal static class AltTabCallbackProbe
 {
@@ -36,7 +39,53 @@ internal static class AltTabCallbackProbe
             Check("disabled shortcut is forwarded and preserves selection", false, false, (last, last));
             Check("forward Alt+Tab wraps to the first row", true, false, (last, 0));
             Check("reverse Alt+Tab wraps to the last row", true, true, (0, last));
+
+            // Replay the native hook message without posting any WPF keyboard event or injecting desktop input.
+            var opened = type.GetField("_openedByAltTab", hidden);
+            var auto = type.GetField("_altTabAutoSwitch", hidden);
+            var hook = type.GetField("_altTabHook", hidden).GetValue(panel);
+            var native = hook.GetType().GetMethod("OnMessageIntercepted", hidden);
+            list.SelectedItems.Clear();
+            list.SelectedItem = list.Items.OfType<AppWindowViewModel>().Single(row => row.HWnd == second);
+            auto.SetValue(panel, true);
+            Release(Keys.LMenu);
+            RequireVisible("Alt release outside an Alt+Tab session leaves the panel unchanged");
+            opened.SetValue(panel, true);
+            Release(Keys.Tab);
+            RequireVisible("releasing Tab preserves the active selection and panel");
+            type.GetMethod("AltTabReleased", hidden).Invoke(panel, new object[] { true });
+            Drain();
+            RequireVisible("holding Ctrl at Alt release keeps the panel open");
+            auto.SetValue(panel, false);
+            Release(Keys.LMenu);
+            RequireVisible("Alt release respects disabled automatic switching");
+            auto.SetValue(panel, true);
+            type.GetMethod("SelectAppShortcut", hidden).Invoke(panel, new object[] { 9 });
+            Release(Keys.LMenu);
+            RequireVisible("unassigned digits suppress automatic switching even without WPF KeyUp");
+            Release(Keys.LMenu);
+            if (panel.IsVisible || (bool)opened.GetValue(panel))
+                throw new InvalidOperationException("Native left Alt release did not finish the selection without WPF KeyUp.");
+            Console.WriteLine("PASS: native left Alt release finishes the selection and dismisses the panel without WPF KeyUp");
             return 0;
+
+            void Drain() => panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            void Release(Keys key)
+            {
+                object[] args = { new LowLevelKeyboardMessage(0x0105, (int)key, 0, 0, 0, IntPtr.Zero), false };
+                native.Invoke(hook, args);
+                if ((bool)args[1])
+                    throw new InvalidOperationException("Native release must still be forwarded to Windows.");
+                Drain();
+            }
+
+            void RequireVisible(string label)
+            {
+                if (!panel.IsVisible || list.SelectedItem is not AppWindowViewModel row || row.HWnd != second)
+                    throw new InvalidOperationException(label);
+                Console.WriteLine("PASS: " + label);
+            }
 
             void Check(string label, bool enabled, bool shift, (int Start, int Expected) selection)
             {

@@ -442,6 +442,7 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="21"/>
                                         <ColumnDefinition Width="19"/>
+                                        <ColumnDefinition Width="39"/>
                                     </Grid.ColumnDefinitions>
                                     <emoji:TextBlock x:Name="HighlightMarker" Grid.Column="0"
                                                      Text="{Binding Marker}" ToolTip="{Binding Marker}"
@@ -453,6 +454,9 @@
                                           Fill="{DynamicResource PrimaryTextBrush}" Visibility="Collapsed"
                                           ToolTip="Pinned application" AutomationProperties.Name="Pinned application"
                                           Data="M 4,0 H 12 L 10.5,2 V 6 L 13,9 V 10 H 8.8 V 13 L 8,16 L 7.2,13 V 10 H 3 V 9 L 5.5,6 V 2 Z" />
+                                    <TextBlock x:Name="AppShortcutLabel" Grid.Column="2" Text="{Binding ShortcutLabel}"
+                                               FontSize="11" TextAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PrimaryTextBrush}" />
                                 </Grid>
 
                                 <!-- Icon -->

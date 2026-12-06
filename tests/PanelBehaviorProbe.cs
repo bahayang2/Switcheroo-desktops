@@ -334,11 +334,24 @@ internal static class PanelBehaviorProbe
         options.Show();
         FinishLayout(options);
         var tabs = (TabControl)options.FindName("OptionsTabs");
-        Check(tabs.Items.Count == 4 && options.ActualHeight <= 501, "portable Options opens with four tabs within 500 DIP");
+        Check(tabs.Items.Count == 5 && Math.Abs(options.ActualHeight - Math.Min(640, options.MaxHeight)) < 2 &&
+            Math.Abs(options.ActualWidth - Math.Min(540, options.MaxWidth)) < 2,
+            $"portable Options opens with five tabs at {options.ActualWidth:0} × {options.ActualHeight:0} DIP within the work area");
+        if (options.MaxHeight >= 640 && options.MaxWidth >= 540)
+        {
+            foreach (TabItem tab in tabs.Items)
+            {
+                tabs.SelectedItem = tab;
+                FinishLayout(options);
+                var scroll = (ScrollViewer)tabs.SelectedContent;
+                Check(scroll.ScrollableHeight <= 1 && scroll.ExtentWidth <= scroll.ViewportWidth + 1,
+                    $"Options tab {tab.Header} fits at the default size");
+            }
+        }
         options.Height = 250;
         var ok = (Button)options.FindName("Ok");
         var cancel = (Button)options.FindName("Cancel");
-        var fields = new[] { "HotKeyCheckBox", "TwoColumnLayoutCheckBox", "MaxResultsCheckBox", "ExportSettingsButton" };
+        var fields = new[] { "HotKeyCheckBox", "AppShortcutRows", "TwoColumnLayoutCheckBox", "MaxResultsCheckBox", "ExportSettingsButton" };
         for (int i = 0; i < fields.Length; i++)
         {
             string name = fields[i];

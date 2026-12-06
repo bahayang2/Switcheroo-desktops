@@ -38,14 +38,15 @@ namespace Switcheroo
     public class AltTabHook : IDisposable
     {
         public event AltTabHookEventHandler Pressed;
-        private const int AltKey = 32;
-        private const int CtrlKey = 11;
+        internal event Action<bool> Released;
         private readonly KeyboardKey _leftShiftKey = new KeyboardKey(Keys.LShiftKey);
         private readonly KeyboardKey _rightShiftKey = new KeyboardKey(Keys.RShiftKey);
-        private readonly KeyboardKey _ctrlKey = new KeyboardKey(Keys.LControlKey);
+        private readonly KeyboardKey _ctrlKey = new KeyboardKey(Keys.ControlKey);
         private readonly KeyboardKey _altKey = new KeyboardKey(Keys.LMenu);
-        private readonly int WM_KEYDOWN = 0x0100;
-        private readonly int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_KEYDOWN = 0x0100;
+        private const int WM_KEYUP = 0x0101;
+        private const int WM_SYSKEYDOWN = 0x0104;
+        private const int WM_SYSKEYUP = 0x0105;
 
         // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
         private readonly LowLevelKeyboardHook _lowLevelKeyboardHook;
@@ -62,6 +63,12 @@ namespace Switcheroo
             var keyboardMessage = lowLevelMessage as LowLevelKeyboardMessage;
             if (handled || keyboardMessage == null)
             {
+                return;
+            }
+
+            if (keyboardMessage.VirtualKeyCode == (int)Keys.LMenu && keyboardMessage.Message is (WM_KEYUP or WM_SYSKEYUP))
+            {
+                Released?.Invoke(IsKeyDown(_ctrlKey));
                 return;
             }
 

@@ -1,13 +1,15 @@
 using System;
 using System.Collections;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using ManagedWinapi.Hooks;
 using Switcheroo;
+using Keys = System.Windows.Forms.Keys;
 
 internal static class AltTabForegroundProbe
 {
@@ -31,12 +33,13 @@ internal static class AltTabForegroundProbe
         IntPtr sourceHandle = IntPtr.Zero, targetHandle = IntPtr.Zero;
         bool intercepted = false, panelForeground = false, acceptedRelease = false;
         var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
+        using var observer = new LowLevelKeyboardHook();
+        observer.MessageIntercepted += ObserveRelease;
 
         // Route the installed production hook only while the probe owns the
         // foreground. Do not consume Alt+Tab over unrelated applications.
         hook.Pressed -= handlePressed;
         hook.Pressed += ObservePress;
-        panel.PreviewKeyUp += ObserveRelease;
         panel.Activated += (_, _) =>
             panel.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(CheckPanelForeground));
         panel.IsVisibleChanged += (_, _) => CheckSwitch();
@@ -61,6 +64,7 @@ internal static class AltTabForegroundProbe
                 throw new InvalidOperationException("Expected a hidden panel and two visible fixture windows.");
             ProbeProgram.Settings["AutoSwitch"] = true;
             ProbeProgram.Settings["AltTabHook"] = true;
+            observer.StartHook();
             Console.WriteLine("READY: click probe A; hold left Alt, tap Tab until B is selected, then release Alt. Timeout: 45 seconds.");
             timeout.Start();
             return app.Run();
@@ -85,6 +89,15 @@ internal static class AltTabForegroundProbe
             handlePressed(sender, args);
             if (startedFromHiddenPanel && args.Handled)
             {
+                // The native release fallback can commit without a WPF event; keep only owned targets.
+                foreach (ListBox list in (IList)panelType.GetField("_visibleListBoxes", Hidden).GetValue(panel))
+                {
+                    var previous = list.SelectedItem as AppWindowViewModel;
+                    var fixtures = list.Items.OfType<AppWindowViewModel>()
+                        .Where(row => row.HWnd == sourceHandle || row.HWnd == targetHandle).ToArray();
+                    list.ItemsSource = fixtures;
+                    list.SelectedItem = fixtures.Contains(previous) ? previous : fixtures.FirstOrDefault();
+                }
                 intercepted = true;
                 CheckPanelForeground();
             }
@@ -100,27 +113,17 @@ internal static class AltTabForegroundProbe
             }
         }
 
-        void ObserveRelease(object sender, KeyEventArgs args)
+        void ObserveRelease(LowLevelMessage message, ref bool handled)
         {
-            var key = args.Key == Key.System ? args.SystemKey : args.Key;
-            if (key is not (Key.LeftAlt or Key.Enter))
+            if (message is not LowLevelKeyboardMessage key || key.VirtualKeyCode != (int)Keys.LMenu ||
+                key.KeyboardEventFlags == 0 || GetForegroundWindow() != panelInterop.Handle)
                 return;
             CheckPanelForeground();
             var lists = (IList)panelType.GetField("_visibleListBoxes", Hidden).GetValue(panel);
             int index = (int)panelType.GetField("_activeColumnIndex", Hidden).GetValue(panel);
             var list = index >= 0 && index < lists.Count ? (ListBox)lists[index] : null;
-            bool selectedOnlyTarget = list?.SelectedItems.Count == 1
-                && list.SelectedItem is AppWindowViewModel row && row.HWnd == targetHandle;
-            // Never let the verifier switch to an unrelated row. Leave the ordinary
-            // Alt-release handler untouched when the operator selects only fixture B.
-            if (key != Key.LeftAlt || !panelForeground || !selectedOnlyTarget
-                || GetForegroundWindow() != panelInterop.Handle)
-            {
-                args.Handled = true;
-                Console.WriteLine("Select only probe B before releasing left Alt; Esc dismisses the panel.");
-                return;
-            }
-            acceptedRelease = true;
+            acceptedRelease = panelForeground && list?.SelectedItems.Count == 1 &&
+                list.SelectedItem is AppWindowViewModel row && row.HWnd == targetHandle;
         }
 
         void CheckSwitch()

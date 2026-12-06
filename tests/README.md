@@ -3,8 +3,13 @@
 From the repository root on Windows, using the .NET 11 SDK:
 
 ```powershell
-dotnet build .\tests\Switcheroo.Probes.csproj -c Release
-$probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
+$root = 'C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild'
+$probeOutput = Join-Path $root 'tests\probes'
+dotnet build .\tests\Switcheroo.Probes.csproj -c Release --artifacts-path (Join-Path $root 'tests\build') `
+    '-p:DefaultItemExcludesInProjectFolder=bin/**%3Bobj/**' -o $probeOutput
+if ($LASTEXITCODE -ne 0) { throw 'Probe build failed' }
+$probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
+# Run only the relevant checks below.
 & $probe settings
 & $probe panel
 & $probe process-highlights
@@ -13,6 +18,7 @@ $probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
 & $probe tray
 & $probe startup-link
 & $probe hook
+& $probe app-shortcuts
 & $probe alt-tab-callback
 & $probe desktops --same-desktop
 & $probe desktops
@@ -48,12 +54,26 @@ emoji after a settings reload. `panel` exercises the production quick menu and,
 when available, checks Brave and ChatGPT windows that share a window class.
 Pass `--capture <directory>` to either probe to save rendered evidence.
 
+Run `& $probe app-shortcuts` on an unlocked desktop without other input. It
+opens its own fixture windows and sends Alt+Tab and top-row digits only while
+the fixtures or probe panel are foreground. It checks the real Options picker
+and persisted slots, same-app cycling, `0`, search, and a single switch when Alt
+is released. Unassigned digits and closed targets must leave the panel open.
+Use `& $probe app-shortcuts --plain-alt-tab` to check that two, three, or four
+Tab presses under one Alt hold commit the selected window on release, with app
+shortcuts configured and two-column mode enabled. It checks that the legacy
+neutral activation input is sent while leaving Alt held. It also checks a rapid
+sequence, one where the Windows Alt-up message is withheld from WPF, and one
+where dismissing a non-foreground panel restores the original foreground. In the
+last case, the selected window must still be foreground after dismissal settles.
+This mode only allows committing owned fixtures.
+
 `hook` verifies native registration. `alt-tab-callback` opens its own two
 fixture windows without activating them and checks that the real panel lists
-both. Once the panel is visible, the probe verifies that the disabled shortcut
-passes through and forward/reverse cycling wrap correctly. It sends no
-keystrokes and cannot verify physical Alt+Tab delivery, first activation, or
-foreground switching.
+both. It checks forward/reverse wrapping and replays native release messages
+without WPF KeyUp. It verifies that releasing Tab, holding Ctrl, a disabled
+auto-switch option, and an unassigned digit keep the panel open. It sends no
+keystrokes and cannot verify physical Alt+Tab delivery or foreground switching.
 
 Run `& $probe alt-tab-foreground` on an unlocked Windows desktop to verify
 physical Alt+Tab in the production panel with isolated settings. Wait for
@@ -66,6 +86,14 @@ in that order, and the panel to dismiss. Exit `2` means an intercepted gesture
 failed its foreground check; exit `3` means the 45-second run was inconclusive.
 Other Alt+Tab replacements can interfere; do not change their settings as
 part of this probe.
+
+For a physical-input failure involving your actual application windows, exit
+Switcheroo and run `& $probe alt-tab-trace <settings-path>`. The trace runs the
+panel with a temporary copy of those settings, without changing the original.
+After `READY`, reproduce the failure within 35 seconds. After releasing left Alt,
+leave the mouse and keyboard alone for at least one second. The probe sends no
+input and reports the foreground role at release, at panel dismissal, and after
+300 ms, without printing window titles, application names, or handles.
 
 Run `panel` and `alt-held-pin` sequentially on an unlocked, interactive Windows
 desktop. Open at least three fixture windows from at least two different

@@ -482,8 +482,13 @@ namespace Switcheroo
             {
                 if (property.PropertyType == typeof(StringCollection))
                 {
-                    var pins = (StringCollection)DeserializeEmbedded(text, PinSerializer);
-                    if (pins == null || pins.Cast<string>().Any(pin => pin == null))
+                    var values = (StringCollection)DeserializeEmbedded(text, PinSerializer);
+                    if (property.Name == nameof(Settings.AppShortcutProcesses))
+                    {
+                        if (!AppShortcuts.IsValid(values))
+                            throw new InvalidDataException("Expected at most ten shortcuts with no duplicate apps.");
+                    }
+                    else if (values == null || values.Cast<string>().Any(value => value == null))
                         throw new InvalidDataException("Invalid pinned processes.");
                 }
                 else if (property.Name == nameof(Settings.HighlightRules))

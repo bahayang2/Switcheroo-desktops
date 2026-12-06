@@ -41,6 +41,10 @@ namespace Switcheroo
             get { return AppWindow.HWnd; }
         }
 
+        internal int? ShortcutDigit { get; set; }
+        internal int ShortcutProcessId { get; set; }
+        public string ShortcutLabel => ShortcutDigit is int digit ? $"Alt+{digit}" : null;
+
         private bool _isPinned;
 
         public bool IsPinned

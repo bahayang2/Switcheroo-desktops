@@ -69,16 +69,29 @@ internal static class ProbeProgram
                     using (var hook = new AltTabHook())
                         Console.WriteLine("PASS: Windows registered the production Alt+Tab hook.");
                     return 0;
+                case ["app-shortcuts"]:
+                    return RunDesktop((_, _) => AppShortcutProbe.Run());
+                case ["app-shortcuts", "--plain-alt-tab"]:
+                    return RunDesktop((_, _) => AppShortcutProbe.Run(plainAltTab: true));
+                case ["app-shortcut-fixture"]:
+                    return AppShortcutProbe.RunFixture();
                 case ["alt-tab-callback"]:
                     return RunDesktop((_, _) => AltTabCallbackProbe.Run());
                 case ["alt-tab-foreground"]:
                     return RunDesktop((_, _) => AltTabForegroundProbe.Run());
+                case ["alt-tab-trace", var settingsPath]:
+                    if (System.Diagnostics.Process.GetProcessesByName("switcheroo").Length != 0)
+                    {
+                        Console.Error.WriteLine("Exit the normal Switcheroo instance before starting this isolated trace.");
+                        return 3;
+                    }
+                    return RunDesktop((_, _) => AltTabTraceProbe.Run(), settingsPath);
                 case ["desktops"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(true));
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --capture <directory>] | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | alt-tab-callback | alt-tab-foreground | desktops [--same-desktop]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --capture <directory>] | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop]");
                     return 1;
             }
         }
@@ -89,12 +102,14 @@ internal static class ProbeProgram
         }
     }
 
-    private static int RunDesktop(Func<string, string, int> run)
+    private static int RunDesktop(Func<string, string, int> run, string settingsSource = null)
     {
         var folder = Directory.CreateTempSubdirectory("SwitcherooDesktopProbe-");
         try
         {
             var path = Path.Combine(folder.FullName, "probe.settings");
+            if (settingsSource != null)
+                File.Copy(settingsSource, path);
             var settings = Settings;
             var provider = NewProvider(path, Environment.MachineName);
             provider.Initialize(null, new NameValueCollection());
@@ -103,8 +118,11 @@ internal static class ProbeProgram
                 property.Provider = provider;
             settings.Reload();
             settings["EnableHotKey"] = false;
-            settings["AltTabHook"] = false;
-            settings["PinnedProcesses"] = new StringCollection();
+            if (settingsSource == null)
+            {
+                settings["AltTabHook"] = false;
+                settings["PinnedProcesses"] = new StringCollection();
+            }
             return run(folder.FullName, path);
         }
         finally

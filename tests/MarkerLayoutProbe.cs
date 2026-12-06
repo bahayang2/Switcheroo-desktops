@@ -40,8 +40,8 @@ internal static class MarkerLayoutProbe
             var empty = AddRow(new Row("Unmarked window", null, false, hwnd));
             var flag = AddRow(new Row("Flagged window", "🚩", false, hwnd));
             var pin = AddRow(new Row("Pinned window", null, true, hwnd));
-            var both = AddRow(new Row("Pinned and highlighted", "⭐", true, hwnd));
-            var custom = AddRow(new Row("Pinned with a long marker", "WWWWWWWW", true, hwnd));
+            var both = AddRow(new Row("Pinned and highlighted", "⭐", true, hwnd, "Alt+3"));
+            var custom = AddRow(new Row("Pinned with a long marker", "WWWWWWWW", true, hwnd, "Alt+0"));
             AddRow(new Row("Pinned with an empty marker", "", true, hwnd));
             host.Show();
             host.UpdateLayout();
@@ -148,6 +148,11 @@ internal static class MarkerLayoutProbe
                     var data = (Row)row.Content;
                     var highlight = Part(row, "HighlightMarker");
                     var pinGlyph = Part(row, "PinGlyph");
+                    var shortcut = (TextBlock)Part(row, "AppShortcutLabel");
+                    Require(shortcut.Text == (data.ShortcutLabel ?? "") && Math.Abs(shortcut.ActualWidth - 39) < 0.8 &&
+                        Math.Abs(CenterX(shortcut) - CenterX(Part(both, "AppShortcutLabel"))) < 0.01 &&
+                        X(shortcut, rows) >= X(Part(pin, "PinGlyph"), rows) + Part(pin, "PinGlyph").ActualWidth,
+                        $"{layout}: the shortcut must render in its own fixed column immediately after the pin, even when empty.");
                     CheckMarker(highlight, Part(flag, "HighlightMarker"), !string.IsNullOrEmpty(data.Marker), "highlight");
                     CheckMarker(pinGlyph, Part(pin, "PinGlyph"), data.IsPinned, "pin");
                     if (highlight.IsVisible && pinGlyph.IsVisible)
@@ -164,7 +169,8 @@ internal static class MarkerLayoutProbe
                     }
                 }
                 Console.WriteLine($"PASS: {layout}: highlight center x={CenterX(Part(flag, "HighlightMarker")):0.###}, " +
-                    $"pin center x={CenterX(Part(pin, "PinGlyph")):0.###}");
+                    $"pin center x={CenterX(Part(pin, "PinGlyph")):0.###}, " +
+                    $"shortcut center x={CenterX(Part(both, "AppShortcutLabel")):0.###}");
             }
 
             void CheckToggles(string layout)
@@ -273,7 +279,7 @@ internal static class MarkerLayoutProbe
             throw new InvalidOperationException(message);
     }
 
-    public sealed record Row(string FormattedTitle, string Marker, bool IsPinned, IntPtr HWnd)
+    public sealed record Row(string FormattedTitle, string Marker, bool IsPinned, IntPtr HWnd, string ShortcutLabel = null)
     {
         public string FormattedProcessTitle => "Fixture";
         public bool IsBeingClosed => false;

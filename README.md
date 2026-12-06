@@ -33,6 +33,7 @@ Action                         | Shortcut          | Remarks
 Activate Switcheroo            | `Alt + Space`     | This shortcut can be customized in _Options_
 Activate Switcheroo            | `Alt + Tab`       | Only works if enabled under _Options_
 _When Switcheroo is open_      |                   |
+Select a window by application | `Alt + 1–9, 0`    | While holding Alt after opening with Alt+Tab. Release Alt to switch.
 Enter search mode              | `Alt + S`         |
 Switch to selected window      | `Enter`           | Or release `Alt` if opened with `Alt + Tab` and `_altTabAutoSwitch` is enabled in _Options_. Note: independently from `_altTabAutoSwitch`, pressing and release `Alt` will select the currently highlighted window and switch to it.
 Close selected window          | `Alt or Ctrl + W` |
@@ -45,6 +46,20 @@ Launch Explorer                | `Alt + E`         | Opens a new File Explorer w
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
 Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
 
+### App shortcuts
+
+Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
+Choose an app from a number’s drop-down, or pick **Not assigned** to clear it.
+Open the app and click **Refresh open apps** if it is missing. Moving an app to a
+new number clears its previous slot. Click **OK** to save.
+
+Use **Alt+Tab** to open the panel and keep holding Alt. Tap a top-row digit to
+select the app’s most recently used window, then tap the same digit again to cycle
+through its windows. A different digit starts with that app’s most recent window.
+Release Alt to switch. An unassigned digit or an app with no open window leaves
+the panel and current selection in place. These shortcuts do not launch apps;
+**Alt+N** still launches a new instance of the selected app.
+
 ### Two-column layout
 
 The option is off by default. In the tray menu, open **Options → Appearance**,
@@ -55,11 +70,11 @@ search box. If titles are too short, increase **Panel width (%)**.
 
 ### Window markers
 
-Pin icons and highlighting markers each have a fixed column. Empty marker
-slots keep the other marker and the app icon aligned across rows. By default
-the marker columns sit on the left, with a 10 px gap before the app icon.
-In **Options**, change **Marker-to-icon gap (px)** (0–64) or turn off **Show
-window markers before the app icon** to move both columns to the right.
+Highlights, pins, and app shortcuts have fixed columns, in that order. Empty
+slots keep the markers and app icon aligned across rows, including in search
+results. By default the columns sit on the left, with a 10 px gap before the
+app icon. In **Options**, change **Marker-to-icon gap (px)** (0–64) or turn off
+**Show window markers before the app icon** to move all three columns to the right.
 Switching sides keeps your saved left-side gap. Hover over a truncated custom
 marker to read its full text.
 

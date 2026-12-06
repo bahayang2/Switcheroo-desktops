@@ -36,6 +36,7 @@ using System.Windows.Threading;
 using System.Windows.Forms;
 using System.Windows.Interop;
 using ManagedWinapi;
+using ManagedWinapi.Accessibility;
 using ManagedWinapi.Windows;
 using Microsoft.Toolkit.Uwp.Notifications;
 using Switcheroo.Core;
@@ -74,6 +75,11 @@ namespace Switcheroo
         private AltTabHook _altTabHook;
         private SystemWindow _foregroundWindow;
         private bool _altTabAutoSwitch;
+        private DispatcherOperation _pendingAltRelease;
+        private bool _openedByAltTab;
+        private bool _shortcutAttempted;
+        private AppWindowViewModel _shortcutTarget;
+        private readonly List<(IntPtr Handle, int ProcessId)> _recentForegroundWindows = new();
         private MonitorInfo _currentMonitor; // Cache the current monitor for reloads
         private readonly VirtualDesktopManager _virtualDesktopManager = new VirtualDesktopManager();
         private readonly List<DesktopColumn> _desktopColumns = new List<DesktopColumn>();
@@ -183,6 +189,7 @@ namespace Switcheroo
                 else if (args.SystemKey == Key.S && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
                 {
                     _altTabAutoSwitch = false;
+                    ClearAppShortcut();
                     tb.Text = "";
                     tb.IsEnabled = true;
                     tb.Focus();
@@ -211,13 +218,135 @@ namespace Switcheroo
                 {
                     Switch();
                 }
-                // This case handles when the user releases the Left Alt key which was held down when Tab was pressed
-                // We only do this if CTRL is not held down, as that would indicate the user wants to keep Switcheroo open
-                else if (args.Key == Key.LeftAlt && _altTabAutoSwitch && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-                {
-                    Switch();
-                }
             };
+        }
+
+        protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (IsAppShortcutKey(key))
+            {
+                e.Handled = true;
+                if (!e.IsRepeat)
+                    SelectAppShortcut(key - Key.D0);
+            }
+            base.OnPreviewKeyDown(e);
+        }
+
+        protected override void OnPreviewKeyUp(System.Windows.Input.KeyEventArgs e)
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (!e.Handled && (IsAppShortcutKey(key) ||
+                (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)))))
+                e.Handled = true;
+            base.OnPreviewKeyUp(e);
+        }
+
+        private void AltTabReleased(bool ctrlDown)
+        {
+            if (!_openedByAltTab || !IsVisible || (!_altTabAutoSwitch && !_shortcutAttempted))
+                return;
+
+            // Finish even when Windows leaves another app in the foreground and WPF never sees KeyUp.
+            CancelPendingAltRelease();
+            _pendingAltRelease = Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+            {
+                _pendingAltRelease = null;
+                if (_openedByAltTab && IsVisible)
+                    FinishAltTab(ctrlDown);
+            }));
+        }
+
+        private bool FinishAltTab(bool ctrlDown)
+        {
+            if (!_shortcutAttempted && (!_altTabAutoSwitch || ctrlDown))
+                return false;
+
+            CancelPendingAltRelease();
+            if (!FinishAppShortcut(ctrlDown))
+                Switch(afterAltRelease: true);
+            return true;
+        }
+
+        private void CancelPendingAltRelease()
+        {
+            _pendingAltRelease?.Abort();
+            _pendingAltRelease = null;
+        }
+
+        private bool IsAppShortcutKey(Key key) => _openedByAltTab && IsVisible &&
+            Keyboard.Modifiers == ModifierKeys.Alt && key >= Key.D0 && key <= Key.D9;
+
+        private static bool ShortcutWindowIsOpen(AppWindowViewModel row) =>
+            row.ShortcutProcessId != 0 && row.AppWindow.Visible && row.AppWindow.ProcessId == row.ShortcutProcessId;
+
+        private void SelectAppShortcut(int digit)
+        {
+            _shortcutAttempted = true;
+            // Rank observed foreground windows first, then use the normal Windows window order for unobserved ones.
+            var matches = _unfilteredWindowList.Where(row => row.ShortcutDigit == digit && ShortcutWindowIsOpen(row))
+                .OrderBy(row =>
+                {
+                    int index = _recentForegroundWindows.IndexOf((row.HWnd, row.ShortcutProcessId));
+                    return index < 0 ? int.MaxValue : index;
+                }).ToList();
+            int previous = _shortcutTarget?.ShortcutDigit == digit
+                ? matches.FindIndex(row => row.HWnd == _shortcutTarget.HWnd) : -1;
+            _shortcutTarget = null;
+            if (matches.Count == 0)
+                return;
+
+            var target = matches[(previous + 1) % matches.Count];
+            var list = _visibleListBoxes.FirstOrDefault(box => box.Items.Contains(target));
+            if (list == null && tb.IsEnabled && tb.Text.Length > 0)
+            {
+                // A bound app remains selectable even if the current search filtered it out.
+                var handle = target.HWnd;
+                var pid = target.ShortcutProcessId;
+                tb.Clear(); // TextChanged restores the unfiltered rows.
+                _shortcutAttempted = true;
+                target = _unfilteredWindowList.Find(row => row.HWnd == handle && row.ShortcutProcessId == pid && row.ShortcutDigit == digit);
+                list = target == null ? null : _visibleListBoxes.FirstOrDefault(box => box.Items.Contains(target));
+            }
+            if (list == null)
+                return;
+
+            list.SelectedItems.Clear();
+            list.SelectedItem = target;
+            SetActiveColumn(_listBoxes.IndexOf(list));
+            _shortcutAttempted = true;
+            _shortcutTarget = target;
+        }
+
+        private bool FinishAppShortcut(bool ctrlDown)
+        {
+            if (!_shortcutAttempted)
+                return false;
+
+            var target = _shortcutTarget;
+            ClearAppShortcut();
+            if (!ctrlDown && target != null && GetSelectedWindowHandle() == target.HWnd && ShortcutWindowIsOpen(target))
+            {
+                SwitchAndHide(() =>
+                {
+                    if (ShortcutWindowIsOpen(target))
+                        target.AppWindow.SwitchToLastVisibleActivePopup();
+                }, afterAltRelease: true);
+            }
+            else if (!tb.IsEnabled)
+            {
+                _altTabAutoSwitch = false;
+                tb.Clear();
+                tb.IsEnabled = true;
+                tb.Focus();
+            }
+            return true;
+        }
+
+        private void ClearAppShortcut()
+        {
+            _shortcutAttempted = false;
+            _shortcutTarget = null;
         }
 
         private void SetUpHotKey()
@@ -246,6 +375,29 @@ namespace Switcheroo
         {
             _altTabHook = new AltTabHook();
             _altTabHook.Pressed += AltTabPressed;
+            _altTabHook.Released += AltTabReleased;
+            var foreground = new AccessibleEventListener
+            {
+                MinimalEventType = AccessibleEventType.EVENT_SYSTEM_FOREGROUND,
+                MaximalEventType = AccessibleEventType.EVENT_SYSTEM_FOREGROUND
+            };
+            foreground.EventOccurred += (_, e) => RememberForeground(e.HWnd);
+            foreground.Enabled = true;
+            Closed += (_, _) => foreground.Dispose();
+        }
+
+        private void RememberForeground(IntPtr handle)
+        {
+            if (handle == IntPtr.Zero)
+                return;
+            int pid = new AppWindow(handle).ProcessId;
+            if (pid == 0)
+                return;
+            var key = (handle, pid);
+            _recentForegroundWindows.Remove(key);
+            _recentForegroundWindows.Insert(0, key);
+            if (_recentForegroundWindows.Count > 256)
+                _recentForegroundWindows.RemoveAt(256);
         }
 
         private int _wheelRemainder;
@@ -462,10 +614,19 @@ namespace Switcheroo
                     if (!string.IsNullOrWhiteSpace(process))
                         pinnedNames.Add(process.Trim());
             }
+            var shortcutDigits = AppShortcuts.Read(Settings.Default.AppShortcutProcesses)
+                .Select((app, digit) => (app, digit)).Where(slot => slot.app != null)
+                .ToDictionary(slot => slot.app, slot => slot.digit, AppShortcuts.AppComparer);
             _unfilteredWindowList = new WindowFinder().GetWindows().Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
                 vm.IsPinned = pinnedNames.Contains(vm.ProcessTitle?.Trim());
+                if (shortcutDigits.Count != 0 && AppShortcuts.GetAppKey(window) is { } app &&
+                    shortcutDigits.TryGetValue(app, out int digit))
+                {
+                    vm.ShortcutDigit = digit;
+                    vm.ShortcutProcessId = window.ProcessId;
+                }
                 var rule = _highlightService.FindMatch(vm.ProcessTitle);
                 vm.ApplyHighlight(rule, false);
                 return vm;
@@ -743,6 +904,8 @@ namespace Switcheroo
                 listBox.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
             }
 
+            if (_activeColumnIndex != visibleIndex)
+                ClearAppShortcut();
             _activeColumnIndex = visibleIndex;
             var currentListBox = _visibleListBoxes[_activeColumnIndex];
 
@@ -915,7 +1078,7 @@ namespace Switcheroo
         /// <summary>
         /// Switches the window associated with the selected item.
         /// </summary>
-        private void Switch()
+        private void Switch(bool afterAltRelease = false)
         {
             if (_visibleListBoxes.Count == 0 || _activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
             {
@@ -923,20 +1086,28 @@ namespace Switcheroo
                 return;
             }
 
-            var currentListBox = _visibleListBoxes[_activeColumnIndex];
-            if (currentListBox.SelectedItems.Count > 0)
+            var selected = _visibleListBoxes[_activeColumnIndex].SelectedItems.Cast<AppWindowViewModel>().ToArray();
+            SwitchAndHide(() =>
             {
-                foreach (var item in currentListBox.SelectedItems)
-                {
-                    var win = (AppWindowViewModel)item;
+                foreach (var win in selected)
                     win.AppWindow.SwitchToLastVisibleActivePopup();
-                }
+            }, afterAltRelease);
+        }
+
+        private void SwitchAndHide(Action activate, bool afterAltRelease)
+        {
+            if (afterAltRelease && SystemWindow.ForegroundWindow.HWnd != new WindowInteropHelper(this).Handle)
+            {
+                // Dismissing a non-foreground panel can restore the source app; activate the selection afterwards.
+                HideWindow(activate);
+                return;
             }
 
+            activate();
             HideWindow();
         }
 
-        private void HideWindow()
+        private void HideWindow(Action afterHide = null)
         {
             if (_windowCloser != null)
             {
@@ -944,11 +1115,18 @@ namespace Switcheroo
                 _windowCloser = null;
             }
 
+            CancelPendingAltRelease();
             _altTabAutoSwitch = false;
+            _openedByAltTab = false;
+            ClearAppShortcut();
             _wheelRemainder = 0;
             _currentMonitor = null; // Clear cached monitor so it's detected fresh next time
             Opacity = 0;
-            Dispatcher.BeginInvoke(new Action(Hide), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            {
+                Hide();
+                afterHide?.Invoke();
+            }));
         }
 
         #endregion
@@ -1208,7 +1386,9 @@ namespace Switcheroo
                 long tMonitor = sw.ElapsedMilliseconds;
 
                 // 2. Measure Data Loading (Logic & WinAPI calls)
+                RememberForeground(_foregroundWindow?.HWnd ?? IntPtr.Zero);
                 LoadData(e.ShiftDown ? InitialFocus.PreviousItem : InitialFocus.NextItem, cursorMonitor);
+                _openedByAltTab = true;
                 long tLoad = sw.ElapsedMilliseconds;
 
                 // 3. Measure UI Rendering & Activation
@@ -1221,6 +1401,7 @@ namespace Switcheroo
                     _altTabAutoSwitch = true;
                     tb.IsEnabled = false;
                     tb.Text = "Press Alt + S to search";
+                    Keyboard.Focus(this);
                 }
                 Opacity = 1;
                 
@@ -1249,33 +1430,19 @@ namespace Switcheroo
 
         private void ActivateAndFocusMainWindow()
         {
-            // What happens below looks a bit weird, but for Switcheroo to get focus when using the Alt+Tab hook,
-            // it is needed to simulate an Alt keypress will bring Switcheroo to the foreground. Otherwise Switcheroo
-            // will become the foreground window, but the previous window will retain focus, and receive keep getting
-            // the keyboard input.
-            // http://www.codeproject.com/Tips/76427/How-to-bring-window-to-top-with-SetForegroundWindo
-
-            var thisWindowHandle = new WindowInteropHelper(this).Handle;
-            var thisWindow = new AppWindow(thisWindowHandle);
-            var altKey = new KeyboardKey(System.Windows.Forms.Keys.Alt);
-            var altKeyPressed = false;
-
-            // Press the Alt key if it is not already being pressed
-            if ((altKey.AsyncState & 0x8000) == 0)
+            var thisWindow = new AppWindow(new WindowInteropHelper(this).Handle);
+            // Preserve the legacy foreground nudge (VK 0, scan 0). VK_MENU skips it while the real Alt key is held.
+            var activationKey = new KeyboardKey(System.Windows.Forms.Keys.None);
+            activationKey.Press();
+            try
             {
-                altKey.Press();
-                altKeyPressed = true;
+                Show();
+                SystemWindow.ForegroundWindow = thisWindow;
+                Activate();
             }
-
-            // Bring the Switcheroo window to the foreground
-            Show();
-            SystemWindow.ForegroundWindow = thisWindow;
-            Activate();
-
-            // Release the Alt key if it was pressed above
-            if (altKeyPressed)
+            finally
             {
-                altKey.Release();
+                activationKey.Release();
             }
         }
 
@@ -1702,6 +1869,7 @@ namespace Switcheroo
             if (next == currentListBox.SelectedIndex)
                 return;
 
+            ClearAppShortcut();
             currentListBox.SelectedIndex = next;
             ScrollSelectedItemIntoView();
         }

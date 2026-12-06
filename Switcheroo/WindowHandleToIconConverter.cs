@@ -39,7 +39,9 @@ namespace Switcheroo
 
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            var handle = (IntPtr) value;
+            if (value is not IntPtr handle || handle == IntPtr.Zero)
+                return null;
+
             var key = "IconImage-" + handle;
             var shortCacheKey = key + "-shortCache";
             var longCacheKey = key + "-longCache";
