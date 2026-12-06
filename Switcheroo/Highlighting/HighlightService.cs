@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
+using System.Linq;
 using System.Xml.Serialization;
 using Switcheroo.Core.Highlighting;
 using Switcheroo.Properties;
+using MatchType = Switcheroo.Core.Highlighting.MatchType;
 
 namespace Switcheroo.Highlighting
 {
@@ -12,19 +13,9 @@ namespace Switcheroo.Highlighting
     {
         private static readonly XmlSerializer _serializer = new XmlSerializer(typeof(List<HighlightRule>));
         
-        private readonly HighlightMatcher _matcher = new HighlightMatcher();
-        private readonly HashSet<HighlightRule> _timedOutThisPass = new HashSet<HighlightRule>();
-        private readonly Dictionary<HighlightRule, string> _reportedTimeouts = new Dictionary<HighlightRule, string>();
-
         public List<HighlightRule> Rules { get; private set; }
         public event EventHandler RulesChanged;
-        internal event Action<HighlightRule> RuleTimedOut;
         internal event Action<string> SaveFailed;
-
-        internal void BeginMatchPass()
-        {
-            _timedOutThisPass.Clear();
-        }
 
         public HighlightService()
         {
@@ -93,28 +84,42 @@ namespace Switcheroo.Highlighting
             return true;
         }
 
-        public HighlightRule FindMatch(string processTitle, string windowTitle, string className)
+        public HighlightRule FindMatch(string processName) =>
+            Rules.FirstOrDefault(rule => HighlightMatcher.IsMatch(rule, processName));
+
+        internal void ToggleProcessHighlight(string processName, HighlightPreset preset)
         {
-            foreach (var rule in Rules)
+            processName = processName?.Trim();
+            if (string.IsNullOrEmpty(processName))
+                return;
+
+            var current = FindMatch(processName);
+            var updated = new HighlightRule
             {
-                if (_timedOutThisPass.Contains(rule))
-                    continue;
-                try
-                {
-                    if (_matcher.IsMatch(rule, processTitle, windowTitle, className))
-                        return rule;
-                }
-                catch (RegexMatchTimeoutException)
-                {
-                    _timedOutThisPass.Add(rule);
-                    if (!_reportedTimeouts.TryGetValue(rule, out var pattern) || pattern != rule.Argument)
-                    {
-                        _reportedTimeouts[rule] = rule.Argument;
-                        RuleTimedOut?.Invoke(rule);
-                    }
-                }
+                Name = current?.Name ?? processName,
+                MatchType = MatchType.ProcessName,
+                Argument = processName,
+                ColorHex = current?.ColorHex ?? "#00000000",
+                Marker = current?.Marker
+            };
+            if (preset.Color is { } color)
+                updated.ColorHex = string.Equals(updated.ColorHex, color.ToString(), StringComparison.OrdinalIgnoreCase)
+                    ? "#00000000" : color.ToString();
+            else
+                updated.Marker = updated.Marker == preset.Marker ? null : preset.Marker;
+
+            if (current == null)
+            {
+                AddRule(updated);
+                return;
             }
-            return null;
+            updated.Id = current.Id;
+            // An empty winning rule must still mask any lower-priority rule for this process.
+            if (string.IsNullOrEmpty(updated.Marker) && updated.ColorHex.StartsWith("#00", StringComparison.Ordinal) &&
+                !Rules.Any(rule => rule != current && HighlightMatcher.IsMatch(rule, processName)))
+                RemoveRule(current);
+            else
+                ReplaceRule(current, updated);
         }
 
         public bool AddRule(HighlightRule rule)
@@ -130,15 +135,7 @@ namespace Switcheroo.Highlighting
             var index = Rules.IndexOf(original);
             if (index < 0) return false;
             Rules[index] = replacement;
-            if (SaveRules())
-            {
-                _timedOutThisPass.Remove(original);
-                if (original.Argument == replacement.Argument && original.MatchType == replacement.MatchType &&
-                    _reportedTimeouts.TryGetValue(original, out var warned))
-                    _reportedTimeouts[replacement] = warned;
-                _reportedTimeouts.Remove(original);
-                return true;
-            }
+            if (SaveRules()) return true;
             Rules[index] = original;
             return false;
         }
@@ -148,12 +145,7 @@ namespace Switcheroo.Highlighting
             var index = Rules.IndexOf(rule);
             if (index < 0) return false;
             Rules.RemoveAt(index);
-            if (SaveRules())
-            {
-                _reportedTimeouts.Remove(rule);
-                _timedOutThisPass.Remove(rule);
-                return true;
-            }
+            if (SaveRules()) return true;
             Rules.Insert(index, rule);
             return false;
         }

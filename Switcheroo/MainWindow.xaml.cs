@@ -96,17 +96,6 @@ namespace Switcheroo
             _highlightService.SaveFailed += message =>
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
                     _notifyIcon?.ShowBalloonTip(6000, "Could not save highlight rules", message, ToolTipIcon.Warning)));
-            _highlightService.RuleTimedOut += rule =>
-            {
-                var name = string.IsNullOrWhiteSpace(rule.Name) ? rule.Id : rule.Name;
-                Trace.TraceWarning("Title matching timed out for highlight rule '{0}'.", name);
-                Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-                {
-                    if (_notifyIcon != null)
-                        _notifyIcon.ShowBalloonTip(5000, "Highlight rule skipped",
-                            "Title matching timed out: " + name, ToolTipIcon.Warning);
-                }));
-            };
             _highlightService.RulesChanged += (s, e) =>
             {
                 if (this.IsVisible)
@@ -484,12 +473,11 @@ namespace Switcheroo
                     if (!string.IsNullOrWhiteSpace(process))
                         pinnedNames.Add(process.Trim());
             }
-            _highlightService.BeginMatchPass();
             _unfilteredWindowList = new WindowFinder().GetWindows().Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
                 vm.IsPinned = pinnedNames.Contains(vm.ProcessTitle?.Trim());
-                var rule = _highlightService.FindMatch(vm.ProcessTitle, vm.WindowTitle, window.ClassName);
+                var rule = _highlightService.FindMatch(vm.ProcessTitle);
                 vm.ApplyHighlight(rule, false);
                 return vm;
             }).ToList();
@@ -1459,12 +1447,6 @@ namespace Switcheroo
                                 menuItem.IsEnabled = !string.IsNullOrWhiteSpace(window.ProcessTitle);
                             }
 
-                            // Update Class Menu Header to show cleaned class name
-                            if (menuItem.Name == "MenuHighlightClassCustom")
-                            {
-                                string cleanName = CleanClassName(window.AppWindow.ClassName);
-                                menuItem.Header = $"Custom/Edit '{cleanName}'...";
-                            }
                         }
                     }
                 }
@@ -2132,12 +2114,11 @@ namespace Switcheroo
         {
             if (_unfilteredWindowList == null) return;
 
-            _highlightService.BeginMatchPass();
             // Iterate existing view models and re-evaluate rules only
             foreach (var vm in _unfilteredWindowList)
             {
                 // Re-match against the updated rules list
-                var rule = _highlightService.FindMatch(vm.ProcessTitle, vm.WindowTitle, vm.AppWindow.ClassName);
+                var rule = _highlightService.FindMatch(vm.ProcessTitle);
                 
                 // Update the properties (Brush/Marker) on the ViewModel
                 // Since these properties raise INotifyPropertyChanged, the UI updates instantly
@@ -2145,207 +2126,37 @@ namespace Switcheroo
             }
         }
 
-        private void ContextMenu_HighlightProcess_Custom(object sender, RoutedEventArgs e)
-        {
-            if (sender is System.Windows.Controls.MenuItem menuItem && menuItem.DataContext is AppWindowViewModel window)
-            {
-                OpenHighlightDialog(MatchType.ProcessName, window.ProcessTitle, window.ProcessTitle);
-            }
-        }
-
-        private void ContextMenu_HighlightClass_Custom(object sender, RoutedEventArgs e)
-        {
-            if (sender is System.Windows.Controls.MenuItem menuItem && menuItem.DataContext is AppWindowViewModel window)
-            {
-                string rawClass = window.AppWindow.ClassName;
-                string niceClass = CleanClassName(rawClass);
-
-                // Use niceClass for Name, but rawClass for Argument to ensure matching works
-                OpenHighlightDialog(MatchType.WindowClass, rawClass, "Class: " + niceClass);
-            }
-        }
-
-        private void OpenHighlightDialog(MatchType type, string argument, string defaultName)
-        {
-            // Check for existing to edit
-            var existing = _highlightService.Rules.FirstOrDefault(r =>
-                r.MatchType == type &&
-                string.Equals(r.Argument, argument, StringComparison.OrdinalIgnoreCase));
-
-            EnsureHighlightConfigWindow();
-
-            if (existing != null)
-            {
-                _highlightConfigWindow.SelectRule(existing);
-            }
-            else
-            {
-                // Pre-fill new rule
-                var newRule = new HighlightRule
-                {
-                    Name = defaultName,
-                    MatchType = type,
-                    Argument = argument,
-                    ColorHex = "#FFFF0000",
-                    Marker = "\U0001F6A9"
-                };
-                _highlightConfigWindow.SetupNewRule(newRule);
-            }
-
-            // Use Show() instead of ShowDialog() to remain modeless
-            _highlightConfigWindow.Show();
-            _highlightConfigWindow.Activate();
-        }
-
         private void ContextMenu_HighlightConfigure(object sender, RoutedEventArgs e)
         {
             EnsureHighlightConfigWindow();
-
-            // Try to select the active rule for this window if one exists
-            if (sender is FrameworkElement fe && fe.DataContext is AppWindowViewModel window)
+            if (sender is FrameworkElement { DataContext: AppWindowViewModel window } &&
+                !string.IsNullOrWhiteSpace(window.ProcessTitle))
             {
-                var rule = _highlightService.FindMatch(window.ProcessTitle, window.WindowTitle, window.AppWindow.ClassName);
+                var processName = window.ProcessTitle.Trim();
+                var rule = _highlightService.FindMatch(processName);
                 if (rule != null)
-                {
                     _highlightConfigWindow.SelectRule(rule);
-                }
                 else
-                {
-                    // Create new class matcher rule with no color and symbol
-                    var newRule = new HighlightRule
-                    {
-                        Name = "Class: " + CleanClassName(window.AppWindow.ClassName),
-                        MatchType = MatchType.WindowClass,
-                        Argument = window.AppWindow.ClassName,
-                        ColorHex = "#00000000", // Transparent
-                        Marker = ""
-                    };
-                    _highlightConfigWindow.SetupNewRule(newRule);
-                }
+                    _highlightConfigWindow.StartNewRule(processName);
             }
-            
-            // Hide the main window so the Config window acts independently
+
+            if (_rowContextMenu != null)
+                _rowContextMenu.IsOpen = false;
             HideWindow();
-            
             _highlightConfigWindow.Show();
             _highlightConfigWindow.Activate();
-            
-            // Close context menu manually
-            if (sender is System.Windows.Controls.Control ctrl)
-            {
-                var parent = FindParent<System.Windows.Controls.ContextMenu>(ctrl);
-                if (parent != null) parent.IsOpen = false;
-            }
         }
 
-        // Unified Handler for Color/Marker changes
         private void ContextMenu_Highlight_Change(object sender, RoutedEventArgs e)
         {
-            if (sender is System.Windows.Controls.Button btn && btn.DataContext is AppWindowViewModel window)
+            if (sender is System.Windows.Controls.Button button &&
+                HighlightPalette.Find(button.Tag) is { } preset &&
+                (button.DataContext as AppWindowViewModel ?? _rowContextMenu?.DataContext as AppWindowViewModel) is { } window)
             {
-                string tag = btn.Tag?.ToString();
-                
-                // 1. Find existing rule that matches this window
-                var rule = _highlightService.FindMatch(window.ProcessTitle, window.WindowTitle, window.AppWindow.ClassName);
-
-                if (rule != null)
-                {
-                    // Modify existing rule
-                    var changed = new HighlightRule
-                    {
-                        Id = rule.Id, Name = rule.Name, MatchType = rule.MatchType, Argument = rule.Argument,
-                        ColorHex = rule.ColorHex, Marker = rule.Marker
-                    };
-                    if (UpdateRule(changed, tag))
-                        _highlightService.ReplaceRule(rule, changed);
-                    else
-                        _highlightService.RemoveRule(rule);
-                }
-                else
-                {
-                    // Create new Class rule
-                    string rawClass = window.AppWindow.ClassName;
-                    string cleanClass = CleanClassName(rawClass);
-                    AddNewRule("Class: " + cleanClass, MatchType.WindowClass, rawClass, tag);
-                }
-
-                // Close the Context Menu manually
-                var parent = FindParent<System.Windows.Controls.ContextMenu>(btn);
-                if (parent != null) parent.IsOpen = false;
+                _highlightService.ToggleProcessHighlight(window.ProcessTitle, preset);
+                if (_rowContextMenu != null)
+                    _rowContextMenu.IsOpen = false;
             }
-        }
-        
-        public static T FindParent<T>(DependencyObject child) where T : DependencyObject
-        {
-            DependencyObject parentObject = VisualTreeHelper.GetParent(child);
-            if (parentObject == null) return null;
-            T parent = parentObject as T;
-            if (parent != null) return parent;
-            return FindParent<T>(parentObject);
-        }
-
-        private void AddNewRule(string name, MatchType matchType, string argument, string tag)
-        {
-            var rule = new HighlightRule
-            {
-                Name = name,
-                MatchType = matchType,
-                Argument = argument,
-                ColorHex = Colors.Transparent.ToString(), 
-                Marker = ""
-            };
-            if (UpdateRule(rule, tag))
-                _highlightService.AddRule(rule);
-        }
-
-        private static bool UpdateRule(HighlightRule rule, string tag)
-        {
-            string newColorHex = null;
-            string newMarker = null;
-            bool isColorUpdate = false;
-            bool isMarkerUpdate = false;
-
-            switch (tag)
-            {
-                case "Red": newColorHex = Colors.Red.ToString(); isColorUpdate = true; break;
-                case "Orange": newColorHex = Colors.Orange.ToString(); isColorUpdate = true; break;
-                case "Green": newColorHex = Colors.Green.ToString(); isColorUpdate = true; break;
-                case "Blue": newColorHex = Colors.Blue.ToString(); isColorUpdate = true; break;
-                case "Purple": newColorHex = Colors.Purple.ToString(); isColorUpdate = true; break;
-                case "Gold": newColorHex = Colors.Gold.ToString(); isColorUpdate = true; break;
-                case "Cyan": newColorHex = Colors.Cyan.ToString(); isColorUpdate = true; break;
-                case "HotPink": newColorHex = Colors.HotPink.ToString(); isColorUpdate = true; break;
-                case "Teal": newColorHex = Colors.Teal.ToString(); isColorUpdate = true; break;
-                case "Silver": newColorHex = Colors.Silver.ToString(); isColorUpdate = true; break;
-                
-                case "Flag": newMarker = "\U0001F6A9"; isMarkerUpdate = true; break;
-                case "Star": newMarker = "\u2B50"; isMarkerUpdate = true; break;
-                case "Warn": newMarker = "\u26A0\uFE0F"; isMarkerUpdate = true; break;
-                case "Fire": newMarker = "\U0001F525"; isMarkerUpdate = true; break;
-            }
-
-            if (isColorUpdate)
-            {
-                // Toggle logic: If same color, remove it
-                if (string.Equals(rule.ColorHex, newColorHex, StringComparison.OrdinalIgnoreCase))
-                    rule.ColorHex = Colors.Transparent.ToString();
-                else
-                    rule.ColorHex = newColorHex;
-            }
-            else if (isMarkerUpdate)
-            {
-                // Toggle logic: If same marker, remove it
-                if (string.Equals(rule.Marker, newMarker, StringComparison.Ordinal))
-                    rule.Marker = "";
-                else
-                    rule.Marker = newMarker;
-            }
-
-            // Cleanup if empty
-            bool hasColor = !string.IsNullOrEmpty(rule.ColorHex) && !rule.ColorHex.StartsWith("#00");
-            bool hasMarker = !string.IsNullOrEmpty(rule.Marker);
-
-            return hasColor || hasMarker;
         }
 
         private void EnsureHighlightConfigWindow()
@@ -2355,28 +2166,6 @@ namespace Switcheroo
                 _highlightConfigWindow = new HighlightConfigWindow(_highlightService);
                 _highlightConfigWindow.Closed += (s, e) => _highlightConfigWindow = null;
             }
-        }
-
-        private static string CleanClassName(string className)
-        {
-            if (string.IsNullOrEmpty(className)) return "";
-
-            // Handle HwndWrapper[App.exe;;guid] -> App.exe
-            if (className.StartsWith("HwndWrapper[") && className.Contains(";;"))
-            {
-                try
-                {
-                    int start = "HwndWrapper[".Length;
-                    int end = className.IndexOf(";;", start);
-                    if (end > start)
-                    {
-                        return className.Substring(start, end - start);
-                    }
-                }
-                catch { }
-            }
-
-            return className;
         }
 
         #endregion
@@ -2392,65 +2181,12 @@ namespace Switcheroo
     {
         public object Convert(object[] values, Type targetType, object parameter, System.Globalization.CultureInfo culture)
         {
-            // Value[0]: The Button's Tag (string) e.g., "Red", "Flag"
-            // Value[1]: The HighlightBackgroundBrush (SolidColorBrush)
-            // Value[2]: The Marker (string)
-            
-            if (values.Length < 3 || values[0] == null)
+            if (values.Length < 3 || HighlightPalette.Find(values[0]) is not { } preset)
                 return false;
 
-            string tag = values[0].ToString();
-            
-            // Extract current color from brush safely
-            Color currentColor = Colors.Transparent;
-            if (values[1] is SolidColorBrush brush)
-            {
-                currentColor = brush.Color;
-            }
-
-            string currentMarker = values[2] as string;
-
-            // Define expectations based on Tag
-            Color? targetColor = null;
-            string targetMarker = null;
-
-            try 
-            {
-                switch (tag)
-                {
-                    // Colors (Alpha 0x40 = 64)
-                    case "Red": targetColor = (Color)ColorConverter.ConvertFromString("#40FF0000"); break;
-                    case "Orange": targetColor = (Color)ColorConverter.ConvertFromString("#40FFA500"); break;
-                    case "Green": targetColor = (Color)ColorConverter.ConvertFromString("#40008000"); break;
-                    case "Blue": targetColor = (Color)ColorConverter.ConvertFromString("#400000FF"); break;
-                    case "Purple": targetColor = (Color)ColorConverter.ConvertFromString("#40800080"); break;
-                    case "Gold": targetColor = (Color)ColorConverter.ConvertFromString("#40FFD700"); break;
-                    case "Cyan": targetColor = (Color)ColorConverter.ConvertFromString("#4000FFFF"); break;
-                    case "HotPink": targetColor = (Color)ColorConverter.ConvertFromString("#40FF69B4"); break;
-                    case "Teal": targetColor = (Color)ColorConverter.ConvertFromString("#40008080"); break;
-                    case "Silver": targetColor = (Color)ColorConverter.ConvertFromString("#40C0C0C0"); break;
-                    
-                    // Symbols
-                    case "Flag": targetMarker = "\U0001F6A9"; break;
-                    case "Star": targetMarker = "\u2B50"; break;
-                    case "Check": targetMarker = "\u2705"; break;
-                    case "Warn": targetMarker = "\u26A0\uFE0F"; break;
-                    case "Fire": targetMarker = "\U0001F525"; break;
-                }
-            }
-            catch { return false; }
-
-            // Comparison
-            if (targetColor.HasValue)
-            {
-                return currentColor == targetColor.Value;
-            }
-            if (targetMarker != null)
-            {
-                return string.Equals(currentMarker, targetMarker, StringComparison.Ordinal);
-            }
-
-            return false;
+            return preset.Color is { } color
+                ? values[1] is SolidColorBrush brush && brush.Color == Color.FromArgb(0x40, color.R, color.G, color.B)
+                : values[2] is string marker && marker == preset.Marker;
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture)

@@ -1,8 +1,9 @@
 <Window x:Class="Switcheroo.Highlighting.HighlightConfigWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:highlight="clr-namespace:Switcheroo.Highlighting"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
-        Title="Highlight Configuration" Height="500" Width="700"
+        Title="Highlight Configuration" Height="500" Width="700" MinHeight="500" MinWidth="650"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource PrimaryTextBrush}">
@@ -14,6 +15,8 @@
         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Padding" Value="5"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         </Style>
         <Style TargetType="Label">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
@@ -40,6 +43,36 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="EmojiButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="35"/>
+            <Setter Property="Height" Value="35"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Tile" Background="{TemplateBinding Background}" BorderBrush="Transparent"
+                                BorderThickness="1" CornerRadius="3">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Tile" Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <DataTemplate x:Key="ColorTemplate">
             <StackPanel Orientation="Horizontal">
                 <Border Width="16" Height="16" CornerRadius="2" Margin="0,0,8,0" BorderThickness="1" BorderBrush="#888">
@@ -52,7 +85,8 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid Margin="15">
+    <Border Background="{DynamicResource WindowBackgroundBrush}" Padding="15">
+    <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="220"/>
             <ColumnDefinition Width="20"/>
@@ -71,12 +105,31 @@
 
             <ListBox Name="RulesList"
                      Grid.Row="1"
-                     DisplayMemberPath="Name"
                      SelectionChanged="RulesList_SelectionChanged"
                      Background="{DynamicResource ControlBackgroundBrush}"
                      Foreground="{DynamicResource PrimaryTextBrush}"
                      BorderBrush="{DynamicResource WindowBorderBrush}"
-                     BorderThickness="1"/>
+                     BorderThickness="1">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="Needs process name" FontSize="11">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding NeedsProcessName}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
 
             <!-- Action Buttons -->
             <Grid Grid.Row="2" Margin="0,10,0,0">
@@ -104,15 +157,15 @@
         <Grid Grid.Column="2" Name="EditorPanel" IsEnabled="False">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="20"/>
+                <RowDefinition Height="8"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="20"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="12"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
@@ -126,14 +179,12 @@
             <Label Grid.Row="2" Grid.Column="0" Content="Name:"/>
             <TextBox Grid.Row="2" Grid.Column="1" Name="TxtName" Margin="0,0,0,8"/>
 
-            <!-- Type -->
-            <Label Grid.Row="3" Grid.Column="0" Content="Match:"/>
-            <ComboBox Grid.Row="3" Grid.Column="1" Name="CmbType" Margin="0,0,0,8" VerticalContentAlignment="Center" Height="28"/>
-
-            <!-- Pattern -->
-            <Label Grid.Row="4" Grid.Column="0" Content="Pattern:"/>
-            <TextBox Grid.Row="4" Grid.Column="1" Name="TxtPattern" ToolTip="Process Name, Window Class, or Regex"/>
-            <TextBlock Grid.Row="5" Grid.Column="1" Text="Matches are case-insensitive." FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Top"/>
+            <Label Grid.Row="3" Grid.Column="0" Content="Process:" Target="{Binding ElementName=TxtPattern}"/>
+            <TextBox Grid.Row="3" Grid.Column="1" Name="TxtPattern" ToolTip="Process name without .exe"/>
+            <TextBlock Grid.Row="4" Grid.Column="1" MaxHeight="50" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                       Text="Exact process name, without .exe. Case does not matter."/>
+            <TextBlock Grid.Row="5" Grid.Column="1" Name="LegacyRuleHint" Visibility="Collapsed" MaxHeight="48"
+                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
 
             <!-- Color -->
             <Label Grid.Row="6" Grid.Column="0" Content="Color:"/>
@@ -168,48 +219,26 @@
                                FontSize="18" />
             </Grid>
 
-            <!-- Emoji Palette -->
-            <Label Grid.Row="8" Grid.Column="0" Content="Icons:" VerticalAlignment="Top" Margin="0,5,0,0"/>
-            <WrapPanel Grid.Row="8" Grid.Column="1" Name="EmojiPanel" Orientation="Horizontal">
-                <WrapPanel.Resources>
-                    <Style TargetType="Button">
-                        <Setter Property="Width" Value="35"/>
-                        <Setter Property="Height" Value="35"/>
-                        <Setter Property="Margin" Value="0,0,4,4"/>
-                        <Setter Property="FontSize" Value="18"/>
-                        <Setter Property="FontFamily" Value="Segoe UI Emoji, Segoe UI Symbol"/>
-                        <Setter Property="Background" Value="Transparent"/>
-                        <Setter Property="BorderBrush" Value="Transparent"/>
-                        <Setter Property="BorderThickness" Value="1"/>
-                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter Property="BorderBrush" Value="#888"/>
-                                            <Setter Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </WrapPanel.Resources>
-                <!-- Selection of Emojis -->
-                <Button Click="Emoji_Click" ToolTip="Flag"><emoji:TextBlock Text="🚩"/></Button>
-                <Button Click="Emoji_Click" ToolTip="Star"><emoji:TextBlock Text="⭐"/></Button>
-                <Button Click="Emoji_Click" ToolTip="Warning"><emoji:TextBlock Text="⚠️"/></Button>
-                <Button Click="Emoji_Click" ToolTip="Fire"><emoji:TextBlock Text="🔥"/></Button>
-                <Button Click="Emoji_Click" ToolTip="Check"><emoji:TextBlock Text="✅"/></Button>
-                <Button Click="Emoji_Click" ToolTip="Cross"><emoji:TextBlock Text="❌"/></Button>
-            </WrapPanel>
+            <Label Grid.Row="8" Grid.Column="0" Content="Icons:" VerticalAlignment="Top"/>
+            <ScrollViewer Grid.Row="8" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl Name="EmojiPanel" ItemsSource="{x:Static highlight:HighlightPalette.Markers}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="Emoji_Click" Style="{StaticResource EmojiButtonStyle}"
+                                    ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                <emoji:TextBlock Text="{Binding Marker}" FontSize="18"/>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
 
             <!-- Save -->
             <Button Grid.Row="10" Grid.Column="1" Content="Save Changes" HorizontalAlignment="Right" Width="120" Height="30" Click="BtnSave_Click"/>
         </Grid>
     </Grid>
+    </Border>
 </Window>

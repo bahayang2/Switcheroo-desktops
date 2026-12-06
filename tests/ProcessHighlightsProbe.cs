@@ -1,0 +1,136 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using System.Xml.Serialization;
+using Switcheroo;
+using Switcheroo.Core.Highlighting;
+using Switcheroo.Highlighting;
+using MatchType = Switcheroo.Core.Highlighting.MatchType;
+
+internal static class ProcessHighlightsProbe
+{
+    internal static int Run(string captureDirectory)
+    {
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        try
+        {
+            var settings = ProbeProgram.Settings;
+            HighlightRule[] rules =
+            [
+                new() { Name = "Old browser class", MatchType = MatchType.WindowClass,
+                    Argument = "Chrome_WidgetWin_1", ColorHex = "#FFFF0000", Marker = "🚩" },
+                new() { Name = "Old title pattern", MatchType = MatchType.WindowTitleRegex,
+                    Argument = ".*", ColorHex = "#FF008000", Marker = "⭐" },
+                new() { Name = "Brave", MatchType = MatchType.ProcessName,
+                    Argument = "brave", ColorHex = "#FF0000FF", Marker = "🔖" }
+            ];
+            using var xml = new StringWriter();
+            new XmlSerializer(typeof(System.Collections.Generic.List<HighlightRule>)).Serialize(xml, rules.ToList());
+            settings["HighlightRules"] = xml.ToString();
+            settings.Save();
+            settings.Reload();
+
+            var service = new HighlightService();
+            Require(service.FindMatch("CHATGPT") == null && service.FindMatch("Chrome_WidgetWin_1") == null &&
+                service.FindMatch("brav") == null && service.FindMatch(" BRAVE ")?.Marker == "🔖",
+                "Only exact, case-insensitive process names match; class and title rules are inactive.");
+            Require(service.Rules.Count == 3 && service.Rules[0].Id == rules[0].Id &&
+                service.Rules[1].Argument == ".*", "Legacy rules must load without data loss.");
+            Console.WriteLine("PASS: legacy class and title rules are retained without applying");
+
+            Button ButtonNamed(DependencyObject root, string name) => Children<Button>(root)
+                .Single(button => AutomationProperties.GetName(button) == name);
+
+            settings["Theme"] = "Light";
+            Theme.Apply();
+            var editor = new HighlightConfigWindow(service) { ShowActivated = false };
+            editor.SelectRule(service.Rules[0]);
+            editor.Show();
+            FinishLayout(editor);
+            var process = (TextBox)editor.FindName("TxtPattern");
+            var hint = (TextBlock)editor.FindName("LegacyRuleHint");
+            Require(hint.IsVisible && hint.Text.Contains("Chrome_WidgetWin_1") && process.Text == "",
+                "The editor shows the original selector but does not guess a process name.");
+            var palette = (ItemsControl)editor.FindName("EmojiPanel");
+            var buttons = Children<Button>(palette).ToArray();
+            Require(buttons.Length == 20 && buttons.All(b => b.IsVisible && b.ActualWidth >= 24 &&
+                !string.IsNullOrWhiteSpace(AutomationProperties.GetName(b))), "All 20 editor presets must render with accessible names.");
+            var save = Children<Button>(editor).Single(b => Equals(b.Content, "Save Changes"));
+            var bounds = save.TransformToAncestor((FrameworkElement)editor.Content).TransformBounds(new Rect(save.RenderSize));
+            var paletteBounds = palette.TransformToAncestor((FrameworkElement)editor.Content)
+                .TransformBounds(new Rect(palette.RenderSize));
+            Require(save.IsVisible && bounds.Top >= paletteBounds.Bottom && bounds.Bottom <= ((FrameworkElement)editor.Content).ActualHeight,
+                "Save Changes must be fully within the editor, below the palette.");
+            Capture(editor, "editor-legacy-light");
+
+            process.Text = " chatgpt ";
+            Click(ButtonNamed(palette, "Rocket"));
+            Click(save);
+            Require(!hint.IsVisible && service.FindMatch("ChatGPT") is { Marker: "🚀", ColorHex: "#FFFF0000" },
+                "Saving the reassigned rule applies its original color and chosen emoji to ChatGPT.");
+            settings.Reload();
+            var reloaded = new HighlightService();
+            Require(reloaded.FindMatch("CHATGPT") is { Marker: "🚀", Argument: "chatgpt", ColorHex: "#FFFF0000" } chat &&
+                chat.Id == rules[0].Id && reloaded.FindMatch("brave")?.Marker == "🔖" &&
+                reloaded.Rules[1].MatchType == MatchType.WindowTitleRegex && reloaded.Rules[1].Argument == ".*",
+                "Reload preserves the emoji, process scope, and untouched legacy data.");
+            settings["Theme"] = "Dark";
+            Theme.Apply();
+            Capture(editor, "editor-assigned-dark");
+            editor.Close();
+            Console.WriteLine("PASS: rendered 20 presets; reassigned a legacy rule and verified emoji and color after reload");
+            return 0;
+        }
+        finally { app.Shutdown(); }
+
+        void Capture(Window window, string name)
+        {
+            if (captureDirectory == null)
+                return;
+            FinishLayout(window);
+            SaveImage((FrameworkElement)window.Content, Path.Combine(captureDirectory, name + ".png"));
+        }
+    }
+
+    internal static void SaveImage(FrameworkElement element, string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        var image = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth * 2),
+            (int)Math.Ceiling(element.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+        image.Render(element);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+    }
+
+    private static void FinishLayout(Window window)
+    {
+        window.UpdateLayout();
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        window.UpdateLayout();
+    }
+
+    private static System.Collections.Generic.IEnumerable<T> Children<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match) yield return match;
+            foreach (var descendant in Children<T>(child)) yield return descendant;
+        }
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

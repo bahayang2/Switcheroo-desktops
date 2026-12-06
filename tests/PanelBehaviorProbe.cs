@@ -14,7 +14,7 @@ internal static class PanelBehaviorProbe
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
     private static int failures;
 
-    internal static int Run(string settingsPath, bool benchmark)
+    internal static int Run(string settingsPath, bool benchmark, string captureDirectory = null)
     {
         try
         {
@@ -48,7 +48,6 @@ internal static class PanelBehaviorProbe
                 app.Shutdown();
                 return 0;
             }
-            CheckHighlightTimeout(asm);
             CheckFormattedSearchText(asm);
             var layoutTimer = System.Diagnostics.Stopwatch.StartNew();
             window.Show();
@@ -82,7 +81,8 @@ internal static class PanelBehaviorProbe
                 !StringComparer.OrdinalIgnoreCase.Equals(ProcessName(w), ProcessName(list.Items[0])));
             var before = list.Items.Cast<object>().ToArray();
             list.SelectedItem = sample;
-            CheckHighlightButtons(window, list, sample);
+            CheckHighlightButtons(window, list, sample, captureDirectory);
+            CheckIndependentHighlights(window, columns);
             CheckRenderedRows(window, list, "before Pin");
             ToggleThroughPopup(window, list, sample);
             Check(window.IsVisible && window.Opacity == 1 && columns.Contains(list),
@@ -216,51 +216,6 @@ internal static class PanelBehaviorProbe
         options.Close();
     }
 
-    private static void CheckHighlightTimeout(Assembly assembly)
-    {
-        var core = Type.GetType("Switcheroo.Core.Highlighting.HighlightRule, Switcheroo.Core", true);
-        var serviceType = assembly.GetType("Switcheroo.Highlighting.HighlightService", true);
-        var service = Activator.CreateInstance(serviceType);
-        var rules = (IList)serviceType.GetProperty("Rules").GetValue(service, null);
-        rules.Clear();
-        var matchType = core.GetProperty("MatchType");
-        var argument = core.GetProperty("Argument");
-        var slow = Activator.CreateInstance(core);
-        var invalid = Activator.CreateInstance(core);
-        var normal = Activator.CreateInstance(core);
-        foreach (var rule in new[] { slow, invalid, normal })
-        {
-            matchType.SetValue(rule, Enum.Parse(matchType.PropertyType, "WindowTitleRegex"), null);
-            rules.Add(rule);
-        }
-        argument.SetValue(slow, @"\A(a+)+\z", null);
-        argument.SetValue(invalid, "[", null);
-        argument.SetValue(normal, "!$", null);
-        var report = serviceType.GetEvent("RuleTimedOut", Hidden);
-        var reports = new System.Collections.Generic.List<object>();
-        Action<object> record = reports.Add;
-        report.GetAddMethod(true).Invoke(service, new object[]
-        {
-            Delegate.CreateDelegate(report.EventHandlerType, record.Target, record.Method)
-        });
-        var find = serviceType.GetMethod("FindMatch");
-        var begin = serviceType.GetMethod("BeginMatchPass", Hidden);
-        begin.Invoke(service, null);
-        Check(ReferenceEquals(normal, find.Invoke(service, new object[] { "", new string('a', 1000) + "!", "" })),
-            "slow and invalid highlight rules leave the following valid rule usable");
-        Check(reports.SequenceEqual(new[] { slow }), "timeout identifies the offending rule");
-        Check(find.Invoke(service, new object[] { "", "aaa", "" }) == null,
-            "a timed-out rule is skipped for the remainder of this pass");
-        begin.Invoke(service, null);
-        Check(ReferenceEquals(slow, find.Invoke(service, new object[] { "", "aaa", "" })),
-            "a subsequent pass can evaluate the rule again");
-        Check(ReferenceEquals(normal, find.Invoke(service, new object[] { "", new string('a', 1000) + "!", "" }))
-            && reports.Count == 1, "a repeated timeout does not spam warnings or suppress later rules");
-        argument.SetValue(invalid, "^repaired$", null);
-        Check(ReferenceEquals(invalid, find.Invoke(service, new object[] { "", "repaired", "" })),
-            "editing an invalid rule clears its cached parse failure");
-    }
-
     private static void CheckFormattedSearchText(Assembly assembly)
     {
         var attachedProperty = assembly.GetType("Switcheroo.FormattedTextAttribute", true).GetMethod("SetFormattedText");
@@ -342,21 +297,21 @@ internal static class PanelBehaviorProbe
         }
     }
 
-    private static void CheckHighlightButtons(Window window, ListBox list, object sample)
+    private static void CheckHighlightButtons(Window window, ListBox list, object sample, string captureDirectory)
     {
         list.ScrollIntoView(sample);
         FinishLayout(window);
         var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(sample);
         var menu = row.ContextMenu;
         string[] tags = { "Red", "Orange", "Green", "Blue", "Purple", "Gold", "Cyan", "HotPink", "Teal", "Silver",
-            "Flag", "Star", "Warn", "Fire" };
-        string[] markers = { "\U0001F6A9", "\u2B50", "\u26A0\uFE0F", "\U0001F525" };
+            "Flag", "Star", "Warn", "Fire", "Heart", "Rocket" };
+        string[] markers = { "\U0001F6A9", "\u2B50", "\u26A0\uFE0F", "\U0001F525", "❤️", "🚀" };
         for (int i = 0; i < tags.Length; i++)
         {
             menu.PlacementTarget = row;
             menu.IsOpen = true;
             FinishLayout(window);
-            var button = Descendants<Button>(menu).Single(b => Equals(b.Tag, tags[i]));
+            var button = Descendants<Button>(menu).Single(b => Equals(Switcheroo.Highlighting.HighlightPalette.Find(b.Tag)?.Name, tags[i]));
             Check(button.IsVisible && button.ActualWidth > 0, "visible highlight button " + tags[i]);
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
             FinishLayout(window);
@@ -375,7 +330,61 @@ internal static class PanelBehaviorProbe
                     "row displays Unicode " + tags[i]);
             }
         }
+        if (captureDirectory != null)
+        {
+            var theme = ProbeProgram.AppAssembly.GetType("Switcheroo.Theme", true).GetMethod("Apply");
+            foreach (var appearance in new[] { "Light", "Dark" })
+            {
+                ProbeProgram.Settings["Theme"] = appearance;
+                theme.Invoke(null, null);
+                menu.PlacementTarget = row;
+                menu.IsOpen = true;
+                FinishLayout(window);
+                var buttons = Descendants<Button>(menu)
+                    .Where(b => Switcheroo.Highlighting.HighlightPalette.Find(b.Tag)?.Marker != null).ToArray();
+                Check(buttons.Length == 20 && buttons.All(b => b.IsVisible && b.ActualWidth >= 24),
+                    appearance + " quick menu displays all 20 emoji buttons");
+                ProcessHighlightsProbe.SaveImage(menu, Path.Combine(captureDirectory, "quick-menu-" + appearance + ".png"));
+                menu.IsOpen = false;
+                FinishLayout(window);
+            }
+        }
     }
+    private static void CheckIndependentHighlights(Window window, ListBox[] columns)
+    {
+        var rows = columns.SelectMany(list => list.Items.OfType<Switcheroo.AppWindowViewModel>()
+            .Select(row => (List: list, Row: row))).ToArray();
+        var brave = rows.FirstOrDefault(item => string.Equals(item.Row.ProcessTitle, "brave", StringComparison.OrdinalIgnoreCase));
+        var chatGpt = rows.FirstOrDefault(item => string.Equals(item.Row.ProcessTitle, "chatgpt", StringComparison.OrdinalIgnoreCase));
+        if (brave.Row == null || chatGpt.Row == null || brave.Row.AppWindow.ClassName != chatGpt.Row.AppWindow.ClassName)
+        {
+            Console.WriteLine("Skipped: live Brave/ChatGPT comparison requires both windows with the same class; legacy-rule fixture is in process-highlights.");
+            return;
+        }
+        var chatMarker = chatGpt.Row.Marker;
+        var chatColor = chatGpt.Row.HighlightBackgroundBrush;
+        bool chatPinned = chatGpt.Row.IsPinned;
+        brave.List.ScrollIntoView(brave.Row);
+        FinishLayout(window);
+        var row = (ListBoxItem)brave.List.ItemContainerGenerator.ContainerFromItem(brave.Row);
+        var menu = row.ContextMenu;
+        foreach (var (name, marker) in new[] { ("Check", "✅"), ("Bolt", "⚡"), ("Blue", (string)null) })
+        {
+            menu.PlacementTarget = row;
+            menu.IsOpen = true;
+            FinishLayout(window);
+            var button = Descendants<Button>(menu).Single(b => Switcheroo.Highlighting.HighlightPalette.Find(b.Tag)?.Name == name);
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+            FinishLayout(window);
+            var color = ((SolidColorBrush)brave.Row.HighlightBackgroundBrush).Color;
+            Check((marker != null ? brave.Row.Marker == marker : color == Color.FromArgb(64, 0, 0, 255))
+                && chatGpt.Row.Marker == chatMarker
+                && ((SolidColorBrush)chatGpt.Row.HighlightBackgroundBrush).Color == ((SolidColorBrush)chatColor).Color
+                && chatGpt.Row.IsPinned == chatPinned,
+                "Brave " + name + " changes only Brave; same-class ChatGPT remains unchanged");
+        }
+    }
+
     private static void ToggleThroughPopup(Window window, ListBox list, object item)
     {
         list.ScrollIntoView(item);

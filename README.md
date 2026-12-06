@@ -53,6 +53,16 @@ gap (px)** (0–64) or turn off **Show window markers before the app icon** to
 restore their original position on the right. Switching sides keeps your
 saved gap for the next time you use the left-side layout.
 
+Right-click a window to choose a highlight color or one of 20 emoji markers.
+Highlights and Pin are both scoped to the exact process name (case-insensitive),
+so windows from different processes do not share markings even if their window
+class is the same. Click the selected color or emoji again to clear it.
+
+**Configure Highlights…** also accepts custom marker text. Older window class
+and title-pattern rules are kept but no longer apply. To reuse one, select the
+rule marked **Needs process name**, enter the intended process name without
+`.exe`, and save.
+
 ### Mouse Usage
 
 - Double click a window to switch to it. (Configurable in _Options_ if single click is also possible.)
@@ -64,9 +74,7 @@ saved gap for the next time you use the left-side layout.
 
 - [x] Performance improvements regarding UI Automation -> Disabled UIA access.
 - [x] Allow to highlight some of the windows based:
-  - [x] Highlight based on regex.
   - [x] Highlight based on process name.
-  - [x] Highlight based on window title.
   - [x] Set/unset item color for highlighting.
   - [x] Set/unset icon for highlighting.
   - [x] Prioritize rules based on order.

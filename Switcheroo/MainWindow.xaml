@@ -5,6 +5,7 @@
         xmlns:settings="clr-namespace:Switcheroo.Properties"
         xmlns:system="clr-namespace:System;assembly=mscorlib"
         xmlns:core="clr-namespace:Switcheroo;assembly=Switcheroo.Core"
+        xmlns:highlight="clr-namespace:Switcheroo.Highlighting"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
         Closing="OnClose" ShowInTaskbar="False" WindowStyle="None" AllowsTransparency="True"
         SizeToContent="Manual"
@@ -157,6 +158,9 @@
                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        </Trigger>
                                         <Trigger Property="IsMouseOver" Value="True">
                                             <Setter TargetName="Bd" Property="BorderBrush" Value="#888"/>
                                             <Setter TargetName="Bd" Property="Background" Value="#22888888"/>
@@ -173,9 +177,9 @@
                                         <!-- 1. The Button Tag (e.g. "Red") -->
                                         <Binding RelativeSource="{RelativeSource Self}" Path="Tag" />
                                         <!-- 2. The Brush Property (Triggers update when color changes) -->
-                                        <Binding Path="HighlightBackgroundBrush" />
+                                        <Binding Path="DataContext.HighlightBackgroundBrush" RelativeSource="{RelativeSource AncestorType=MenuItem}" />
                                         <!-- 3. The Marker Property (Triggers update when icon changes) -->
-                                        <Binding Path="Marker" />
+                                        <Binding Path="DataContext.Marker" RelativeSource="{RelativeSource AncestorType=MenuItem}" />
                                     </MultiBinding>
                                 </DataTrigger.Binding>
                                 <!-- Visual for Active State: Solid Border + Slight Background -->
@@ -233,34 +237,34 @@
                                      <UniformGrid Columns="5" Rows="2" Margin="30,0,5,5"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}">
 
-                                        <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="Highlight Window Class with Red">
+                                        <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="Highlight process with Red">
                                             <Ellipse Width="14" Height="14" Fill="Red" Stroke="Black" StrokeThickness="0.5"/>
                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Orange" ToolTip="Highlight Window Class with Orange">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Orange" ToolTip="Highlight process with Orange">
                                              <Ellipse Width="14" Height="14" Fill="Orange" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Green" ToolTip="Highlight Window Class with Green">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Green" ToolTip="Highlight process with Green">
                                              <Ellipse Width="14" Height="14" Fill="Green" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Blue" ToolTip="Highlight Window Class with Blue">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Blue" ToolTip="Highlight process with Blue">
                                              <Ellipse Width="14" Height="14" Fill="Blue" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="Highlight Window Class with Purple">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="Highlight process with Purple">
                                              <Ellipse Width="14" Height="14" Fill="Purple" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="Highlight Window Class with Gold">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="Highlight process with Gold">
                                              <Ellipse Width="14" Height="14" Fill="Gold" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="Highlight Window Class with Cyan">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="Highlight process with Cyan">
                                              <Ellipse Width="14" Height="14" Fill="Cyan" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="Highlight Window Class with HotPink">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="Highlight process with HotPink">
                                              <Ellipse Width="14" Height="14" Fill="HotPink" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="Highlight Window Class with Teal">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="Highlight process with Teal">
                                              <Ellipse Width="14" Height="14" Fill="Teal" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="Highlight Window Class with Silver">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="Highlight process with Silver">
                                              <Ellipse Width="14" Height="14" Fill="Silver" Stroke="Black" StrokeThickness="0.5"/>
                                          </Button>
                                      </UniformGrid>
@@ -268,31 +272,27 @@
                              </MenuItem.Template>
                         </MenuItem>
 
-                        <!-- Symbol Row -->
                         <MenuItem StaysOpenOnClick="True">
-                             <MenuItem.Template>
-                                 <ControlTemplate>
-                                     <WrapPanel Orientation="Horizontal" Margin="30,0,5,5"
-                                                DataContext="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}">
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Flag" ToolTip="Highlight Window Class with Flag">
-                                             <emoji:TextBlock Text="🚩" FontSize="14"/>
-                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Star" ToolTip="Highlight Window Class with Star">
-                                             <emoji:TextBlock Text="⭐" FontSize="14"/>
-                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Warn" ToolTip="Highlight Window Class with Warning">
-                                             <emoji:TextBlock Text="⚠️" FontSize="14"/>
-                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Fire" ToolTip="Highlight Window Class with Fire">
-                                             <emoji:TextBlock Text="🔥" FontSize="14"/>
-                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_HighlightConfigure" ToolTip="Configure">
-                                             <emoji:TextBlock Text="⚙️" FontSize="14"/>
-                                         </Button>
-                                     </WrapPanel>
-                                 </ControlTemplate>
-                             </MenuItem.Template>
+                            <MenuItem.Template>
+                                <ControlTemplate TargetType="MenuItem">
+                                    <ItemsControl Margin="30,0,5,5" Width="140"
+                                                  ItemsSource="{x:Static highlight:HighlightPalette.Markers}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change"
+                                                        Tag="{Binding}" ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                                    <emoji:TextBlock Text="{Binding Marker}" FontSize="14"/>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ControlTemplate>
+                            </MenuItem.Template>
                         </MenuItem>
+                        <MenuItem Header="Configure Highlights…" Click="ContextMenu_HighlightConfigure"/>
 
                         <Separator />
                         <MenuItem Header="Copy Window Title" Click="ContextMenu_CopyWindowTitle" />

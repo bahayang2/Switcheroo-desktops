@@ -7,6 +7,7 @@ dotnet build .\tests\Switcheroo.Probes.csproj -c Release
 $probe = '.\tests\bin\Release\net11.0-windows10.0.19041.0\Switcheroo.Probes.exe'
 & $probe settings
 & $probe panel
+& $probe process-highlights
 & $probe marker-layout
 & $probe alt-held-pin
 & $probe tray
@@ -40,6 +41,12 @@ This checks portable format compatibility, not installed `user.config` migration
 app icon. It measures marker placement and spacing, then saves and reloads the
 settings through an isolated Options session. Pass `--capture <directory>` to
 save light and dark samples of the rendered rows.
+
+`process-highlights` verifies that legacy class/title rules load without
+applying, then uses the WPF editor to reassign a rule and verify its color and
+emoji after a settings reload. `panel` exercises the production quick menu and,
+when available, checks Brave and ChatGPT windows that share a window class.
+Pass `--capture <directory>` to either probe to save rendered evidence.
 
 `hook` verifies native registration. `alt-tab-callback` opens its own two
 fixture windows without activating them and checks that the real panel lists

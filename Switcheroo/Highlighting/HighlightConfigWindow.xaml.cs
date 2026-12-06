@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -25,23 +23,7 @@ namespace Switcheroo.Highlighting
             InitializeComponent();
             _service = service;
 
-            CmbType.ItemsSource = Enum.GetValues(typeof(MatchType));
-
-            var colors = new List<ConfiguredColor>
-            {
-                new ConfiguredColor("None", Colors.Transparent),
-                new ConfiguredColor("Red", Colors.Red),
-                new ConfiguredColor("Orange", Colors.Orange),
-                new ConfiguredColor("Green", Colors.Green),
-                new ConfiguredColor("Blue", Colors.Blue),
-                new ConfiguredColor("Purple", Colors.Purple),
-                new ConfiguredColor("Gold", Colors.Gold),
-                new ConfiguredColor("Cyan", Colors.Cyan),
-                new ConfiguredColor("HotPink", Colors.HotPink),
-                new ConfiguredColor("Teal", Colors.Teal),
-                new ConfiguredColor("Silver", Colors.Silver),
-            };
-            CmbColor.ItemsSource = colors;
+            CmbColor.ItemsSource = HighlightPalette.Colors;
 
             RefreshList();
             
@@ -100,23 +82,35 @@ namespace Switcheroo.Highlighting
             }
         }
 
-        public void SetupNewRule(HighlightRule rule)
+        internal void StartNewRule(string processName)
         {
-            if (!_service.AddRule(rule)) return;
-            RefreshList();
-            SelectRule(rule);
+            RulesList.SelectedItem = null;
+            ShowRule(new HighlightRule
+            {
+                Name = processName,
+                Argument = processName,
+                MatchType = MatchType.ProcessName,
+                ColorHex = Colors.Transparent.ToString()
+            });
         }
 
-        private void RulesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void RulesList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+            ShowRule(RulesList.SelectedItem as HighlightRule);
+
+        private void ShowRule(HighlightRule rule)
         {
-            _currentRule = RulesList.SelectedItem as HighlightRule;
-            EditorPanel.IsEnabled = _currentRule != null;
+            _currentRule = rule;
+            EditorPanel.IsEnabled = rule != null;
+            var legacy = rule != null && rule.MatchType != MatchType.ProcessName;
+            LegacyRuleHint.Visibility = legacy ? Visibility.Visible : Visibility.Collapsed;
+            LegacyRuleHint.Text = legacy
+                ? $"Inactive legacy rule ({rule.MatchType}): {rule.Argument}\nEnter a process name to reassign it."
+                : string.Empty;
 
             if (_currentRule != null)
             {
                 TxtName.Text = _currentRule.Name;
-                CmbType.SelectedItem = _currentRule.MatchType;
-                TxtPattern.Text = _currentRule.Argument;
+                TxtPattern.Text = legacy ? string.Empty : _currentRule.Argument;
                 TxtMarker.Text = _currentRule.Marker;
 
                 try
@@ -146,15 +140,8 @@ namespace Switcheroo.Highlighting
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
         {
-            var rule = new HighlightRule
-            {
-                Name = "New Rule",
-                MatchType = MatchType.ProcessName,
-                ColorHex = Colors.Transparent.ToString()
-            };
-            if (!_service.AddRule(rule)) return;
-            RefreshList();
-            RulesList.SelectedItem = rule;
+            StartNewRule(string.Empty);
+            TxtPattern.Focus();
         }
 
         private void BtnRemove_Click(object sender, RoutedEventArgs e)
@@ -196,48 +183,44 @@ namespace Switcheroo.Highlighting
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
-            if (_currentRule != null)
+            if (_currentRule == null) return;
+
+            var processName = TxtPattern.Text.Trim();
+            if (processName.Length == 0)
             {
-                if ((MatchType)CmbType.SelectedItem == MatchType.WindowTitleRegex)
-                {
-                    try
-                    {
-                        new System.Text.RegularExpressions.Regex(TxtPattern.Text);
-                    }
-                    catch (ArgumentException ex)
-                    {
-                        MessageBox.Show("Invalid Regex Pattern: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                        return;
-                    }
-                }
-                var edited = new HighlightRule
-                {
-                    Id = _currentRule.Id,
-                    Name = TxtName.Text,
-                    MatchType = (MatchType)CmbType.SelectedItem,
-                    Argument = TxtPattern.Text,
-                    Marker = TxtMarker.Text,
-                    ColorHex = (string)CmbColor.SelectedValue
-                };
-                if (!_service.ReplaceRule(_currentRule, edited)) return;
-                RefreshList();
-                RulesList.SelectedItem = edited;
+                MessageBox.Show(this, "Enter the executable's process name (without .exe).", Title);
+                TxtPattern.Focus();
+                return;
             }
+
+            var existing = _service.FindMatch(processName);
+            if (existing != null && existing != _currentRule && !HighlightMatcher.IsMatch(_currentRule, processName))
+            {
+                MessageBox.Show(this, "A highlight rule already exists for this process. Select it to make changes.", Title);
+                return;
+            }
+
+            var edited = new HighlightRule
+            {
+                Id = _currentRule.Id,
+                Name = string.IsNullOrWhiteSpace(TxtName.Text) ? processName : TxtName.Text.Trim(),
+                MatchType = MatchType.ProcessName,
+                Argument = processName,
+                Marker = TxtMarker.Text,
+                ColorHex = (string)CmbColor.SelectedValue
+            };
+            bool saved = _service.Rules.Contains(_currentRule)
+                ? _service.ReplaceRule(_currentRule, edited)
+                : _service.AddRule(edited);
+            if (!saved) return;
+            RefreshList();
+            SelectRule(edited);
         }
 
         private void Emoji_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn)
-            {
-                if (btn.Content is Emoji.Wpf.TextBlock emojiBlock)
-                {
-                    TxtMarker.Text = emojiBlock.Text;
-                }
-                else
-                {
-                    TxtMarker.Text = btn.Content?.ToString();
-                }
-            }
+            if (sender is Button { DataContext: HighlightPreset preset })
+                TxtMarker.Text = preset.Marker;
         }
     }
 }
