@@ -45,6 +45,14 @@ Launch Explorer                | `Alt + E`         | Opens a new File Explorer w
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
 Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
 
+### Two-column layout
+
+The option is off by default. In the tray menu, open **Options → Appearance**,
+check **Show windows in two columns per desktop**, and click **OK**. Each desktop
+with windows keeps its own group, with fixed-height rows arranged left to right
+from the top. Empty desktops do not take up width, and there is still one shared
+search box. If titles are too short, increase **Panel width (%)**.
+
 ### Window markers
 
 Pin icons and highlighting markers each have a fixed column. Empty marker

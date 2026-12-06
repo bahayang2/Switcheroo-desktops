@@ -391,9 +391,26 @@
                         <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto"/>
                         <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding TwoColumnLayout, Source={x:Static settings:Settings.Default}}" Value="True">
+                                <Setter Property="ItemsPanel">
+                                    <Setter.Value>
+                                        <ItemsPanelTemplate><UniformGrid Columns="2" VerticalAlignment="Top"/></ItemsPanelTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="ItemContainerStyle">
+                                    <Setter.Value>
+                                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource WindowItemContainerStyle}">
+                                            <Setter Property="Height" Value="42"/>
+                                        </Style>
+                                    </Setter.Value>
+                                </Setter>
+                                <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
 
-                    <!-- 
+                    <!--
                         DATA TEMPLATE:
                         Handles the USER HIGHLIGHT (e.g. Red Background).
                         This background sits *inside* the container border.

@@ -48,7 +48,7 @@ namespace Switcheroo
             nameof(Settings.AutoSwitch), nameof(Settings.SwitchOnSingleClick), nameof(Settings.MiddleClickAction),
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
-            nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme)
+            nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme)
         };
 
         [DllImport("dwmapi.dll")]
@@ -59,6 +59,8 @@ namespace Switcheroo
         public OptionsWindow()
         {
             InitializeComponent();
+            if (MonitorHelper.GetMonitorFromCursor() is { } monitor)
+                MaxHeight = monitor.WpfWorkAreaHeight;
             _portableSettings = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
 
             // Show what's already selected     
@@ -101,6 +103,7 @@ namespace Switcheroo
             MaxPanelWidthBox.Text = widthPercent == Settings.DefaultMaxPanelWidthPercent
                 ? widthPercent.ToString("0.##")
                 : widthPercent.ToString("R");
+            TwoColumnLayoutCheckBox.IsChecked = Settings.Default.TwoColumnLayout;
             MarkersOnLeftCheckBox.IsChecked = Settings.Default.MarkersOnLeft;
             int gap = Settings.Default.MarkerIconGap;
             MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
@@ -124,11 +127,12 @@ namespace Switcheroo
         {
             if (_portableSettings == null)
                 return;
-            PortableSettingsPanel.Visibility = Visibility.Visible;
+            BackupTab.Visibility = Visibility.Visible;
             var recovery = _portableSettings.RecoveryNotice;
             var blocked = _portableSettings.WriteBlockReason;
-            Ok.IsEnabled = blocked == null;
-            EditableOptions.IsEnabled = blocked == null;
+            Ok.IsEnabled = ControlOptions.IsEnabled = AppearanceOptions.IsEnabled = AdvancedOptions.IsEnabled = blocked == null;
+            if (blocked != null)
+                OptionsTabs.SelectedItem = BackupTab;
             ImportSettingsButton.IsEnabled = blocked == null || recovery != null;
             RestoreSettingsButton.IsEnabled = _portableSettings.CanRestoreBackup;
             PortableSettingsStatus.Text = (recovery == null ? "" : recovery + " ") + (blocked ?? "");
@@ -215,6 +219,15 @@ namespace Switcheroo
             Close();
         }
 
+        private void FocusAppearanceField(System.Windows.Controls.TextBox field)
+        {
+            AppearanceTab.IsSelected = true;
+            UpdateLayout();
+            field.BringIntoView();
+            field.Focus();
+            field.SelectAll();
+        }
+
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
             if (_portableSettings?.WriteBlockReason != null)
@@ -226,8 +239,7 @@ namespace Switcheroo
             {
                 MessageBox.Show(this, "Enter a panel width between 20 and 100 percent, or 0 for automatic width.",
                     "Invalid panel width", MessageBoxButton.OK, MessageBoxImage.Warning);
-                MaxPanelWidthBox.Focus();
-                MaxPanelWidthBox.SelectAll();
+                FocusAppearanceField(MaxPanelWidthBox);
                 return;
             }
 
@@ -242,14 +254,14 @@ namespace Switcheroo
             {
                 MessageBox.Show(this, $"Enter a marker-to-icon gap from 0 to {MarkerGapToMarginConverter.MaximumGap} px.",
                     "Invalid marker-to-icon gap", MessageBoxButton.OK, MessageBoxImage.Warning);
-                MarkerIconGapBox.Focus();
-                MarkerIconGapBox.SelectAll();
+                FocusAppearanceField(MarkerIconGapBox);
                 return;
             }
 
             bool enableHotkey = HotKeyCheckBox.IsChecked.GetValueOrDefault();
             if (enableHotkey && _hotkeyViewModel.KeyCode == Key.None)
             {
+                ControlsTab.IsSelected = true;
                 MessageBox.Show(this, "No shortcut key has been selected. Please select a key or disable the shortcut.",
                     "Invalid shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -281,6 +293,7 @@ namespace Switcheroo
             catch (HotkeyAlreadyInUseException)
             {
                 RestoreHotkey();
+                ControlsTab.IsSelected = true;
                 var boxText = "Sorry! The selected shortcut for activating Switcheroo is in use by another program. " +
                               "Please choose another.";
                 MessageBox.Show(boxText, "Shortcut already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -312,6 +325,7 @@ namespace Switcheroo
                 Settings.Default.UserWidth = columnWidth;
             }
             Settings.Default.MaxPanelWidthPercent = widthPercent;
+            Settings.Default.TwoColumnLayout = TwoColumnLayoutCheckBox.IsChecked == true;
             Settings.Default.MarkersOnLeft = markersOnLeft;
             // Switching sides does not reset a valid custom gap.
             if (validGap)

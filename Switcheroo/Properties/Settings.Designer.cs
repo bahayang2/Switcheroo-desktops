@@ -193,6 +193,14 @@ namespace Switcheroo.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool TwoColumnLayout {
+            get { return ((bool)(this["TwoColumnLayout"])); }
+            set { this["TwoColumnLayout"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool MarkersOnLeft {
             get { return ((bool)(this["MarkersOnLeft"])); }

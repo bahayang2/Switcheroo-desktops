@@ -71,7 +71,9 @@ Run `panel` and `alt-held-pin` sequentially on an unlocked, interactive Windows
 desktop. Open at least three fixture windows from at least two different
 applications on the same virtual desktop. `panel` tests the real WPF layout,
 search and popup behavior; `panel --benchmark` runs the optional search timing
-probe instead.
+probe instead. `panel --two-column` checks the Options tabs and saved layout,
+window placement and selection, search, overflow scrolling, and full-width
+layout when another desktop is empty.
 
 For `alt-held-pin`, the probe opens its own panel: do **not** press Alt+Tab.
 Hold left Alt, right-click a fixture row that is not already at the top, and

@@ -104,7 +104,7 @@ namespace Switcheroo
                 }
             };
 
-            RebuildDesktopColumns();
+            RebuildDesktopColumns(_virtualDesktopManager.GetDesktops());
 
             SetUpKeyBindings();
 
@@ -344,10 +344,8 @@ namespace Switcheroo
             }
         }
 
-        private void RebuildDesktopColumns()
+        private void RebuildDesktopColumns(IReadOnlyList<VirtualDesktop> desktops)
         {
-            var desktops = _virtualDesktopManager.GetDesktops();
-
             ColumnsGrid.ColumnDefinitions.Clear();
             ColumnsGrid.Children.Clear();
             _desktopColumns.Clear();
@@ -395,7 +393,7 @@ namespace Switcheroo
             _visibleListBoxes = _listBoxes.Where(lb => lb.Visibility == Visibility.Visible).ToList();
         }
 
-        private bool RebuildDesktopColumnsIfNeeded()
+        private void RebuildDesktopColumnsIfNeeded()
         {
             var desktops = _virtualDesktopManager.GetDesktops();
 
@@ -414,10 +412,8 @@ namespace Switcheroo
 
             if (needsRebuild)
             {
-                RebuildDesktopColumns();
+                RebuildDesktopColumns(desktops);
             }
-
-            return needsRebuild;
         }
 
         private void PreloadData()
@@ -442,14 +438,7 @@ namespace Switcheroo
             var selectedWindowHandle = GetSelectedWindowHandle();
             var activeDesktopId = GetActiveDesktopId();
 
-            if (RebuildDesktopColumnsIfNeeded() && isReload && activeDesktopId.HasValue)
-            {
-                int activeDesktopIndex = _desktopColumns.FindIndex(c => c.Desktop.Id == activeDesktopId.Value);
-                if (activeDesktopIndex >= 0)
-                {
-                    _activeColumnIndex = activeDesktopIndex;
-                }
-            }
+            RebuildDesktopColumnsIfNeeded();
 
             if (monitor == null)
             {
@@ -532,6 +521,10 @@ namespace Switcheroo
             {
                 CenterWindow(monitor);
             }
+            else
+            {
+                ConfigureColumnLayout();
+            }
 
             long tLayout = sw.ElapsedMilliseconds;
 
@@ -541,7 +534,9 @@ namespace Switcheroo
             if (isSearching)
             {
                 Console.WriteLine("Restoring search filter: " + tb.Text);
+                SetActiveColumn(GetInitialActiveColumnIndex(true, firstWindow, activeDesktopId), focus, false);
                 FilterList(tb.Text);
+                activeDesktopId = GetActiveDesktopId();
             }
             else
             {
@@ -566,7 +561,7 @@ namespace Switcheroo
             long tAfterSelection = sw.ElapsedMilliseconds;
 
             // 4. Determine Active Column & Focus
-            int newActiveIndex = GetInitialActiveColumnIndex(isReload, firstWindow);
+            int newActiveIndex = GetInitialActiveColumnIndex(isReload, firstWindow, activeDesktopId);
             if (!isReload)
             {
                 // Alt+Tab still targets the same window in the original Windows order.
@@ -631,12 +626,11 @@ namespace Switcheroo
 
         private Guid? GetActiveDesktopId()
         {
-            if (_activeColumnIndex >= 0 && _activeColumnIndex < _desktopColumns.Count)
-            {
-                return _desktopColumns[_activeColumnIndex].Desktop.Id;
-            }
+            if (_activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
+                return null;
 
-            return null;
+            var active = _visibleListBoxes[_activeColumnIndex];
+            return _desktopColumns.Find(column => column.ListBox == active)?.Desktop.Id;
         }
 
         private IntPtr GetSelectedWindowHandle()
@@ -702,26 +696,11 @@ namespace Switcheroo
             }
         }
 
-        private int GetInitialActiveColumnIndex(bool isReload, AppWindowViewModel firstWindow)
+        private int GetInitialActiveColumnIndex(bool isReload, AppWindowViewModel firstWindow, Guid? activeDesktopId)
         {
-            int newActiveIndex;
-
-            if (isReload)
-            {
-                var activeDesktopId = GetActiveDesktopId();
-                if (activeDesktopId.HasValue)
-                {
-                    newActiveIndex = _desktopColumns.FindIndex(c => c.Desktop.Id == activeDesktopId.Value);
-                }
-                else
-                {
-                    newActiveIndex = _activeColumnIndex;
-                }
-            }
-            else
-            {
-                newActiveIndex = firstWindow != null ? GetDesktopIndexForWindow(firstWindow.HWnd) : 0;
-            }
+            int newActiveIndex = isReload
+                ? _desktopColumns.FindIndex(column => column.Desktop.Id == activeDesktopId)
+                : firstWindow != null ? GetDesktopIndexForWindow(firstWindow.HWnd) : 0;
 
             if (newActiveIndex < 0 || newActiveIndex >= _listBoxes.Count)
             {
@@ -747,10 +726,7 @@ namespace Switcheroo
                 return;
             }
 
-            var targetListBox = _listBoxes[index];
-            _visibleListBoxes.Clear();
-            _visibleListBoxes.AddRange(_listBoxes.Where(lb => lb.Visibility == Visibility.Visible));
-            int visibleIndex = _visibleListBoxes.IndexOf(targetListBox);
+            int visibleIndex = _visibleListBoxes.IndexOf(_listBoxes[index]);
 
             if (visibleIndex < 0)
             {
@@ -760,7 +736,6 @@ namespace Switcheroo
                 }
 
                 visibleIndex = 0;
-                targetListBox = _visibleListBoxes[0];
             }
 
             foreach (var listBox in _listBoxes)
@@ -851,19 +826,25 @@ namespace Switcheroo
         }
 
         /// <summary>
-        /// Shows the desktop columns with equal widths.
+        /// Shares the panel width among the visible desktops.
         /// </summary>
         /// <returns>The total number of visible columns.</returns>
         private int ConfigureColumnLayout()
         {
             _visibleListBoxes.Clear();
 
+            // Use the unfiltered desktop assignments so typing into search doesn't resize the columns.
+            var occupied = Settings.Default.TwoColumnLayout ? _searchDesktopIds.Values.ToHashSet() : null;
+            bool keepFirst = occupied != null && (occupied.Count == 0 ||
+                occupied.Any(id => !_desktopColumns.Any(column => column.Desktop.Id == id)));
             foreach (var column in _desktopColumns)
             {
-                column.ColumnDefinition.Width = new GridLength(1, GridUnitType.Star);
-                column.Panel.Visibility = Visibility.Visible;
-                column.ListBox.Visibility = Visibility.Visible;
-                _visibleListBoxes.Add(column.ListBox);
+                bool visible = occupied == null || occupied.Contains(column.Desktop.Id) ||
+                    (keepFirst && column == _desktopColumns[0]);
+                column.ColumnDefinition.Width = visible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+                column.Panel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                if (visible)
+                    _visibleListBoxes.Add(column.ListBox);
             }
 
             return _visibleListBoxes.Count;
@@ -1483,14 +1464,7 @@ namespace Switcheroo
                 }
 
                 if (win != null)
-                {
-                    bool isClosed = await _windowCloser.TryCloseAsync(win);
-                    if (isClosed)
-                        RemoveWindowFromAllLists(win);
-
-                    if (_unfilteredWindowList.Count == 0)
-                        HideWindow();
-                }
+                    await CloseWindowsAsync(new[] { win }, abortOnFailure: false);
 
                 e.Handled = true; // Prevent selecting the item under cursor
             }
@@ -1589,19 +1563,19 @@ namespace Switcheroo
             }
 
             // 5. Re-evaluate which columns are visible now that data has changed.
-            ConfigureColumnLayout();
-            _visibleListBoxes.Clear();
-            _visibleListBoxes.AddRange(_listBoxes.Where(lb => lb.Visibility == Visibility.Visible));
+            if (Settings.Default.TwoColumnLayout && _currentMonitor != null)
+                CenterWindow(_currentMonitor);
+            else
+                ConfigureColumnLayout();
 
             if (_visibleListBoxes.Count == 0) { HideWindow(); return; } // Safeguard
 
             // 6. Intelligently determine the new active column and selection.
-            int newActiveVisibleIndex;
+            int newActiveVisibleIndex = _visibleListBoxes.IndexOf(originalActiveListBox);
 
             // Case A: The original column still has items.
-            if (originalActiveListBox != null && originalActiveListBox.Visibility == Visibility.Visible && originalActiveListBox.HasItems)
+            if (newActiveVisibleIndex >= 0 && originalActiveListBox.HasItems)
             {
-                newActiveVisibleIndex = _visibleListBoxes.IndexOf(originalActiveListBox);
                 int newSelectedIndex = originalSelectedIndex - selectionAdjustment;
                 originalActiveListBox.SelectedIndex = Math.Max(0, Math.Min(newSelectedIndex, originalActiveListBox.Items.Count - 1));
             }
@@ -1686,6 +1660,7 @@ namespace Switcheroo
                 column.DisplayOrder.Remove(window);
             }
             _unfilteredWindowList.Remove(window);
+            _searchDesktopIds.Remove(window.HWnd);
         }
 
         private void ScrollListUp(object sender, ExecutedRoutedEventArgs e)
@@ -1962,18 +1937,7 @@ namespace Switcheroo
         {
             var menuItem = sender as System.Windows.Controls.MenuItem;
             if (menuItem?.DataContext is AppWindowViewModel window)
-            {
-                bool isClosed = await _windowCloser.TryCloseAsync(window);
-                if (isClosed)
-                {
-                    RemoveWindowFromAllLists(window);
-                }
-
-                if (_unfilteredWindowList.Count == 0)
-                {
-                    HideWindow();
-                }
-            }
+                await CloseWindowsAsync(new[] { window }, abortOnFailure: false);
         }
 
         private void ContextMenu_PinUnpin(object sender, RoutedEventArgs e)

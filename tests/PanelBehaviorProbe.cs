@@ -14,7 +14,7 @@ internal static class PanelBehaviorProbe
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
     private static int failures;
 
-    internal static int Run(string settingsPath, bool benchmark, string captureDirectory = null)
+    internal static int Run(string settingsPath, bool benchmark, string captureDirectory = null, bool twoColumn = false)
     {
         try
         {
@@ -48,12 +48,21 @@ internal static class PanelBehaviorProbe
                 app.Shutdown();
                 return 0;
             }
-            CheckFormattedSearchText(asm);
             var layoutTimer = System.Diagnostics.Stopwatch.StartNew();
             window.Show();
             window.Opacity = 1;
             window.UpdateLayout();
             Drain(window);
+            if (twoColumn)
+            {
+                CheckTwoColumnLayout(window, list);
+                CheckEmptyDesktopLayout(window, center, monitor, focus);
+                window.Hide();
+                CheckOptionsLayout(asm);
+                app.Shutdown();
+                return failures == 0 ? 0 : 2;
+            }
+            CheckFormattedSearchText(asm);
             var border = (Border)window.FindName("Border");
             double expected = (int)core.GetProperty("Height").GetValue(monitor, null) * 0.8;
             var baseline = list.Items.Cast<object>().ToArray();
@@ -158,6 +167,127 @@ internal static class PanelBehaviorProbe
         catch (Exception error) { Console.Error.WriteLine(error); return 1; }
     }
 
+    private static void CheckTwoColumnLayout(Window window, ListBox list)
+    {
+        const string setting = "TwoColumnLayout";
+        var settings = ProbeProgram.Settings;
+        var originals = list.Items.Cast<object>().ToArray();
+        var scroll = Descendants<ScrollViewer>(list).First();
+        scroll.ScrollToTop();
+        FinishLayout(window);
+        Check(Tile(0).X == Tile(1).X && Tile(0).Y < Tile(1).Y, "single column is the default");
+
+        SetOption(true, "Cancel");
+        Check(!(bool)settings[setting], "Cancel leaves single-column mode unchanged");
+        SetOption(true, "Ok");
+        settings.Reload();
+        Check((bool)settings[setting], "two-column mode persists after settings reload");
+        FinishLayout(window);
+        Check(Tile(0).Y == Tile(1).Y && Tile(0).X < Tile(1).X &&
+              Tile(2).X == Tile(0).X && Tile(2).Y > Tile(0).Y,
+            "two-column mode fills the first row left to right and starts the next row");
+        Check(list.Items.Cast<object>().SequenceEqual(originals), "layout leaves window order unchanged");
+        var originalSource = list.ItemsSource;
+        list.ItemsSource = originals.Take(3).ToArray();
+        FinishLayout(window);
+        Check(scroll.ScrollableHeight == 0 && Math.Abs(Tile(2).Y - Tile(0).Y - 42) < 1,
+            "two-column rows stay 42 DIP when only three windows are shown");
+        list.ItemsSource = originalSource;
+        FinishLayout(window);
+        list.SelectedIndex = 0;
+        window.GetType().GetMethod("NextItem", Hidden).Invoke(window, null);
+        Check(list.SelectedIndex == 1, "keyboard cycling reaches the right-hand window next");
+
+        var search = (TextBox)window.FindName("tb");
+        Check(Descendants<TextBox>(window).SequenceEqual(new[] { search }), "both columns share one search box");
+        search.Text = ProcessName(originals[1]);
+        FinishLayout(window);
+        Check(ReferenceEquals(list.SelectedItem, originals[1]) &&
+              Descendants<System.Windows.Controls.Primitives.UniformGrid>(list).Any(grid => grid.Columns == 2),
+            "search keeps a matching selection and the two-column layout");
+
+        var rows = (IList)list.ItemsSource;
+        var vmType = originals[0].GetType();
+        var appWindow = vmType.GetProperty("AppWindow").GetValue(originals[0]);
+        for (int i = 0; i < 100; i++)
+            rows.Add(Activator.CreateInstance(vmType, appWindow));
+        FinishLayout(window);
+        Check(Math.Abs(Tile(2).Y - Tile(0).Y - 42) < 1,
+            "two-column rows stay 42 DIP when the list overflows");
+        list.ScrollIntoView(rows[rows.Count - 1]);
+        FinishLayout(window);
+        Check(scroll.ScrollableHeight > 0 && Math.Abs(scroll.ScrollableHeight - scroll.VerticalOffset) < 1,
+            "two-column overflow can scroll the last window into view");
+
+        SetOption(false, "Ok");
+        settings.Reload();
+        FinishLayout(window);
+        Check(!(bool)settings[setting] && Tile(0).X == Tile(1).X && Tile(0).Y < Tile(1).Y,
+            "turning the option off restores and saves single-column mode");
+
+        Point Tile(int index) => ((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index))
+            .TranslatePoint(new Point(), list);
+
+        void SetOption(bool enabled, string button)
+        {
+            var options = new Switcheroo.OptionsWindow();
+            var toggle = (CheckBox)options.FindName("TwoColumnLayoutCheckBox");
+            Check(toggle.IsChecked == (bool)settings[setting], "Options shows the saved layout");
+            toggle.IsChecked = enabled;
+            // This isolated fixture keeps the activation-method warning out of the save path.
+            ((CheckBox)options.FindName("AltTabCheckBox")).IsChecked = true;
+            ((Button)options.FindName(button)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+    }
+
+    private static void CheckEmptyDesktopLayout(Window window, MethodInfo center, object monitor, object focus)
+    {
+        var type = window.GetType();
+        var desktops = new[] { new Switcheroo.Core.VirtualDesktop(Guid.NewGuid(), "Fixture 1"),
+                               new Switcheroo.Core.VirtualDesktop(Guid.NewGuid(), "Fixture 2") };
+        type.GetMethod("RebuildDesktopColumns", Hidden).Invoke(window, new object[] { desktops });
+        var columns = (Grid)window.FindName("ColumnsGrid");
+        var lists = Descendants<ListBox>(columns).ToArray();
+        var cache = (IDictionary)type.GetField("_searchDesktopIds", Hidden).GetValue(window);
+        var sample = ((IEnumerable)type.GetField("_unfilteredWindowList", Hidden).GetValue(window)).Cast<object>().Take(2).ToArray();
+        cache.Clear();
+        cache[(IntPtr)Handle(sample[0])] = desktops[1].Id;
+        ((IList)lists[1].ItemsSource).Add(sample[0]);
+        ProbeProgram.Settings["TwoColumnLayout"] = true;
+        Layout();
+        Check(columns.ColumnDefinitions[0].ActualWidth == 0 &&
+              Math.Abs(columns.ColumnDefinitions[1].ActualWidth - columns.ActualWidth) < 1,
+            "an empty first desktop gives its width to the occupied desktop on the right");
+        type.GetMethod("SetActiveColumn", Hidden).Invoke(window, new[] { (object)1, focus, false });
+        Check((Guid)type.GetMethod("GetActiveDesktopId", Hidden).Invoke(window, null) == desktops[1].Id &&
+              ReferenceEquals(lists[1].SelectedItem, sample[0]), "selection still targets the real desktop after hiding the first column");
+
+        cache[(IntPtr)Handle(sample[1])] = desktops[0].Id;
+        Layout();
+        Check(Math.Abs(columns.ColumnDefinitions[0].ActualWidth - columns.ActualWidth / 2) < 1,
+            "both occupied desktops get equal widths even if the current search shows no rows on one");
+        type.GetMethod("RemoveWindowFromAllLists", Hidden).Invoke(window, new[] { sample[0] });
+        Layout();
+        Check(columns.ColumnDefinitions[1].ActualWidth == 0,
+            "removing the last window on a desktop releases its width");
+
+        cache.Clear();
+        Layout();
+        Check(Math.Abs(columns.ColumnDefinitions[0].ActualWidth - columns.ActualWidth) < 1,
+            "the panel keeps one desktop when all desktops are empty");
+
+        ProbeProgram.Settings["TwoColumnLayout"] = false;
+        Layout();
+        Check(Math.Abs(columns.ColumnDefinitions[0].ActualWidth - columns.ActualWidth / 2) < 1,
+            "single-column mode still shows all desktops");
+
+        void Layout()
+        {
+            center.Invoke(window, new[] { monitor });
+            FinishLayout(window);
+        }
+    }
+
     private static void Toggle(Window window, MethodInfo toggle, object sample)
     {
         toggle.Invoke(window, new object[] { new MenuItem { DataContext = sample }, new RoutedEventArgs() });
@@ -203,16 +333,35 @@ internal static class PanelBehaviorProbe
         options.ShowActivated = false;
         options.Show();
         FinishLayout(options);
-        var scroll = Descendants<ScrollViewer>(options).First();
-        scroll.ScrollToBottom();
-        FinishLayout(options);
-        foreach (string name in new[] { "ExportSettingsButton", "ImportSettingsButton", "RestoreSettingsButton", "Ok" })
+        var tabs = (TabControl)options.FindName("OptionsTabs");
+        Check(tabs.Items.Count == 4 && options.ActualHeight <= 501, "portable Options opens with four tabs within 500 DIP");
+        options.Height = 250;
+        var ok = (Button)options.FindName("Ok");
+        var cancel = (Button)options.FindName("Cancel");
+        var fields = new[] { "HotKeyCheckBox", "TwoColumnLayoutCheckBox", "MaxResultsCheckBox", "ExportSettingsButton" };
+        for (int i = 0; i < fields.Length; i++)
         {
-            var button = (Button)options.FindName(name);
-            var bounds = button.TransformToAncestor(scroll).TransformBounds(new Rect(button.RenderSize));
-            Check(button.IsVisible && bounds.Width > 0 && bounds.Top >= 0 && bounds.Bottom <= scroll.ActualHeight + 1,
-                "portable Options renders an accessible " + name + " button");
+            string name = fields[i];
+            tabs.SelectedIndex = i;
+            FinishLayout(options);
+            var scroll = (ScrollViewer)tabs.SelectedContent;
+            if (tabs.SelectedIndex == 0)
+                Check(scroll.ScrollableHeight > 0, "only the tab body scrolls on a short Options window");
+            scroll.ScrollToBottom();
+            FinishLayout(options);
+            double contentBottom = scroll.TranslatePoint(new Point(0, scroll.ActualHeight), options).Y;
+            Check(((FrameworkElement)options.FindName(name)).IsVisible && ok.IsVisible && cancel.IsVisible &&
+                  ok.TranslatePoint(new Point(), options).Y >= contentBottom,
+                $"Options tab exposes {name} with OK and Cancel outside its scroll area");
         }
+        foreach (string name in new[] { "ExportSettingsButton", "ImportSettingsButton", "RestoreSettingsButton" })
+            Check(((Button)options.FindName(name)).IsVisible, "Backup tab exposes " + name);
+
+        var width = (TextBox)options.FindName("MaxPanelWidthBox");
+        type.GetMethod("FocusAppearanceField", Hidden).Invoke(options, new[] { width });
+        FinishLayout(options);
+        Check(ReferenceEquals(tabs.SelectedItem, options.FindName("AppearanceTab")) && width.IsVisible && width.SelectedText == width.Text,
+            "invalid appearance settings can reveal and select the field from another tab");
         options.Close();
     }
 
