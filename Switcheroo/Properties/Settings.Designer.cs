@@ -201,6 +201,14 @@ namespace Switcheroo.Properties {
 
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool GroupAppWindows {
+            get { return ((bool)(this["GroupAppWindows"])); }
+            set { this["GroupAppWindows"] = value; }
+        }
+
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("True")]
         public bool MarkersOnLeft {
             get { return ((bool)(this["MarkersOnLeft"])); }

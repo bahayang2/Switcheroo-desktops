@@ -87,7 +87,7 @@ namespace Switcheroo
         private HighlightConfigWindow _highlightConfigWindow;
         private System.Windows.Controls.ContextMenu _rowContextMenu;
         private bool _deactivatedDuringRowMenu;
-        private AppWindowViewModel _pendingPinWindow;
+        private Action _pendingRowAction;
 
         private readonly List<PerformanceListBox> _listBoxes = new List<PerformanceListBox>();
         private List<PerformanceListBox> _visibleListBoxes = new List<PerformanceListBox>();
@@ -214,9 +214,9 @@ namespace Switcheroo
                     HideWindow();
                 }
                 // This case handles when the user Presses and Releases the Left Alt key alone (note that args.SystemKey is used for Alt key) -> this would only happen while the window is open (for instance in search mode)
-                else if (args.SystemKey == Key.LeftAlt && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+                else if (args.SystemKey == Key.LeftAlt && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && !IsWindowActionOpen)
                 {
-                    Switch();
+                    Switch(diagnoseAltRelease: true);
                 }
             };
         }
@@ -236,15 +236,17 @@ namespace Switcheroo
         protected override void OnPreviewKeyUp(System.Windows.Input.KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.LeftAlt)
+                AltTabDiagnosticWpfRelease(e.Handled);
             if (!e.Handled && (IsAppShortcutKey(key) ||
-                (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)))))
+                (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control), fromWpf: true))))
                 e.Handled = true;
             base.OnPreviewKeyUp(e);
         }
 
         private void AltTabReleased(bool ctrlDown)
         {
-            if (!_openedByAltTab || !IsVisible || (!_altTabAutoSwitch && !_shortcutAttempted))
+            if (!_openedByAltTab || !IsVisible || IsWindowActionOpen || (!_altTabAutoSwitch && !_shortcutAttempted))
                 return;
 
             // Finish even when Windows leaves another app in the foreground and WPF never sees KeyUp.
@@ -257,9 +259,10 @@ namespace Switcheroo
             }));
         }
 
-        private bool FinishAltTab(bool ctrlDown)
+        private bool FinishAltTab(bool ctrlDown, bool fromWpf = false)
         {
-            if (!_shortcutAttempted && (!_altTabAutoSwitch || ctrlDown))
+            AltTabDiagnosticSubmission(ctrlDown, fromWpf);
+            if (IsWindowActionOpen || (!_shortcutAttempted && (!_altTabAutoSwitch || ctrlDown)))
                 return false;
 
             CancelPendingAltRelease();
@@ -274,7 +277,7 @@ namespace Switcheroo
             _pendingAltRelease = null;
         }
 
-        private bool IsAppShortcutKey(Key key) => _openedByAltTab && IsVisible &&
+        private bool IsAppShortcutKey(Key key) => _openedByAltTab && IsVisible && !IsWindowActionOpen &&
             Keyboard.Modifiers == ModifierKeys.Alt && key >= Key.D0 && key <= Key.D9;
 
         private static bool ShortcutWindowIsOpen(AppWindowViewModel row) =>
@@ -308,6 +311,8 @@ namespace Switcheroo
                 target = _unfilteredWindowList.Find(row => row.HWnd == handle && row.ShortcutProcessId == pid && row.ShortcutDigit == digit);
                 list = target == null ? null : _visibleListBoxes.FirstOrDefault(box => box.Items.Contains(target));
             }
+            if (list == null && target != null)
+                list = ExpandGroupFor(target)?.ListBox;
             if (list == null)
                 return;
 
@@ -330,7 +335,7 @@ namespace Switcheroo
                 SwitchAndHide(() =>
                 {
                     if (ShortcutWindowIsOpen(target))
-                        target.AppWindow.SwitchToLastVisibleActivePopup();
+                        AltTabDiagnosticActivate(target.AppWindow, fromAltRelease: true);
                 }, afterAltRelease: true);
             }
             else if (!tb.IsEnabled)
@@ -381,7 +386,11 @@ namespace Switcheroo
                 MinimalEventType = AccessibleEventType.EVENT_SYSTEM_FOREGROUND,
                 MaximalEventType = AccessibleEventType.EVENT_SYSTEM_FOREGROUND
             };
-            foreground.EventOccurred += (_, e) => RememberForeground(e.HWnd);
+            foreground.EventOccurred += (_, e) =>
+            {
+                AltTabDiagnosticForeground(e);
+                RememberForeground(e.HWnd);
+            };
             foreground.Enabled = true;
             Closed += (_, _) => foreground.Dispose();
         }
@@ -452,6 +461,7 @@ namespace Switcheroo
                 new ToolStripMenuItem("&Options", null, (s, e) => Options()),
                 runOnStartupMenuItem,
                 new ToolStripMenuItem("&About", null, (s, e) => About()),
+                CreateAltTabDiagnosticMenuItem(),
                 new ToolStripMenuItem("E&xit", null, (s, e) => Quit())
             });
             _notifyIcon = new NotifyIcon
@@ -554,7 +564,7 @@ namespace Switcheroo
             {
                 for (int i = 0; i < desktops.Count; i++)
                 {
-                    if (_desktopColumns[i].Desktop.Id != desktops[i].Id)
+                    if (_desktopColumns[i].Desktop.Id != desktops[i].Id || _desktopColumns[i].Desktop.Name != desktops[i].Name)
                     {
                         needsRebuild = true;
                         break;
@@ -587,6 +597,8 @@ namespace Switcheroo
         private void LoadData(InitialFocus focus, MonitorInfo monitor)
         {
             bool isReload = this.IsVisible;
+            if (!isReload)
+                _expandedAppGroups.Clear();
             var selectedWindowHandle = GetSelectedWindowHandle();
             var activeDesktopId = GetActiveDesktopId();
 
@@ -621,7 +633,7 @@ namespace Switcheroo
             {
                 var vm = new AppWindowViewModel(window);
                 vm.IsPinned = pinnedNames.Contains(vm.ProcessTitle?.Trim());
-                if (shortcutDigits.Count != 0 && AppShortcuts.GetAppKey(window) is { } app &&
+                if (shortcutDigits.Count != 0 && vm.AppKey is { } app &&
                     shortcutDigits.TryGetValue(app, out int digit))
                 {
                     vm.ShortcutDigit = digit;
@@ -666,14 +678,14 @@ namespace Switcheroo
 
             long tGrouping = sw.ElapsedMilliseconds;
 
-            _windowCloser = new WindowCloser();
+            _windowCloser ??= new WindowCloser();
 
             long tWindowCloser = sw.ElapsedMilliseconds;
 
             foreach (var column in _desktopColumns)
             {
                 column.DisplayOrder = desktopWindowLists[column.Desktop.Id];
-                BindDesktopRows(column, column.DisplayOrder.OrderByDescending(window => window.IsPinned));
+                BindDesktopRows(column, PresentDesktopRows(column, searching: false));
             }
 
             long tBinding = sw.ElapsedMilliseconds;
@@ -694,7 +706,6 @@ namespace Switcheroo
 
             if (isSearching)
             {
-                Console.WriteLine("Restoring search filter: " + tb.Text);
                 SetActiveColumn(GetInitialActiveColumnIndex(true, firstWindow, activeDesktopId), focus, false);
                 FilterList(tb.Text);
                 activeDesktopId = GetActiveDesktopId();
@@ -725,14 +736,27 @@ namespace Switcheroo
             int newActiveIndex = GetInitialActiveColumnIndex(isReload, firstWindow, activeDesktopId);
             if (!isReload)
             {
-                // Alt+Tab still targets the same window in the original Windows order.
-                var originalOrder = desktopWindowLists[_desktopColumns[newActiveIndex].Desktop.Id];
+                var column = _desktopColumns[newActiveIndex];
+                var originalOrder = column.DisplayOrder;
                 if (originalOrder.Count > 0)
                 {
-                    int initialIndex = focus == InitialFocus.PreviousItem
-                        ? originalOrder.Count - 1
-                        : Math.Min(1, originalOrder.Count - 1);
-                    _listBoxes[newActiveIndex].SelectedItem = originalOrder[initialIndex];
+                    int initialIndex = focus == InitialFocus.PreviousItem ? originalOrder.Count - 1 : Math.Min(1, originalOrder.Count - 1);
+                    var target = originalOrder[initialIndex];
+                    if (Settings.Default.GroupAppWindows && !column.Windows.Contains(target))
+                    {
+                        // Prefer the next visible group; if all windows belong to one app, keep switching within it.
+                        var groupStarts = originalOrder.Where(row => column.Windows.Contains(row) &&
+                            (row.AppKey == null ? row != originalOrder[0] : !AppShortcuts.AppComparer.Equals(row.AppKey, originalOrder[0].AppKey)));
+                        var visibleTarget = focus == InitialFocus.PreviousItem ? groupStarts.LastOrDefault() : groupStarts.FirstOrDefault();
+                        if (visibleTarget != null)
+                            target = visibleTarget;
+                        else
+                        {
+                            _expandedAppGroups.Add(GroupKey(column, target));
+                            RebindDesktopRows(column, PresentDesktopRows(column, searching: false));
+                        }
+                    }
+                    column.ListBox.SelectedItem = target;
                 }
             }
             long tBeforeSetActiveColumn = sw.ElapsedMilliseconds;
@@ -1078,7 +1102,7 @@ namespace Switcheroo
         /// <summary>
         /// Switches the window associated with the selected item.
         /// </summary>
-        private void Switch(bool afterAltRelease = false)
+        private void Switch(bool afterAltRelease = false, bool diagnoseAltRelease = false)
         {
             if (_visibleListBoxes.Count == 0 || _activeColumnIndex < 0 || _activeColumnIndex >= _visibleListBoxes.Count)
             {
@@ -1090,7 +1114,7 @@ namespace Switcheroo
             SwitchAndHide(() =>
             {
                 foreach (var win in selected)
-                    win.AppWindow.SwitchToLastVisibleActivePopup();
+                    AltTabDiagnosticActivate(win.AppWindow, afterAltRelease || diagnoseAltRelease);
             }, afterAltRelease);
         }
 
@@ -1375,6 +1399,7 @@ namespace Switcheroo
             }
 
             e.Handled = true;
+            AltTabDiagnosticAccept(e);
 
             if (Visibility != Visibility.Visible)
             {
@@ -1461,13 +1486,21 @@ namespace Switcheroo
 
         private void FilterList(string query)
         {
+            var search = new WindowSearchQuery(query);
+            bool MatchesFilters(AppWindowViewModel row)
+            {
+                if (!search.HasDesktopFilter)
+                    return search.Matches(row, null, 0);
+                var desktop = GetSearchDesktop(row, out int number);
+                return search.Matches(row, desktop, number);
+            }
             var context = new WindowFilterContext<AppWindowViewModel>
             {
-                Windows = _unfilteredWindowList,
+                Windows = search.HasFilters ? _unfilteredWindowList.Where(MatchesFilters) : _unfilteredWindowList,
                 ForegroundWindowProcessTitle = _foregroundWindow != null ? new AppWindow(_foregroundWindow.HWnd).ProcessTitle : string.Empty
             };
 
-            var filterResultsEnumerable = new WindowFilterer().Filter(context, query);
+            var filterResultsEnumerable = new WindowFilterer().Filter(context, search.Text);
 
             if (Settings.Default.MaximumResultCountEnabled)
             {
@@ -1508,7 +1541,7 @@ namespace Switcheroo
             foreach (var column in _desktopColumns)
             {
                 column.DisplayOrder = desktopResults[column.Desktop.Id];
-                RebindDesktopRows(column, column.DisplayOrder.OrderByDescending(window => window.IsPinned).ToArray());
+                RebindDesktopRows(column, PresentDesktopRows(column, searching: true));
             }
 
             if (_visibleListBoxes.Count == 0)
@@ -1556,6 +1589,8 @@ namespace Switcheroo
 
         private void ListBoxItem_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
+            if (IsAppGroupToggle(e.OriginalSource))
+                return;
             // Double-click always switches
             Switch();
             e.Handled = true;
@@ -1563,7 +1598,7 @@ namespace Switcheroo
 
         private void ListBoxItem_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (Settings.Default.SwitchOnSingleClick)
+            if (Settings.Default.SwitchOnSingleClick && !IsAppGroupToggle(e.OriginalSource))
             {
                 // Only switch on a single click if the user is NOT holding down a modifier key
                 // used for multi-selection. This allows Ctrl+Click and Shift+Click to work as expected.
@@ -1583,20 +1618,12 @@ namespace Switcheroo
                 var contextMenu = listBoxItem.ContextMenu;
                 if (contextMenu != null)
                 {
-                    // Find the Pin/Unpin menu item
-                    foreach (var item in contextMenu.Items)
+                    foreach (var item in contextMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(item => Equals(item.Tag, "PinUnpin")))
                     {
-                        if (item is System.Windows.Controls.MenuItem menuItem)
-                        {
-                            // Update Pin/Unpin text
-                            if (menuItem.Tag != null && menuItem.Tag.ToString() == "PinUnpin")
-                            {
-                                menuItem.Header = window.IsPinned ? "Unpin" : "Pin";
-                                menuItem.IsEnabled = !string.IsNullOrWhiteSpace(window.ProcessTitle);
-                            }
-
-                        }
+                        item.Header = window.IsPinned ? "Unpin" : "Pin";
+                        item.IsEnabled = !string.IsNullOrWhiteSpace(window.ProcessTitle);
                     }
+                    PopulateWindowActions(contextMenu, window);
                 }
             }
         }
@@ -1823,8 +1850,12 @@ namespace Switcheroo
         {
             foreach (var column in _desktopColumns)
             {
-                column.Windows.Remove(window);
-                column.DisplayOrder.Remove(window);
+                if (!column.DisplayOrder.Remove(window))
+                    continue;
+                if (Settings.Default.GroupAppWindows && !HasSearchQuery)
+                    RebindDesktopRows(column, PresentDesktopRows(column, searching: false));
+                else
+                    column.Windows.Remove(window);
             }
             _unfilteredWindowList.Remove(window);
             _searchDesktopIds.Remove(window.HWnd);
@@ -1886,8 +1917,12 @@ namespace Switcheroo
             }
         }
 
+        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement;
+
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {
+            if (_confirmingShortcutReplacement)
+                return;
             if (_rowContextMenu == null)
                 HideWindow();
             else
@@ -1898,6 +1933,21 @@ namespace Switcheroo
         {
             _rowContextMenu = (System.Windows.Controls.ContextMenu)sender;
             _deactivatedDuringRowMenu = false;
+        }
+
+        private void AfterRowMenu(Action action)
+        {
+            // Rebinding a collection can recycle the popup's placement row.
+            if (_rowContextMenu != null)
+                _pendingRowAction = action;
+            else
+                action();
+        }
+
+        private void ContextMenu_ToggleAppGroup(object sender, RoutedEventArgs e)
+        {
+            if (sender is System.Windows.Controls.MenuItem { DataContext: AppWindowViewModel row })
+                AfterRowMenu(() => ToggleAppGroup(row));
         }
 
         private void ContextMenu_Closed(object sender, RoutedEventArgs e)
@@ -1912,10 +1962,9 @@ namespace Switcheroo
                     return;
 
                 _rowContextMenu = null;
-                var pendingPin = _pendingPinWindow;
-                _pendingPinWindow = null;
-                if (pendingPin != null)
-                    ToggleApplicationPin(pendingPin);
+                var action = _pendingRowAction;
+                _pendingRowAction = null;
+                action?.Invoke();
 
                 if (_deactivatedDuringRowMenu && IsVisible && !IsActive)
                     HideWindow();
@@ -2081,6 +2130,8 @@ namespace Switcheroo
 
         private void ContextMenu_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
         {
+            if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right or Key.Home or Key.End or Key.Enter or Key.Escape or Key.Space)
+                return; // Leave submenu navigation to WPF.
             var contextMenu = sender as System.Windows.Controls.ContextMenu;
             if (contextMenu != null)
             {
@@ -2114,14 +2165,7 @@ namespace Switcheroo
             if (!(menuItem?.DataContext is AppWindowViewModel window))
                 return;
 
-            // The popup's placement target is a list row that the reorder can recycle.
-            if (_rowContextMenu != null && _rowContextMenu.Items.Contains(menuItem))
-            {
-                _pendingPinWindow = window;
-                return;
-            }
-
-            ToggleApplicationPin(window);
+            AfterRowMenu(() => ToggleApplicationPin(window));
         }
 
         private void ToggleApplicationPin(AppWindowViewModel window)
@@ -2166,10 +2210,11 @@ namespace Switcheroo
                     item.IsPinned = isPinned;
             }
 
-            foreach (var column in _desktopColumns)
-            {
-                RebindDesktopRows(column, column.DisplayOrder.OrderByDescending(item => item.IsPinned).ToArray());
-            }
+            if (HasSearchQuery)
+                FilterList(tb.Text);
+            else
+                foreach (var column in _desktopColumns)
+                    RebindDesktopRows(column, PresentDesktopRows(column, searching: false));
             ScrollSelectedItemIntoView();
         }
 

@@ -54,7 +54,7 @@ namespace Switcheroo
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
             nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme),
-            nameof(Settings.AppShortcutProcesses)
+            nameof(Settings.AppShortcutProcesses), nameof(Settings.GroupAppWindows)
         };
 
         [DllImport("dwmapi.dll")]
@@ -113,6 +113,7 @@ namespace Switcheroo
                 ? widthPercent.ToString("0.##")
                 : widthPercent.ToString("R");
             TwoColumnLayoutCheckBox.IsChecked = Settings.Default.TwoColumnLayout;
+            GroupAppWindowsCheckBox.IsChecked = Settings.Default.GroupAppWindows;
             MarkersOnLeftCheckBox.IsChecked = Settings.Default.MarkersOnLeft;
             int gap = Settings.Default.MarkerIconGap;
             MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
@@ -423,6 +424,7 @@ namespace Switcheroo
             }
             Settings.Default.MaxPanelWidthPercent = widthPercent;
             Settings.Default.TwoColumnLayout = TwoColumnLayoutCheckBox.IsChecked == true;
+            Settings.Default.GroupAppWindows = GroupAppWindowsCheckBox.IsChecked == true;
             Settings.Default.MarkersOnLeft = markersOnLeft;
             // Switching sides does not reset a valid custom gap.
             if (validGap)

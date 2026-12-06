@@ -119,6 +119,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="AppearanceOptions" Margin="5">
                         <CheckBox x:Name="TwoColumnLayoutCheckBox" Margin="5,5,5,1">Show windows in two columns per desktop</CheckBox>
+                        <CheckBox x:Name="GroupAppWindowsCheckBox" Margin="5,5,5,1">Group windows from the same app</CheckBox>
                         <TextBlock TextWrapping="Wrap" Margin="5,10,5,1">Base Column Width (in pixels):</TextBlock>
                         <TextBox Name="ColumnWidth" Margin="25,5,0,10" Width="150" HorizontalAlignment="Left" />
                         <TextBlock Margin="5,10,5,1" x:Name="MaxPanelWidthLabel">Panel width (%):</TextBlock>

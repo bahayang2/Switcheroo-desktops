@@ -43,6 +43,63 @@ namespace Switcheroo.Core
             }
         }
 
+        public bool TryMoveWindowToDesktop(IntPtr hWnd, Guid desktopId, out string failureReason)
+        {
+            if (desktopId == Guid.Empty)
+            {
+                failureReason = "Select an existing virtual desktop in Task View (Win+Tab).";
+                return false;
+            }
+
+            if (hWnd == IntPtr.Zero || WinApi.GetAncestor(hWnd, WinApi.GetAncestorFlags.GetRoot) != hWnd ||
+                WinApi.GetWindowThreadProcessId(hWnd, out var processId) == 0)
+            {
+                failureReason = "The selected window is no longer available as a top-level window. Refresh the window list and try again.";
+                return false;
+            }
+
+            if (_virtualDesktopManager == null)
+            {
+                failureReason = "Windows virtual desktop services are unavailable. Open Task View (Win+Tab) and try again.";
+                return false;
+            }
+
+            try
+            {
+                if (processId == (uint)Environment.ProcessId)
+                {
+                    _virtualDesktopManager.MoveWindowToDesktop(hWnd, ref desktopId);
+                }
+                else if (!VirtualDesktopShell.TryMoveWindow(hWnd, desktopId, out failureReason))
+                {
+                    return false;
+                }
+
+                if (GetWindowDesktopId(hWnd) != desktopId)
+                {
+                    failureReason = "Windows did not confirm the move. Check the window in Task View (Win+Tab), including whether it is shown on all desktops.";
+                    return false;
+                }
+
+                failureReason = null;
+                return true;
+            }
+            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException or System.Security.SecurityException)
+            {
+                failureReason = ex.HResult switch
+                {
+                    unchecked((int)0x80070005) or unchecked((int)0x8013150A) =>
+                        "Windows denied this move. Try moving the window from Task View (Win+Tab).",
+                    unchecked((int)0x80070057) or unchecked((int)0x80070490) or unchecked((int)0x80070578) or unchecked((int)0x8002802B) =>
+                        "Windows could not resolve the window or destination. Refresh the list or check the destination in Task View (Win+Tab).",
+                    unchecked((int)0x80004002) or unchecked((int)0x80004001) or unchecked((int)0x80040154) =>
+                        "This Windows build does not expose the required virtual desktop service. Use Task View (Win+Tab) instead.",
+                    _ => $"Windows returned error 0x{ex.HResult:X8}. Check the window in Task View (Win+Tab)."
+                };
+                return false;
+            }
+        }
+
         private static IVirtualDesktopManager CreateVirtualDesktopManager()
         {
             try

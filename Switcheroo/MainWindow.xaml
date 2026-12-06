@@ -98,6 +98,7 @@
             </DockPanel>
             <Grid DockPanel.Dock="Top" PreviewMouseDown="SearchBoxContainer_PreviewMouseDown">
                 <TextBox Name="tb" Padding="5" VerticalAlignment="Top" TextChanged="TextChanged" FontSize="15"
+                         ToolTip="Search titles and apps. Filters: app:chrome, desktop:2, is:pinned. Quote names with spaces."
                          VerticalContentAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}">
                     <TextBox.InputBindings>
                         <!-- For now, leave these here.  Would it be better to route them upward? -->
@@ -202,6 +203,60 @@
                         </Setter>
                     </Style>
 
+                    <Style x:Key="CtxShortcutMenuItemStyle" TargetType="MenuItem">
+                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                        <Setter Property="Padding" Value="6,4"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="MenuItem">
+                                    <Grid SnapsToDevicePixels="True">
+                                        <Border x:Name="HeaderSurface" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="18"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="12"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Path x:Name="CheckedGlyph" Data="M0,4 L3,7 L9,0" StrokeThickness="1.5"
+                                                      Stroke="{TemplateBinding Foreground}" HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" Visibility="Collapsed"/>
+                                                <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
+                                                                  VerticalAlignment="Center"/>
+                                                <Path x:Name="SubmenuArrow" Grid.Column="2" Data="M0,0 L4,4 L0,8 Z"
+                                                      Fill="{TemplateBinding Foreground}" HorizontalAlignment="Right"
+                                                      VerticalAlignment="Center" Visibility="Collapsed"/>
+                                            </Grid>
+                                        </Border>
+                                        <Popup x:Name="PART_Popup" Placement="Right" Focusable="False"
+                                               IsOpen="{TemplateBinding IsSubmenuOpen}">
+                                            <Border Background="{DynamicResource ControlBackgroundBrush}"
+                                                    BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Padding="2">
+                                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                              Focusable="False">
+                                                    <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                                                </ScrollViewer>
+                                            </Border>
+                                        </Popup>
+                                    </Grid>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="CheckedGlyph" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                        <Trigger Property="HasItems" Value="True">
+                                            <Setter TargetName="SubmenuArrow" Property="Visibility" Value="Visible"/>
+                                        </Trigger>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="HeaderSurface" Property="Opacity" Value="0.55"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+
                     <ContextMenu x:Key="ListBoxItemContextMenu" KeyDown="ContextMenu_KeyDown"
                                  Opened="ContextMenu_Opened" Closed="ContextMenu_Closed"
                                  DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
@@ -228,6 +283,14 @@
                                 <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                             </MenuItem.Icon>
                         </MenuItem>
+                        <MenuItem Header="Set app shortcut" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
+                            <MenuItem.Resources>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
+                                <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator" BasedOn="{StaticResource CtxSeparatorStyle}"/>
+                            </MenuItem.Resources>
+                        </MenuItem>
+                        <MenuItem Header="Move to desktop" Tag="MoveDesktop" />
+                        <MenuItem Header="Expand app windows" Tag="ToggleAppGroup" Click="ContextMenu_ToggleAppGroup" />
                         <Separator />
 
                         <!-- Color Row -->
@@ -485,7 +548,13 @@
                                 </Image.Style>
                             </Image>
 
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <DockPanel Grid.Column="2" VerticalAlignment="Center">
+                                <Button x:Name="AppGroupToggle" DockPanel.Dock="Right" Margin="4,0,0,0" Padding="4,1"
+                                        Content="{Binding AppGroupLabel}" Click="AppGroupToggle_Click" Focusable="False"
+                                        Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                        AutomationProperties.Name="Expand or collapse app windows"
+                                        ToolTip="Expand or collapse windows from this app" />
+                                <StackPanel VerticalAlignment="Center">
                                 <!-- Main Title -->
                                 <TextBlock local:FormattedTextAttribute.FormattedText="{Binding Path=FormattedTitle}"
                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
@@ -517,11 +586,15 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                            </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
                         </Grid>
                         </Grid>
-                        
+
                         <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding AppGroupLabel}" Value="{x:Null}">
+                                <Setter TargetName="AppGroupToggle" Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsPinned}" Value="True">
                                 <Setter TargetName="PinGlyph" Property="Visibility" Value="Visible" />
                             </DataTrigger>

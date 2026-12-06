@@ -66,7 +66,21 @@ neutral activation input is sent while leaving Alt held. It also checks a rapid
 sequence, one where the Windows Alt-up message is withheld from WPF, and one
 where dismissing a non-foreground panel restores the original foreground. In the
 last case, the selected window must still be foreground after dismissal settles.
-This mode only allows committing owned fixtures.
+This mode only allows committing owned fixtures and checks that the opt-in tray
+report describes a native fallback without recording fixture titles.
+
+`window-actions` opens its own two windows without activating them and checks
+row-menu shortcut assignments, immediate marker updates and persistence,
+opt-in app grouping, structured filters, and selecting a hidden group member
+with a repeated digit. It does not synthesize keyboard or mouse input.
+
+`desktops --move-window` verifies invalid input handling and, with two existing
+virtual desktops, moves just an external test process's window through the
+production row menu. It verifies the new desktop assignment, refreshed row, and
+that the original desktop remains current. With one desktop it verifies that
+Windows accepts an idempotent move of the external fixture on its current
+desktop, then exits `3` because there is no other destination. The probe
+neither switches nor creates desktops.
 
 `hook` verifies native registration. `alt-tab-callback` opens its own two
 fixture windows without activating them and checks that the real panel lists

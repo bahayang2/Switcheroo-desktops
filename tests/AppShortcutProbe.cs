@@ -99,7 +99,14 @@ internal static class AppShortcutProbe
                     })
                     {
                         if (suppressWpfRelease)
+                        {
                             await Task.Delay(250); // Isolate this gesture from the previous foreground transition.
+                            Require(type.GetField("_altTabDiagnostic", Hidden).GetValue(panel) == null, "tray diagnostic is off by default");
+                            var tray = (System.Windows.Forms.NotifyIcon)type.GetField("_notifyIcon", Hidden).GetValue(panel);
+                            var diagnostic = tray.ContextMenuStrip.Items.OfType<System.Windows.Forms.ToolStripMenuItem>()
+                                .Single(item => item.Text == "Alt+Tab &diagnostic");
+                            ((System.Windows.Forms.ToolStripMenuItem)diagnostic.DropDownItems[0]).PerformClick();
+                        }
                         trace.Clear();
                         activationEvents.Clear();
                         await OpenFrom(source);
@@ -152,6 +159,18 @@ internal static class AppShortcutProbe
                         }
                         finally { ComponentDispatcher.ThreadFilterMessage -= Filter; }
                         Console.WriteLine($"PASS: {presses} plain Alt+Tab presses (rapid={rapid}, WPF_RELEASE_SUPPRESSED={suppressed}); releasing Alt foregrounds the selected window and dismisses the panel");
+                        if (suppressWpfRelease)
+                        {
+                            var reportField = type.GetField("_altTabDiagnosticReport", Hidden);
+                            await WaitFor(() => reportField.GetValue(panel) is string, "diagnostic ends after one gesture");
+                            var report = (string)reportField.GetValue(panel);
+                            Require(report.Contains("Native release=True; WPF preview release=False; activation requests=1") &&
+                                report.Contains("Target foreground observed at the end") && !report.Contains(a.Title) &&
+                                !report.Contains(b.Title) && !report.Contains("fixture C") &&
+                                type.GetField("_altTabDiagnostic", Hidden).GetValue(panel) == null,
+                                "one-gesture diagnostic distinguishes native fallback and foreground success without app titles");
+                            Console.WriteLine("PASS: opt-in tray diagnostic reports one native fallback without exposing fixture titles");
+                        }
                         source = target;
                     }
 

@@ -41,9 +41,46 @@ namespace Switcheroo
             get { return AppWindow.HWnd; }
         }
 
-        internal int? ShortcutDigit { get; set; }
+        private bool _appKeyRead;
+        private string _appKey;
+        internal string AppKey
+        {
+            get
+            {
+                if (!_appKeyRead)
+                {
+                    _appKey = AppShortcuts.GetAppKey(AppWindow);
+                    _appKeyRead = true;
+                }
+                return _appKey;
+            }
+        }
+
+        private int? _shortcutDigit;
+        internal int? ShortcutDigit
+        {
+            get => _shortcutDigit;
+            set
+            {
+                if (_shortcutDigit == value) return;
+                _shortcutDigit = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
+            }
+        }
         internal int ShortcutProcessId { get; set; }
         public string ShortcutLabel => ShortcutDigit is int digit ? $"Alt+{digit}" : null;
+
+        private string _appGroupLabel;
+        public string AppGroupLabel
+        {
+            get => _appGroupLabel;
+            internal set
+            {
+                if (_appGroupLabel == value) return;
+                _appGroupLabel = value;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(AppGroupLabel)));
+            }
+        }
 
         private bool _isPinned;
 

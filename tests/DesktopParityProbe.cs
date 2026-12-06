@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
+using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -66,6 +68,82 @@ internal static class DesktopParityProbe
         {
             second.Close();
             first.Close();
+            app.Shutdown();
+        }
+    }
+
+    internal static int RunMove()
+    {
+        var desktopManager = new VirtualDesktopManager();
+        if (desktopManager.TryMoveWindowToDesktop(IntPtr.Zero, Guid.Empty, out _) ||
+            desktopManager.TryMoveWindowToDesktop(IntPtr.Zero, Guid.NewGuid(), out var failure) || string.IsNullOrEmpty(failure))
+            throw new InvalidOperationException("Invalid desktop or HWND was accepted.");
+        Console.WriteLine("PASS: rejects an invalid desktop and unavailable window");
+        var desktops = desktopManager.GetDesktops().Where(desktop => desktop.Id != Guid.Empty).ToArray();
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        var launch = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardInput = true };
+        launch.ArgumentList.Add(typeof(DesktopParityProbe).Assembly.Location);
+        launch.ArgumentList.Add("app-shortcut-fixture");
+        using var child = Process.Start(launch);
+        try
+        {
+            Theme.Apply();
+            var anchor = new Window { Title = "Desktop move probe anchor", ShowActivated = false, Width = 300, Height = 120 };
+            anchor.Show();
+            var anchorHandle = new WindowInteropHelper(anchor).Handle;
+            var manager = (FixtureVirtualDesktopManager)Activator.CreateInstance(Type.GetTypeFromCLSID(
+                new Guid("AA509086-5CA9-4C25-8F95-589D3C07B48A"), true));
+            manager.GetWindowDesktopId(anchorHandle, out var origin);
+            manager.IsWindowOnCurrentVirtualDesktop(anchorHandle, out bool anchorOnCurrent);
+            if (!anchorOnCurrent || origin == Guid.Empty || (desktops.Length >= 2 && !desktops.Any(desktop => desktop.Id == origin)))
+                throw new InvalidOperationException("Test anchor is not on the current desktop.");
+            var timer = Stopwatch.StartNew();
+            IntPtr handle;
+            do
+            {
+                child.Refresh();
+                handle = child.MainWindowHandle;
+                if (handle != IntPtr.Zero) break;
+                Thread.Sleep(30);
+            } while (timer.Elapsed < TimeSpan.FromSeconds(5));
+            if (handle == IntPtr.Zero || desktopManager.GetWindowDesktopId(handle) != origin)
+                throw new InvalidOperationException("The external test window did not open on the starting desktop.");
+            if (desktops.Length < 2)
+            {
+                if (!desktopManager.TryMoveWindowToDesktop(handle, origin, out var reason))
+                    throw new InvalidOperationException("Shell refused the external fixture's current-desktop move: " + reason);
+                Console.WriteLine("PASS: Windows accepted the cross-process Shell move API for the external fixture on its existing desktop.");
+                Console.WriteLine("INCONCLUSIVE: moving to a different desktop requires two existing virtual desktops.");
+                return 3;
+            }
+            var destination = desktops.First(desktop => desktop.Id != origin);
+
+            var panel = new MainWindow { ShowActivated = false };
+            app.MainWindow = panel;
+            ProbeProgram.ShowPanel(panel, activate: false);
+            var (_, row, _) = VerifyPlacement(panel, handle, origin);
+            var menu = new ContextMenu();
+            var move = new MenuItem { Tag = "MoveDesktop" };
+            menu.Items.Add(move);
+            typeof(MainWindow).GetMethod("PopulateWindowActions", Hidden).Invoke(panel, new[] { (object)menu, row });
+            int index = Array.IndexOf(desktops, destination);
+            var item = (MenuItem)move.Items[index];
+            if (!move.IsEnabled || !item.IsEnabled || !Equals(item.Header, $"{index + 1}. {destination.Name}"))
+                throw new InvalidOperationException("The row menu did not offer the destination desktop.");
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            manager.GetWindowDesktopId(handle, out var after);
+            manager.IsWindowOnCurrentVirtualDesktop(anchorHandle, out bool stayed);
+            if (after != destination.Id || !stayed)
+                throw new InvalidOperationException("The external window did not move to the requested desktop, or Windows changed the current desktop.");
+            VerifyPlacement(panel, handle, destination.Id);
+            Console.WriteLine("PASS: row menu moved the external test window; current desktop stayed put and the panel reflects the new assignment");
+            return 0;
+        }
+        finally
+        {
+            child.StandardInput.Close();
+            if (!child.WaitForExit(5000))
+                Console.Error.WriteLine("External desktop fixture did not close after stdin EOF.");
             app.Shutdown();
         }
     }

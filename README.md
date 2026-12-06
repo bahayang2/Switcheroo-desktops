@@ -51,7 +51,10 @@ Anonymize window titles        | `Alt + P`         | Toggles anonymization of wi
 Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
 Choose an app from a number’s drop-down, or pick **Not assigned** to clear it.
 Open the app and click **Refresh open apps** if it is missing. Moving an app to a
-new number clears its previous slot. Click **OK** to save.
+new number clears its previous slot. Click **OK** to save. To assign, change,
+or clear a shortcut without opening Options, right-click one of the application's
+windows and choose **Set app shortcut**. The menu shows occupied slots and asks
+before replacing another application's shortcut.
 
 Use **Alt+Tab** to open the panel and keep holding Alt. Tap a top-row digit to
 select the app’s most recently used window, then tap the same digit again to cycle
@@ -59,6 +62,42 @@ through its windows. A different digit starts with that app’s most recent wind
 Release Alt to switch. An unassigned digit or an app with no open window leaves
 the panel and current selection in place. These shortcuts do not launch apps;
 **Alt+N** still launches a new instance of the selected app.
+
+### Search filters and app groups
+
+Use the shared search box for ordinary title/app matching, or combine text
+with `app:chrome`, `desktop:2`, and `is:pinned`. The filters are case-insensitive
+and combine with each other. Desktop numbers follow the left-to-right desktop
+order; use `desktop:"Work projects"` to match a desktop name instead. Existing
+`process.title` search syntax is still supported.
+
+Under **Options → Appearance**, enable **Group windows from the same app** to
+collapse windows of that app on each desktop to one row. The row represents the
+most recently used window observed by Switcheroo. Click the count on the row or
+choose **Expand app windows** from its menu to reveal the rest in recency order.
+Expansion applies to the current panel session. Search results still show
+individual matching windows, and repeating an app's number can reveal a hidden
+member. Grouping is off by default. Switching or closing a collapsed row acts
+on its representative window; a collapsed group does not implicitly close its
+hidden windows.
+
+### Move a window to a desktop
+
+With multiple Windows virtual desktops, right-click a window and select
+**Move to desktop**. The current assignment is disabled in the menu. Switching
+desktops is a separate action: the move leaves your current desktop in place.
+Cross-app moves are available on supported Windows 11 builds (26100.2605 or
+later in the 26100 series, 26200 and 26300). If Windows rejects a window or this
+build is unsupported, Switcheroo reports the reason and directs you to Task View
+(**Win+Tab**).
+
+### Alt+Tab diagnostic
+
+From the tray, choose **Alt+Tab diagnostic → Capture next Alt+Tab**, reproduce
+one switch, then choose **Copy diagnostic report**. Capture is off by default,
+expires automatically, and is kept only in memory until you copy it. The report
+records release and foreground outcomes without titles, app names, or unrelated
+keystrokes; it is never uploaded by Switcheroo.
 
 ### Two-column layout
 
