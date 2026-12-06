@@ -38,32 +38,27 @@ internal static class MarkerLayoutProbe
             };
             var hwnd = new WindowInteropHelper(host).EnsureHandle();
             var empty = AddRow(new Row("Unmarked window", null, false, hwnd));
-            var star = AddRow(new Row("Highlighted window", "⭐", false, hwnd));
+            var flag = AddRow(new Row("Flagged window", "🚩", false, hwnd));
             var pin = AddRow(new Row("Pinned window", null, true, hwnd));
             var both = AddRow(new Row("Pinned and highlighted", "⭐", true, hwnd));
+            var custom = AddRow(new Row("Pinned with a long marker", "WWWWWWWW", true, hwnd));
+            AddRow(new Row("Pinned with an empty marker", "", true, hwnd));
             host.Show();
             host.UpdateLayout();
-            WaitForIcons(new[] { empty, star, pin, both }.Select(row => (Image)Part(row, "AppIcon")).ToArray());
+            WaitForIcons(rows.Children.Cast<ContentControl>().Select(row => (Image)Part(row, "AppIcon")).ToArray());
             host.UpdateLayout();
 
             Require((bool)settings[LeftSetting] && (int)settings[GapSetting] == 10, "Defaults are left and 10 px.");
-            var emptyMarkers = Part(empty, "WindowMarkers");
-            var emptyIconX = X(Part(empty, "AppIcon"), empty);
-            var starMarkers = Part(star, "WindowMarkers");
-            var starX = X(starMarkers, star);
             Capture("left-default");
-            Require(emptyMarkers.Visibility == Visibility.Collapsed && emptyIconX == starX,
-                $"An unmarked row must not reserve a marker slot. Icon x={emptyIconX}; star x={starX}.");
-            foreach (var (row, highlighted, pinned) in new[] { (star, true, false), (pin, false, true), (both, true, true) })
-            {
-                Require(Part(row, "HighlightMarker").IsVisible == highlighted &&
-                    Part(row, "PinGlyph").IsVisible == pinned, "Highlight and Pin are independently visible.");
+            CheckIconColumn("left default");
+            CheckMarkerColumns("left default");
+            foreach (ContentControl row in rows.Children)
                 CheckGap(row, 10);
-            }
-            Console.WriteLine("PASS: default 10 px gap, both markers independently visible, no gap on unmarked rows");
+            CheckToggles("left");
 
             SaveOptions(true, "23");
             host.UpdateLayout();
+            CheckIconColumn("left custom gap");
             CheckGap(both, 23);
             CheckSettingsFile(true, 23);
             Capture("left-custom");
@@ -71,6 +66,9 @@ internal static class MarkerLayoutProbe
 
             SaveOptions(false, "23");
             host.UpdateLayout();
+            CheckIconColumn("right");
+            CheckMarkerColumns("right");
+            CheckToggles("right");
             var anchor = Part(both, "AppIcon");
             var right = Part(both, "WindowMarkers");
             Require(X(right, both) > X(anchor, both) + anchor.ActualWidth &&
@@ -92,16 +90,34 @@ internal static class MarkerLayoutProbe
 
             SaveOptions(true, "0");
             host.UpdateLayout();
+            CheckIconColumn("left zero gap");
             CheckGap(both, 0);
             CheckSettingsFile(true, 0);
             Console.WriteLine("PASS: zero removes only the gap and is persisted");
 
+            rows.Width = 150;
+            SaveOptions(true, "23");
+            host.UpdateLayout();
+            CheckIconColumn("left narrow");
+            CheckMarkerColumns("left narrow");
+            CheckGap(custom, 23);
+            Capture("left-narrow");
+
+            rows.Width = 270;
             settings["Theme"] = "Dark";
             Theme.Apply();
             SaveOptions(true, "10");
             host.UpdateLayout();
+            CheckIconColumn("left dark");
+            CheckMarkerColumns("left dark");
             CheckGap(both, 10);
             Capture("left-dark");
+
+            SaveOptions(false, "10");
+            host.UpdateLayout();
+            CheckIconColumn("right dark");
+            CheckMarkerColumns("right dark");
+            Capture("right-dark");
             host.Close();
             return 0;
 
@@ -118,11 +134,63 @@ internal static class MarkerLayoutProbe
             void CheckGap(ContentControl row, int expected)
             {
                 var marks = Part(row, "WindowMarkers");
-                var icon = Part(row, "AppIcon");
-                double gap = X(icon, row) - (X(marks, row) + marks.ActualWidth);
-                Require(marks.IsVisible && marks.ActualWidth > 0 &&
-                    X(marks, row) == emptyIconX && Math.Abs(gap - expected) <= 0.8,
-                    $"Expected leftmost marks with gap {expected} px; measured {gap} px.");
+                double gap = X(Part(row, "AppIcon"), row) - (X(marks, row) + marks.ActualWidth);
+                Require(marks.ActualWidth > 0 && Math.Abs(gap - expected) <= 0.8,
+                    $"{((Row)row.Content).FormattedTitle}: expected a {expected} px marker-to-icon gap; measured {gap} px.");
+            }
+
+            double CenterX(FrameworkElement element) => X(element, rows) + element.ActualWidth / 2;
+
+            void CheckMarkerColumns(string layout)
+            {
+                foreach (ContentControl row in rows.Children)
+                {
+                    var data = (Row)row.Content;
+                    var highlight = Part(row, "HighlightMarker");
+                    var pinGlyph = Part(row, "PinGlyph");
+                    CheckMarker(highlight, Part(flag, "HighlightMarker"), !string.IsNullOrEmpty(data.Marker), "highlight");
+                    CheckMarker(pinGlyph, Part(pin, "PinGlyph"), data.IsPinned, "pin");
+                    if (highlight.IsVisible && pinGlyph.IsVisible)
+                        Require(X(highlight, rows) + highlight.ActualWidth <= X(pinGlyph, rows),
+                            $"{layout}: a highlight marker must not overlap the pin.");
+
+                    void CheckMarker(FrameworkElement part, FrameworkElement anchor, bool visible, string name)
+                    {
+                        Require(part.IsVisible == visible && (!visible || part.ActualWidth > 0),
+                            $"{layout}, {data.FormattedTitle}: unexpected {name} visibility.");
+                        if (visible)
+                            Require(Math.Abs(CenterX(part) - CenterX(anchor)) < 0.01,
+                                $"{layout}, {data.FormattedTitle}: {name} center x={CenterX(part):0.###}; expected {CenterX(anchor):0.###}.");
+                    }
+                }
+                Console.WriteLine($"PASS: {layout}: highlight center x={CenterX(Part(flag, "HighlightMarker")):0.###}, " +
+                    $"pin center x={CenterX(Part(pin, "PinGlyph")):0.###}");
+            }
+
+            void CheckToggles(string layout)
+            {
+                var unmarked = (Row)empty.Content;
+                var pinned = unmarked with { IsPinned = true };
+                var flagged = unmarked with { Marker = "🚩" };
+                var markedAndPinned = flagged with { IsPinned = true };
+                foreach (var state in new[] { pinned, markedAndPinned, flagged, flagged with { Marker = "⭐" }, unmarked })
+                {
+                    empty.Content = state;
+                    host.UpdateLayout();
+                    CheckMarkerColumns($"{layout} toggle");
+                    CheckIconColumn($"{layout} toggle");
+                }
+            }
+
+            void CheckIconColumn(string layout)
+            {
+                var positions = rows.Children.Cast<ContentControl>()
+                    .Select(row => (Row: (Row)row.Content, X: X(Part(row, "AppIcon"), rows))).ToArray();
+                var expected = positions[0].X;
+                var mismatch = string.Join(", ", positions.Select(p => $"{p.Row.FormattedTitle}={p.X}"));
+                Require(positions.All(p => Math.Abs(p.X - expected) < 0.01),
+                    $"{layout}: app icons must share one X coordinate; got {mismatch}.");
+                Console.WriteLine($"PASS: {layout}: all {positions.Length} app icons at x={expected}");
             }
 
             void SaveOptions(bool left, string gap)

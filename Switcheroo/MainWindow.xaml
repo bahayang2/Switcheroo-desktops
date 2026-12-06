@@ -414,20 +414,32 @@
                                     IsHitTestVisible="False"/>
 
                             <!-- Content -->
-                            <DockPanel Margin="4">
-                                <StackPanel x:Name="WindowMarkers" DockPanel.Dock="Right" Orientation="Horizontal"
-                                            VerticalAlignment="Center">
-                                    <emoji:TextBlock x:Name="HighlightMarker" Text="{Binding Marker}"
-                                                     VerticalAlignment="Center" Margin="5,0,0,0" FontSize="14" />
-                                    <Path x:Name="PinGlyph" Width="13" Height="13"
-                                          Margin="6,0,1,0" VerticalAlignment="Center" Stretch="Uniform"
+                            <Grid Margin="4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid x:Name="WindowMarkers" Grid.Column="3" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="21"/>
+                                        <ColumnDefinition Width="19"/>
+                                    </Grid.ColumnDefinitions>
+                                    <emoji:TextBlock x:Name="HighlightMarker" Grid.Column="0"
+                                                     Text="{Binding Marker}" ToolTip="{Binding Marker}"
+                                                     Foreground="{DynamicResource PrimaryTextBrush}"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     TextTrimming="CharacterEllipsis" FontSize="14" />
+                                    <Path x:Name="PinGlyph" Grid.Column="1" Width="13" Height="13"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"
                                           Fill="{DynamicResource PrimaryTextBrush}" Visibility="Collapsed"
                                           ToolTip="Pinned application" AutomationProperties.Name="Pinned application"
                                           Data="M 4,0 H 12 L 10.5,2 V 6 L 13,9 V 10 H 8.8 V 13 L 8,16 L 7.2,13 V 10 H 3 V 9 L 5.5,6 V 2 Z" />
-                                </StackPanel>
+                                </Grid>
 
                                 <!-- Icon -->
-                                <Image x:Name="AppIcon" DockPanel.Dock="Left" Height="32" Width="32" Margin="0,0,6,0">
+                                <Image x:Name="AppIcon" Grid.Column="1" Height="32" Width="32" Margin="0,0,6,0">
                                 <Image.Source>
                                     <PriorityBinding>
                                         <Binding Path="HWnd" Converter="{StaticResource WindowHandleToIconConverter}" IsAsync="True" />
@@ -452,7 +464,7 @@
                                 </Image.Style>
                             </Image>
 
-                            <StackPanel VerticalAlignment="Center">
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                 <!-- Main Title -->
                                 <TextBlock local:FormattedTextAttribute.FormattedText="{Binding Path=FormattedTitle}"
                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
@@ -485,7 +497,7 @@
                                     </TextBlock.Style>
                                 </TextBlock>
                             </StackPanel>
-                        </DockPanel>
+                        </Grid>
                         </Grid>
                         
                         <DataTemplate.Triggers>
@@ -493,28 +505,13 @@
                                 <Setter TargetName="PinGlyph" Property="Visibility" Value="Visible" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding MarkersOnLeft, Source={x:Static settings:Settings.Default}}" Value="True">
-                                <Setter TargetName="WindowMarkers" Property="DockPanel.Dock" Value="Left" />
+                                <Setter TargetName="WindowMarkers" Property="Grid.Column" Value="0" />
                                 <Setter TargetName="WindowMarkers" Property="Margin"
                                         Value="{Binding MarkerIconGap, Source={x:Static settings:Settings.Default}, Converter={StaticResource MarkerGapToMarginConverter}}" />
-                                <Setter TargetName="HighlightMarker" Property="Margin" Value="0" />
-                                <Setter TargetName="PinGlyph" Property="Margin" Value="6,0,0,0" />
                             </DataTrigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding MarkersOnLeft, Source={x:Static settings:Settings.Default}}" Value="True" />
-                                    <Condition Binding="{Binding Marker}" Value="{x:Null}" />
-                                </MultiDataTrigger.Conditions>
+                            <DataTrigger Binding="{Binding Marker, TargetNullValue=''}" Value="">
                                 <Setter TargetName="HighlightMarker" Property="Visibility" Value="Collapsed" />
-                                <Setter TargetName="PinGlyph" Property="Margin" Value="0" />
-                            </MultiDataTrigger>
-                            <MultiDataTrigger>
-                                <MultiDataTrigger.Conditions>
-                                    <Condition Binding="{Binding MarkersOnLeft, Source={x:Static settings:Settings.Default}}" Value="True" />
-                                    <Condition Binding="{Binding Marker}" Value="{x:Null}" />
-                                    <Condition Binding="{Binding IsPinned}" Value="False" />
-                                </MultiDataTrigger.Conditions>
-                                <Setter TargetName="WindowMarkers" Property="Visibility" Value="Collapsed" />
-                            </MultiDataTrigger>
+                            </DataTrigger>
                             <!-- 
                                 When Selected, switch to the SOLID highlight brush so the user's color 
                                 remains visible and strong against the blue selection background.

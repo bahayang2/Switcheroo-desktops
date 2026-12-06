@@ -47,11 +47,13 @@ Anonymize window titles        | `Alt + P`         | Toggles anonymization of wi
 
 ### Window markers
 
-Pin icons and highlighting markers appear at the left of each window row,
-10 px before the app icon by default. In **Options**, change **Marker-to-icon
-gap (px)** (0–64) or turn off **Show window markers before the app icon** to
-restore their original position on the right. Switching sides keeps your
-saved gap for the next time you use the left-side layout.
+Pin icons and highlighting markers each have a fixed column. Empty marker
+slots keep the other marker and the app icon aligned across rows. By default
+the marker columns sit on the left, with a 10 px gap before the app icon.
+In **Options**, change **Marker-to-icon gap (px)** (0–64) or turn off **Show
+window markers before the app icon** to move both columns to the right.
+Switching sides keeps your saved left-side gap. Hover over a truncated custom
+marker to read its full text.
 
 Right-click a window to choose a highlight color or one of 20 emoji markers.
 Highlights and Pin are both scoped to the exact process name (case-insensitive),
