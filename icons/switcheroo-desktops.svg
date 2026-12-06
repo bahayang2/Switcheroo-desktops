@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>Switcheroo Desktops</title>
+  <defs>
+    <linearGradient id="rear-window" x2="1" y2="1">
+      <stop stop-color="#b5d9ff"/>
+      <stop offset="1" stop-color="#7f99ee"/>
+    </linearGradient>
+    <linearGradient id="front-window" x2="1" y2="1">
+      <stop stop-color="#b7f8eb"/>
+      <stop offset="1" stop-color="#70e2cf"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="3" y="6" width="30" height="24" rx="6" fill="#14263b"/>
+  <rect x="5.5" y="8.5" width="25" height="19" rx="3.5" fill="url(#rear-window)"/>
+
+  <rect x="13" y="15" width="32" height="27" rx="6" fill="#14263b"/>
+  <rect x="15.5" y="17.5" width="27" height="22" rx="3.5" fill="url(#front-window)"/>
+  <path d="M21 28.5H36 M30 22.5L36 28.5L30 34.5" fill="none"
+        stroke="#14263b" stroke-width="4.25" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
