@@ -2,11 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Configuration;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using Switcheroo.Core;
+using Switcheroo.Highlighting;
 using Switcheroo.Properties;
 using MessageBox = System.Windows.MessageBox;
 using ToolTipIcon = System.Windows.Forms.ToolTipIcon;
@@ -17,8 +22,87 @@ namespace Switcheroo
     {
         private readonly HashSet<(Guid Desktop, string App)> _expandedAppGroups = new();
         private bool _confirmingShortcutReplacement;
+        private bool _helpEscape;
 
         private bool HasSearchQuery => tb.IsEnabled && !string.IsNullOrWhiteSpace(tb.Text);
+        private static bool HasAltSearchAssignment =>
+            AppShortcuts.GetSlot(Key.S) is int slot && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot] != null;
+
+        private void FocusSearch()
+        {
+            CancelPendingAltRelease();
+            _suppressAltRelease = Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
+            _altTabAutoSwitch = false;
+            ClearAppShortcut();
+            HelpPopup.IsOpen = false;
+            tb.IsEnabled = true;
+            Keyboard.Focus(tb);
+            UpdateSearchPresentation();
+        }
+
+        private void RefreshSearchChrome()
+        {
+            SearchPlaceholder.Text = tb.IsEnabled ? "Search windows"
+                : HasAltSearchAssignment ? "Press F3 to search" : "Press Alt+S to search";
+            SearchPlaceholder.Visibility = tb.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            ClearSearchButton.Visibility = tb.IsEnabled && tb.Text.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void UpdateSearchPresentation()
+        {
+            RefreshSearchChrome();
+            bool emptySearch = HasSearchQuery && !_visibleListBoxes.Any(list => list.HasItems);
+            EmptySearchState.Visibility = emptySearch ? Visibility.Visible : Visibility.Collapsed;
+            ColumnsGrid.Visibility = emptySearch ? Visibility.Hidden : Visibility.Visible;
+            UpdateWindowActionsButton();
+        }
+
+        private void ClearSearch_Click(object sender, RoutedEventArgs e)
+        {
+            FocusSearch();
+            tb.Clear();
+        }
+
+        private void ToggleHelp()
+        {
+            bool opening = !HelpPopup.IsOpen;
+            if (!tb.IsEnabled || !opening)
+                FocusSearch();
+            HelpPopup.IsOpen = opening;
+        }
+
+        private void ShowHelp_Click(object sender, RoutedEventArgs e) => ToggleHelp();
+
+        private void UpdateWindowActionsButton() =>
+            WindowActionsButton.IsEnabled = GetSelectedWindowHandle() != IntPtr.Zero;
+
+        private void WindowActions_Click(object sender, RoutedEventArgs e) => OpenSelectedWindowActions();
+
+        private bool OpenSelectedWindowActions()
+        {
+            if (GetSelectedWindowHandle() == IntPtr.Zero)
+                return false;
+
+            var list = _visibleListBoxes[_activeColumnIndex];
+            if (list.SelectedItem is not AppWindowViewModel row)
+                return false;
+            if (list.ItemContainerGenerator.ContainerFromItem(row) == null)
+            {
+                list.ScrollIntoView(row);
+                list.UpdateLayout();
+            }
+            if (list.ItemContainerGenerator.ContainerFromItem(row) is not ListBoxItem { ContextMenu: { } menu } container)
+                return false;
+
+            if (!tb.IsEnabled)
+                FocusSearch();
+            HelpPopup.IsOpen = false;
+            PopulateWindowActions(menu, row);
+            menu.PlacementTarget = container;
+            menu.Placement = PlacementMode.Bottom;
+            menu.IsOpen = true;
+            return true;
+        }
 
         private AppWindowViewModel[] PresentDesktopRows(DesktopColumn column, bool searching)
         {
@@ -111,6 +195,10 @@ namespace Switcheroo
             {
                 switch (item.Tag as string)
                 {
+                    case "PinUnpin":
+                        item.Header = row.IsPinned ? "Unpin" : "Pin";
+                        item.IsEnabled = !string.IsNullOrWhiteSpace(row.ProcessTitle);
+                        break;
                     case "AppShortcuts": PopulateShortcutSlots(item, row); break;
                     case "MoveDesktop": PopulateMoveDestinations(item, row); break;
                     case "ToggleAppGroup":
@@ -136,12 +224,16 @@ namespace Switcheroo
             int bound = Array.FindIndex(slots, app => AppShortcuts.AppComparer.Equals(app, key));
             foreach (int slot in AppShortcuts.DisplaySlots)
             {
+                string label = AppShortcuts.GetLabel(slot);
                 var item = new MenuItem
                 {
-                    Header = $"{AppShortcuts.GetLabel(slot)} — {slots[slot] ?? "Available"}",
+                    Header = $"{label} — {slots[slot] ?? "Available"}",
                     IsCheckable = slot == bound,
                     IsChecked = slot == bound,
-                    IsEnabled = slot != bound
+                    IsEnabled = slot != bound,
+                    ToolTip = slot == AppShortcuts.GetSlot(Key.S)
+                        ? "Assigning Alt+S makes it an app shortcut in Alt+Tab. F3 always opens search."
+                        : null
                 };
                 item.Click += (_, _) => AfterRowMenu(() => SetAppShortcut(key, slot, ConfirmShortcutReplacement));
                 parent.Items.Add(item);
@@ -212,6 +304,7 @@ namespace Switcheroo
                 row.ShortcutDigit = assigned >= 0 ? assigned : null;
                 row.ShortcutProcessId = assigned >= 0 ? row.AppWindow.ProcessId : 0;
             }
+            RefreshSearchChrome();
         }
 
         private void PopulateMoveDestinations(MenuItem parent, AppWindowViewModel row)
@@ -268,5 +361,20 @@ namespace Switcheroo
             number = _desktopColumns.Count == 0 ? 0 : index + 1;
             return number == 0 ? null : _desktopColumns[index].Desktop;
         }
+    }
+
+    public sealed class HighlightSwatchConverter : IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (HighlightPalette.Find(value)?.Color is not Color color)
+                return Brushes.Transparent;
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
+            Binding.DoNothing;
     }
 }

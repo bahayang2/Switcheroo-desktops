@@ -33,8 +33,10 @@ Action                         | Shortcut          | Remarks
 Activate Switcheroo            | `Alt + Space`     | This shortcut can be customized in _Options_
 Activate Switcheroo            | `Alt + Tab`       | Only works if enabled under _Options_
 _When Switcheroo is open_      |                   |
-Select a window by application | `Alt + 1–9, 0`    | While holding Alt after opening with Alt+Tab. Release Alt to switch.
-Enter search mode              | `Alt + S`         |
+Select a window by application | `Alt + 0–9` or `Alt + A–Z` | Keep holding Alt after opening with Alt+Tab. Tap the same key to cycle, then release Alt to switch.
+Enter search mode              | `F3`              | Also `Alt + S` when S is not assigned to an app.
+Keyboard and search help       | `F1`              | Also available from **Help** in the switcher.
+Actions for the selected window | `Shift + F10`    | Same menu as right-clicking a window.
 Switch to selected window      | `Enter`           | Or release `Alt` if opened with `Alt + Tab` and `_altTabAutoSwitch` is enabled in _Options_. Note: independently from `_altTabAutoSwitch`, pressing and release `Alt` will select the currently highlighted window and switch to it.
 Close selected window          | `Alt or Ctrl + W` |
 Dismiss Switcheroo             | `Esc or Alt + Q`  |
@@ -49,7 +51,8 @@ Anonymize window titles        | `Alt + P`         | Toggles anonymization of wi
 ### App shortcuts
 
 Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
-Choose an app from a key’s drop-down (**0–9** or **A–Z**), or pick **Not assigned** to clear it.
+Under **Jump to a key**, type a digit or letter and press **Enter** (or choose **Edit key**).
+Choose an app from that key’s drop-down, or pick **Not assigned** to clear it.
 Open the app and click **Refresh open apps** if it is missing. Moving an app to a
 new key clears its previous slot. Click **OK** to save. To assign, change,
 or clear a shortcut without opening Options, right-click one of the application's
@@ -60,7 +63,8 @@ Use **Alt+Tab** to open the panel and keep holding Alt. Tap a top-row digit or
 letter to select the app’s most recently used window, then tap the same key again
 to cycle through its windows. Release Alt to switch. An unassigned key or an app
 with no open window leaves the panel and current selection in place, except that
-**Alt+N** still launches a new instance of the selected app when N is unassigned.
+**Alt+N** still launches a new instance of the selected app when N is unassigned,
+and **Alt+S** enters search when S is unassigned. **F3** opens search even when S is assigned.
 
 ### Search filters and app groups
 

@@ -3,79 +3,71 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:highlight="clr-namespace:Switcheroo.Highlighting"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
-        Title="Highlight Configuration" Height="500" Width="700" MinHeight="500" MinWidth="650"
+        Title="Process highlights" Width="816" Height="608" MinWidth="592" MinHeight="424"
         WindowStartupLocation="CenterScreen"
+        ShowInTaskbar="False"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        FontFamily="Segoe UI" FontSize="13"
         Background="{DynamicResource WindowBackgroundBrush}"
-        Foreground="{DynamicResource PrimaryTextBrush}">
+        Foreground="{DynamicResource PrimaryTextBrush}"
+        Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
-        <Style TargetType="TextBlock">
+        <Style x:Key="FieldLabel" TargetType="Label">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="0,0,0,4"/>
         </Style>
-        <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-            <Setter Property="Padding" Value="5"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+        <Style x:Key="FieldHelp" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style x:Key="RuleAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="8,4"/>
+        </Style>
+        <Style x:Key="RuleListItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="8,8"/>
+            <Setter Property="MinHeight" Value="40"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-        </Style>
-        <Style TargetType="Label">
-            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        
-        <!-- Styled Action Button: Transparent background to respect Dark Mode -->
-        <Style x:Key="ActionButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Width" Value="35"/>
-            <Setter Property="Height" Value="35"/>
-            <Setter Property="Margin" Value="2"/>
-            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
-            <Setter Property="FontSize" Value="16"/>
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="BorderBrush" Value="Transparent"/>
-            <Setter Property="Padding" Value="0"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
-                    <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="EmojiButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-            <Setter Property="Width" Value="35"/>
-            <Setter Property="Height" Value="35"/>
-            <Setter Property="Margin" Value="0,0,4,4"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Tile" Background="{TemplateBinding Background}" BorderBrush="Transparent"
-                                BorderThickness="1" CornerRadius="3">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Row" Background="Transparent" BorderBrush="Transparent"
+                                CornerRadius="4"
+                                BorderThickness="2" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Tile" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
-                                <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource WindowItemHoverBackgroundBrush}"/>
                             </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Tile" Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource WindowItemSelectedInactiveBackgroundBrush}"/>
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource WindowItemSelectedBorderBrush}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-
+        <Style x:Key="MarkerTile" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+        </Style>
         <DataTemplate x:Key="ColorTemplate">
-            <StackPanel Orientation="Horizontal">
-                <Border Width="16" Height="16" CornerRadius="2" Margin="0,0,8,0" BorderThickness="1" BorderBrush="#888">
+            <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
+                <Border Width="16" Height="16" Margin="0,0,8,0"
+                        BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}">
                     <Border.Background>
                         <SolidColorBrush Color="{Binding Color}"/>
                     </Border.Background>
@@ -85,160 +77,219 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Border Background="{DynamicResource WindowBackgroundBrush}" Padding="15">
     <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
-            <ColumnDefinition Width="20"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-        <!-- Left Side: List and Ordering -->
-        <Grid Grid.Column="0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <StackPanel Margin="24,20,24,16">
+            <TextBlock Text="Process highlights" FontSize="24" FontWeight="SemiBold"
+                       AutomationProperties.HeadingLevel="Level1"/>
+            <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
+                       Text="Give every window from the same app a color, a marker, or both."/>
+        </StackPanel>
 
-            <TextBlock Grid.Row="0" Text="Rules (Priority Order):" Margin="0,0,0,5" FontWeight="Bold"/>
-
-            <ListBox Name="RulesList"
-                     Grid.Row="1"
-                     SelectionChanged="RulesList_SelectionChanged"
-                     Background="{DynamicResource ControlBackgroundBrush}"
-                     Foreground="{DynamicResource PrimaryTextBrush}"
-                     BorderBrush="{DynamicResource WindowBorderBrush}"
-                     BorderThickness="1">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel>
-                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="Needs process name" FontSize="11">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding NeedsProcessName}" Value="True">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
-
-            <!-- Action Buttons -->
-            <Grid Grid.Row="2" Margin="0,10,0,0">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-
-                <!-- Add/Remove -->
-                <StackPanel Grid.Column="0" Orientation="Horizontal">
-                    <Button Name="BtnAdd" Style="{StaticResource ActionButtonStyle}" Click="BtnAdd_Click" ToolTip="Add New Rule" Content="&#xE710;" FontSize="14" /> <!-- Add -->
-                    <Button Name="BtnRemove" Style="{StaticResource ActionButtonStyle}" Click="BtnRemove_Click" ToolTip="Delete Selected Rule" Content="&#xE74D;" FontSize="14" /> <!-- Delete -->
-                </StackPanel>
-
-                <!-- Move Up/Down -->
-                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                    <Button Name="BtnUp" Style="{StaticResource ActionButtonStyle}" Click="BtnUp_Click" ToolTip="Move Up" Content="&#xE70E;" FontSize="14" /> <!-- Up -->
-                    <Button Name="BtnDown" Style="{StaticResource ActionButtonStyle}" Click="BtnDown_Click" ToolTip="Move Down" Content="&#xE70D;" FontSize="14" /> <!-- Down -->
-                </StackPanel>
-            </Grid>
-        </Grid>
-
-        <!-- Right Side: Editor -->
-        <Grid Grid.Column="2" Name="EditorPanel" IsEnabled="False">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="8"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="12"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
+        <Grid Grid.Row="1" Margin="24,0,24,16">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="240"/>
+                <ColumnDefinition Width="16"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <TextBlock Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="2" Text="Rule Properties" FontSize="18" FontWeight="SemiBold"/>
+            <Border Background="{DynamicResource ControlBackgroundBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+                <Grid Margin="12">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,8">
+                        <TextBlock Text="Rules" FontWeight="SemiBold" FontSize="16"
+                                   AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock Text="First matching rule wins." Margin="0,4,0,0" Style="{StaticResource FieldHelp}"/>
+                    </StackPanel>
+                    <ListBox x:Name="RulesList" Grid.Row="1"
+                             SelectionChanged="RulesList_SelectionChanged"
+                             ItemContainerStyle="{StaticResource RuleListItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="Highlight rules, highest priority first"
+                             Background="{DynamicResource WindowBackgroundBrush}"
+                             Foreground="{DynamicResource PrimaryTextBrush}"
+                             BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Argument}" TextTrimming="CharacterEllipsis">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
+                                                <Setter Property="TextWrapping" Value="NoWrap"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NeedsProcessName}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="Needs process name">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NeedsProcessName}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="1" Text="No saved rules" IsHitTestVisible="False" Margin="12"
+                               VerticalAlignment="Top">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding HasItems, ElementName=RulesList}" Value="False">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="BtnAdd" Style="{StaticResource RuleAction}" Content="_Add"
+                                Click="BtnAdd_Click" Margin="0,0,4,0" AutomationProperties.Name="Add rule"/>
+                        <Button Grid.Column="1" x:Name="BtnRemove" Style="{StaticResource RuleAction}" Content="_Remove"
+                                Click="BtnRemove_Click" AutomationProperties.Name="Remove selected rule"/>
+                        <Button Grid.Column="3" x:Name="BtnUp" Style="{StaticResource RuleAction}" Margin="0,0,4,0"
+                                Content="_Up" Click="BtnUp_Click" AutomationProperties.Name="Move selected rule up"/>
+                        <Button Grid.Column="4" x:Name="BtnDown" Style="{StaticResource RuleAction}"
+                                Content="_Down" Click="BtnDown_Click" AutomationProperties.Name="Move selected rule down"/>
+                    </Grid>
+                </Grid>
+            </Border>
 
-            <!-- Name -->
-            <Label Grid.Row="2" Grid.Column="0" Content="Name:"/>
-            <TextBox Grid.Row="2" Grid.Column="1" Name="TxtName" Margin="0,0,0,8"/>
+            <Border Grid.Column="2" Background="{DynamicResource ControlBackgroundBrush}"
+                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+                <Grid>
+                    <ScrollViewer x:Name="EditorPanel" IsEnabled="False" Visibility="Collapsed" Padding="16"
+                                  Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <TextBlock Text="Rule details" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,12"
+                                       AutomationProperties.HeadingLevel="Level2"/>
+                            <Label Content="_Process name" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtPattern}"/>
+                            <TextBox x:Name="TxtPattern" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center"
+                                     AutomationProperties.HelpText="Enter the exact process name without .exe. Case does not matter."/>
+                            <TextBlock Margin="0,4,0,0" Style="{StaticResource FieldHelp}"
+                                       Text="Exact name without .exe, such as explorer. Case does not matter."/>
+                            <Border x:Name="LegacyRuleNotice" Visibility="Collapsed" Margin="0,8,0,0" Padding="8"
+                                    Background="{DynamicResource ActiveColumnBrush}"
+                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2,0,0,0">
+                                <TextBlock x:Name="LegacyRuleHint" TextWrapping="Wrap" MaxHeight="52"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </Border>
 
-            <Label Grid.Row="3" Grid.Column="0" Content="Process:" Target="{Binding ElementName=TxtPattern}"/>
-            <TextBox Grid.Row="3" Grid.Column="1" Name="TxtPattern" ToolTip="Process name without .exe"/>
-            <TextBlock Grid.Row="4" Grid.Column="1" MaxHeight="50" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                       Text="Exact process name, without .exe. Case does not matter."/>
-            <TextBlock Grid.Row="5" Grid.Column="1" Name="LegacyRuleHint" Visibility="Collapsed" MaxHeight="48"
-                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            <Grid Margin="0,12,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="3*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="2*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <Label Content="_Name (optional)" Style="{StaticResource FieldLabel}"
+                                           Target="{Binding ElementName=TxtName}"/>
+                                    <TextBox x:Name="TxtName" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center"
+                                             AutomationProperties.HelpText="If left blank, the rule uses the process name."/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <Label Content="_Color" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=CmbColor}"/>
+                                    <ComboBox x:Name="CmbColor" MinHeight="32" SelectedValuePath="Hex"
+                                              ItemTemplate="{StaticResource ColorTemplate}" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
 
-            <!-- Color -->
-            <Label Grid.Row="6" Grid.Column="0" Content="Color:"/>
-            <ComboBox Grid.Row="6" Grid.Column="1" Name="CmbColor" Margin="0,0,0,8" Height="28"
-                      SelectedValuePath="Hex"
-                      ItemTemplate="{StaticResource ColorTemplate}"
-                      VerticalContentAlignment="Center"/>
-
-            <!-- Marker -->
-            <Label Grid.Row="7" Grid.Column="0" Content="Marker:"/>
-            <Grid Grid.Row="7" Grid.Column="1" Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="48"/>
-                </Grid.ColumnDefinitions>
-                <Grid.Resources>
-                    <!-- Fix for Emoji.Wpf.TextBox not binding properties to internal RichTextBox -->
-                    <Style TargetType="{x:Type emoji:RichTextBox}">
-                        <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
-                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-                        <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
-                        <Setter Property="BorderThickness" Value="1"/>
-                        <Setter Property="Padding" Value="2,4,2,0"/>
-                    </Style>
-                </Grid.Resources>
-                <emoji:TextBox Name="TxtMarker"
-                               Grid.Column="0"
-                               MaxLength="8"
-                               Height="35"
-                               VerticalContentAlignment="Center" 
-                               HorizontalContentAlignment="Center" 
-                               TextAlignment="Center" 
-                               FontSize="18" />
-            </Grid>
-
-            <Label Grid.Row="8" Grid.Column="0" Content="Icons:" VerticalAlignment="Top"/>
-            <ScrollViewer Grid.Row="8" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl Name="EmojiPanel" ItemsSource="{x:Static highlight:HighlightPalette.Markers}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Click="Emoji_Click" Style="{StaticResource EmojiButtonStyle}"
-                                    ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
-                                <emoji:TextBlock Text="{Binding Marker}" FontSize="18"/>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </ScrollViewer>
-
-            <!-- Save -->
-            <Button Grid.Row="10" Grid.Column="1" Content="Save Changes" HorizontalAlignment="Right" Width="120" Height="30" Click="BtnSave_Click"/>
+                            <Label Content="_Marker" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtMarker}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <StackPanel.Resources>
+                                    <!-- Emoji.Wpf does not forward its outer properties to the internal RichTextBox. -->
+                                    <Style TargetType="{x:Type emoji:RichTextBox}">
+                                        <Setter Property="Background" Value="{DynamicResource InputBackgroundBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                        <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
+                                        <Setter Property="BorderThickness" Value="1"/>
+                                        <Setter Property="Padding" Value="4,4,4,0"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Resources>
+                                <emoji:TextBox x:Name="TxtMarker" MaxLength="8" Width="88" Height="32" FontSize="16"
+                                               TextAlignment="Center" AutomationProperties.Name="Marker"
+                                               AutomationProperties.HelpText="Type a short marker or choose one of the presets."/>
+                                <Button Style="{StaticResource RuleAction}" Content="C_lear marker"
+                                        Margin="8,0,0,0" Click="ClearMarker_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="Marker presets" Margin="0,0,0,4" Style="{StaticResource FieldHelp}"/>
+                            <ItemsControl x:Name="EmojiPanel" ItemsSource="{x:Static highlight:HighlightPalette.Markers}"
+                                          MaxWidth="360" HorizontalAlignment="Left"
+                                          KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained"
+                                          AutomationProperties.Name="Marker presets">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Click="Emoji_Click" Style="{StaticResource MarkerTile}"
+                                                ToolTip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
+                                            <emoji:TextBlock Text="{Binding Marker}" FontSize="16"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <StackPanel x:Name="EmptyEditor" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="288" Margin="16">
+                        <TextBlock Text="Choose a rule to edit" TextAlignment="Center" TextWrapping="Wrap"
+                                   FontSize="16" FontWeight="SemiBold"/>
+                        <TextBlock Text="Select a saved rule or choose Add to start a new one."
+                                   TextAlignment="Center" Margin="0,8,0,0" Style="{StaticResource FieldHelp}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
+
+        <Border Grid.Row="2" Padding="24,12" Background="{DynamicResource ControlBackgroundBrush}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
+                    <Button Style="{StaticResource RuleAction}" Content="Cl_ose" MinWidth="80" Margin="0,0,8,0"
+                            Click="Close_Click"/>
+                    <Button x:Name="BtnSave" Style="{DynamicResource PrimaryActionButtonStyle}" Content="Save Changes"
+                            MinHeight="32" MinWidth="120" IsDefault="True" Click="BtnSave_Click"
+                            IsEnabled="{Binding IsEnabled, ElementName=EditorPanel}"/>
+                </StackPanel>
+                <TextBlock x:Name="RuleStatus" Text="Removing or reordering rules takes effect immediately."
+                           Style="{StaticResource FieldHelp}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
+        </Border>
     </Grid>
-    </Border>
 </Window>

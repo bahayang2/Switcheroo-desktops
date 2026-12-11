@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -363,9 +364,39 @@ internal static class AppShortcutProbe
             "all digit and letter Options slots in keyboard order");
         object choice = slots[0].Items.Cast<object>().Single(item => Equals(Property(item, "Key"), childKey));
         slots[0].SelectedItem = choice;
+
+        var keyPicker = (ComboBox)options.FindName("ShortcutKeyPicker");
+        var assignmentList = (ScrollViewer)options.FindName("ShortcutListScroll");
+        var optionsHandle = Handle(options);
+        await Activate(options, optionsHandle);
+        keyPicker.Focus();
+        await WaitFor(() => keyPicker.IsKeyboardFocused, "jump key picker has keyboard focus");
+        double topOffset = assignmentList.VerticalOffset;
+        Require(!AssignmentInView(slots[35]), "Alt+Z starts outside the assignment viewport");
+        TapIntoKeyPicker(Keys.Z);
+        await WaitFor(() => keyPicker.SelectedIndex == 35, "typing Z selects Alt+Z in the jump picker");
+        TapIntoKeyPicker(Keys.Enter);
+        await WaitFor(() => slots[35].IsKeyboardFocused && AssignmentInView(slots[35]) &&
+            assignmentList.VerticalOffset > topOffset, "Enter scrolls to and focuses the Alt+Z assignment");
+        Require(Equals(Property(slots[0].SelectedItem, "Key"), childKey),
+            "keyboard jump retains the offscreen Alt+1 draft");
+
         slots[35].SelectedItem = choice;
         Require(IsUnassigned(slots[0]), "moving an app clears its previous slot");
         var childName = (string)Property(choice, "Name");
+        double letterOffset = assignmentList.VerticalOffset;
+        keyPicker.SelectedIndex = 0;
+        // Use the real Button.Click route without moving the user's pointer.
+        ClickAppShortcutButton("_Edit key");
+        await WaitFor(() => slots[0].IsKeyboardFocused && AssignmentInView(slots[0]) &&
+            assignmentList.VerticalOffset < letterOffset, "Edit key scrolls back to and focuses the Alt+1 assignment");
+        Require(IsUnassigned(slots[0]) && Equals(Property(slots[35].SelectedItem, "Key"), childKey),
+            "button jump retains both the offscreen Alt+Z assignment and the cleared Alt+1 draft");
+
+        ClickAppShortcutButton("_Refresh open apps");
+        slots = AssignmentPickers();
+        Require(keyPicker.SelectedIndex == 0 && IsUnassigned(slots[0]) &&
+            Equals(Property(slots[35].SelectedItem, "Key"), childKey), "refresh retains the jump key and unsaved assignment draft");
         slots[35].BringIntoView();
         await WaitFor(() => Visuals<TextBlock>(slots[35]).Any(label => label.Text == childName) &&
             Visuals<Image>(slots[35]).Any(icon => icon.Source is BitmapSource { PixelWidth: > 0 }), "picker renders app name and an icon");
@@ -391,15 +422,32 @@ internal static class AppShortcutProbe
         slots[9].SelectedItem = slots[9].Items.Cast<object>().Single(item => Equals(Property(item, "Key"), childKey));
         Click("Ok");
         settings.Reload();
-        Console.WriteLine("PASS: digit and letter picker slots, app name and icon, reassign, clear, cancel and reload");
+        Console.WriteLine("PASS: keyboard and button jump scroll and focus, draft retention, digit and letter slots, app name and icon, reassign, clear, cancel and reload");
 
         ComboBox[] OpenOptions()
         {
             options.Show();
             ((TabControl)options.FindName("OptionsTabs")).SelectedIndex = 1;
+            return AssignmentPickers();
+        }
+        ComboBox[] AssignmentPickers()
+        {
             options.UpdateLayout();
             return Visuals<ComboBox>((ItemsControl)options.FindName("AppShortcutRows")).ToArray();
         }
+        void TapIntoKeyPicker(Keys key)
+        {
+            Require(GetForegroundWindow() == optionsHandle && keyPicker.IsKeyboardFocused &&
+                Keyboard.Modifiers == ModifierKeys.None, $"owned Options key picker has unmodified input before {key}");
+            Tap(key);
+        }
+        bool AssignmentInView(ComboBox picker)
+        {
+            double y = picker.TranslatePoint(new Point(), assignmentList).Y;
+            return picker.ActualHeight > 0 && y >= -1 && y + picker.ActualHeight <= assignmentList.ViewportHeight + 1;
+        }
+        void ClickAppShortcutButton(string content) =>
+            Visuals<Button>(options).Single(button => Equals(button.Content, content)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         void Click(string key) => ((Button)options.FindName(key)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         static bool IsUnassigned(ComboBox slot) => Equals(Property(slot.SelectedItem, "Key"), "");
     }

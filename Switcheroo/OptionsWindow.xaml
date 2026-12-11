@@ -6,34 +6,91 @@
         ShowInTaskbar="False" WindowStyle="ToolWindow" Width="540"
         MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
         MaxWidth="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Width}"
-        Background="{DynamicResource WindowBackgroundBrush}">
-    <Grid Margin="5">
+        FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True"
+        Foreground="{DynamicResource PrimaryTextBrush}" Background="{DynamicResource WindowBackgroundBrush}">
+    <Window.Resources>
+        <Style x:Key="OptionsFocusVisual">
+            <Setter Property="Control.Template">
+                <Setter.Value>
+                    <ControlTemplate>
+                        <Border BorderBrush="{DynamicResource FocusBrush}" BorderThickness="2" CornerRadius="4"
+                                IsHitTestVisible="False"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="OptionsCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="OptionsHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level2"/>
+        </Style>
+        <Style x:Key="OptionsHelp" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="OptionsFieldLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style x:Key="OptionsPage" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <DataTemplate x:Key="OptionsWrappingLabel">
+            <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <TabControl x:Name="OptionsTabs" Background="{DynamicResource WindowBackgroundBrush}"
-                    Foreground="{DynamicResource PrimaryTextBrush}" BorderBrush="{DynamicResource WindowBorderBrush}">
+        <StackPanel Margin="16,12,16,8">
+            <TextBlock Text="Preferences" FontSize="24" FontWeight="SemiBold" AutomationProperties.HeadingLevel="Level1"/>
+        </StackPanel>
+        <TabControl x:Name="OptionsTabs" Grid.Row="1" Margin="12,0" Padding="0" BorderThickness="0"
+                    Background="{DynamicResource WindowBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                    AutomationProperties.Name="Preference categories">
             <TabControl.Resources>
                 <Style TargetType="TabItem">
-                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
+                    <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="TabItem">
-                                <Border x:Name="HeaderBorder" Padding="10,5" Margin="0,0,2,0" BorderThickness="1"
-                                        BorderBrush="{DynamicResource WindowBorderBrush}" Background="{DynamicResource ControlBackgroundBrush}">
-                                    <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                                <Border x:Name="HeaderBorder" Margin="0,0,4,0" Padding="8,8"
+                                        CornerRadius="4" BorderThickness="1" BorderBrush="Transparent" Background="Transparent">
+                                    <Grid>
+                                        <Border x:Name="SelectionLine" Height="2" VerticalAlignment="Bottom"
+                                                Margin="0,0,0,-4" Background="{DynamicResource AccentBrush}" Visibility="Collapsed"/>
+                                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True"/>
+                                    </Grid>
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource ControlMouseOverBrush}" />
+                                        <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
                                     </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource ActiveColumnBrush}" />
-                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                        <Setter TargetName="HeaderBorder" Property="Background" Value="{DynamicResource ActiveColumnBrush}"/>
+                                        <Setter TargetName="SelectionLine" Property="Visibility" Value="Visible"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
                                     </Trigger>
                                     <Trigger Property="IsKeyboardFocused" Value="True">
-                                        <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}" />
+                                        <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -42,163 +99,310 @@
                 </Style>
             </TabControl.Resources>
             <TabItem x:Name="ControlsTab" Header="_Controls">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="ControlOptions" Margin="5">
-                        <CheckBox Name="HotKeyCheckBox" Margin="5,5,5,1" Checked="HotKeyCheckBox_Checked" Unchecked="HotKeyCheckBox_OnUnchecked">Activate Switcheroo with this shortcut:</CheckBox>
-                        <TextBox Name="HotkeyPreview" Margin="25,5,0,10" PreviewKeyDown="HotkeyPreview_OnPreviewKeyDown"
-                                 GotFocus="HotkeyPreview_OnGotFocus" LostFocus="HotkeyPreview_OnLostFocus" Width="150" HorizontalAlignment="Left"/>
-                        <CheckBox Name="AltTabCheckBox" Checked="AltTabCheckBox_OnChecked" Unchecked="AltTabCheckBox_OnUnchecked" Margin="5,5,5,1">Activate Switcheroo with Alt+Tab</CheckBox>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Use Switcheroo instead of the integrated task switcher in Windows.
-                        </TextBlock>
-                        <CheckBox Name="AutoSwitch" Margin="5,5,5,1">Automatically switch window when releasing Alt + Tab</CheckBox>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Faster and more native-like switching between windows.<LineBreak /><LineBreak />
-                            Use <Span FontFamily="Consolas" FontWeight="Bold">Ctrl + Alt + Tab</Span> for displaying Switcheroo with search activated, or
-                            press <Span FontFamily="Consolas" FontWeight="Bold">Alt + S</Span> when the Switcheroo overlay appears.
-                        </TextBlock>
-                        <CheckBox Name="SwitchOnSingleClickCheckBox" Margin="5,5,5,1">Switch window on single click</CheckBox>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            If unchecked, you will need to double-click to switch to a window.
-                        </TextBlock>
-                        <TextBlock Margin="5,5,5,1">Middle-click action:</TextBlock>
-                        <ComboBox Name="MiddleClickActionComboBox" Margin="25,5,0,5" Width="200" HorizontalAlignment="Left">
-                            <ComboBoxItem Content="Do nothing" Tag="0"/>
-                            <ComboBoxItem Content="Close item under mouse cursor" Tag="1"/>
-                            <ComboBoxItem Content="Close highlighted item" Tag="2"/>
-                        </ComboBox>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Configure what happens when you middle-click on a window item.
-                        </TextBlock>
+                <ScrollViewer Style="{StaticResource OptionsPage}">
+                    <StackPanel x:Name="ControlOptions" Margin="4,8,4,0">
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Open the switcher"/>
+                                <CheckBox x:Name="HotKeyCheckBox" Content="Use a custom activation shortcut" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"
+                                          Checked="HotKeyCheckBox_Checked" Unchecked="HotKeyCheckBox_OnUnchecked"/>
+                                <TextBox x:Name="HotkeyPreview" Margin="20,4,0,4" Width="160" MinHeight="28"
+                                         HorizontalAlignment="Left" VerticalContentAlignment="Center" IsReadOnly="True"
+                                         AutomationProperties.Name="Custom activation shortcut"
+                                         AutomationProperties.HelpText="Press the shortcut here. Backspace or Delete clears it. Tab moves to the next setting."
+                                         FocusVisualStyle="{StaticResource OptionsFocusVisual}"
+                                         PreviewKeyDown="HotkeyPreview_OnPreviewKeyDown"
+                                         GotFocus="HotkeyPreview_OnGotFocus" LostFocus="HotkeyPreview_OnLostFocus"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="20,0,0,8"
+                                           Text="Press the shortcut in the box. Backspace or Delete clears it."/>
+                                <CheckBox x:Name="AltTabCheckBox" Content="Replace the Windows Alt+Tab switcher" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"
+                                          Checked="AltTabCheckBox_OnChecked" Unchecked="AltTabCheckBox_OnUnchecked"/>
+                                <CheckBox x:Name="AutoSwitch" Margin="20,4,0,0"
+                                          Content="Switch to the selected window when Alt is released"
+                                          ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="20,4,0,0">
+                                    Requires the Alt+Tab replacement. Open with search using <Bold>Ctrl+Alt+Tab</Bold>,
+                                    or press <Bold>Alt+S</Bold> in the switcher.
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Mouse actions"/>
+                                <CheckBox x:Name="SwitchOnSingleClickCheckBox" Content="Switch windows with a single click" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="20,4,0,8"
+                                           Text="When off, double-click a window to switch to it."/>
+                                <TextBlock x:Name="MiddleClickLabel" Style="{StaticResource OptionsFieldLabel}" Text="Middle-click action"/>
+                                <ComboBox x:Name="MiddleClickActionComboBox" MaxWidth="280" MinHeight="28" HorizontalAlignment="Left"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=MiddleClickLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}">
+                                    <ComboBoxItem Content="Do nothing" Tag="0"/>
+                                    <ComboBoxItem Content="Close the window under the pointer" Tag="1"/>
+                                    <ComboBoxItem Content="Close the highlighted window" Tag="2"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="App _shortcuts">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="AppShortcutOptions" Margin="10" Loaded="AppShortcutOptions_Loaded">
-                        <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Enable Alt+Tab in Controls. Open the switcher with Alt+Tab and keep holding Alt. Tap a top-row digit (0–9) or a letter (A–Z) to select or cycle through that app's windows, then release Alt to switch.
-                            Choose Not assigned to clear a shortcut. Assigning an app to a different key moves its shortcut.
-                        </TextBlock>
-                        <Button HorizontalAlignment="Left" Margin="0,8,0,4" Click="RefreshShortcutApps_Click">Refresh open apps</Button>
-                        <ItemsControl x:Name="AppShortcutRows">
-                            <ItemsControl.Resources>
-                                <local:WindowHandleToIconConverter x:Key="WindowHandleToIconConverter" />
-                            </ItemsControl.Resources>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid Margin="0,3">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="52" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-                                        <ComboBox Grid.Column="1" ItemsSource="{Binding Apps}" SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
-                                                  TextSearch.TextPath="Name" AutomationProperties.Name="{Binding Label}">
-                                            <ComboBox.ItemTemplate>
+                <ScrollViewer x:Name="ShortcutPageScroll" Style="{StaticResource OptionsPage}">
+                    <StackPanel x:Name="AppShortcutOptions" Margin="4,8,4,0" Loaded="AppShortcutOptions_Loaded">
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="App assignments"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}">
+                                    Open the switcher with <Bold>Alt+Tab</Bold> and keep holding Alt. Tap an assigned letter
+                                    or top-row digit to select or cycle through its windows; release Alt to switch.
+                                </TextBlock>
+                                <TextBlock Margin="0,4,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource OptionsHelp}">
+                                            <Setter Property="Text" Value="Active when you open the switcher with Alt+Tab."/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsChecked, ElementName=AltTabCheckBox}" Value="False">
+                                                    <Setter Property="Text" Value="Inactive. You can edit assignments now; enable the Alt+Tab replacement in Controls to use them."/>
+                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Label x:Name="ShortcutKeyLabel" Target="{Binding ElementName=ShortcutKeyPicker}" Content="Jump to a _key"
+                                       FontWeight="SemiBold" Padding="0" Margin="0,8,0,4"
+                                       Foreground="{DynamicResource PrimaryTextBrush}"/>
+                                <WrapPanel>
+                                    <ComboBox x:Name="ShortcutKeyPicker" MinWidth="80" MinHeight="28" Margin="0,0,8,8"
+                                              DisplayMemberPath="Label" SelectedValuePath="Digit" TextSearch.TextPath="SearchKey" MaxDropDownHeight="240"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=ShortcutKeyLabel}"
+                                              AutomationProperties.HelpText="Type a letter or digit, or choose it from the list. Press Enter to edit the key."
+                                              FocusVisualStyle="{StaticResource OptionsFocusVisual}"
+                                              PreviewKeyDown="ShortcutKeyPicker_PreviewKeyDown"/>
+                                    <Button Content="_Edit key" MinHeight="28" Margin="0,0,8,8"
+                                            Padding="8,4" Click="JumpShortcut_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    <Button Content="_Refresh open apps" MinHeight="28" Margin="0,0,0,8" Padding="8,4"
+                                            Click="RefreshShortcutApps_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                </WrapPanel>
+                                <!-- Keep all 36 assignments in one draft and scroll this list independently at default size. -->
+                                <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
+                                    <ScrollViewer x:Name="ShortcutListScroll" AutomationProperties.Name="App shortcut assignments"
+                                                  MaxHeight="160" Focusable="False" VerticalScrollBarVisibility="Auto"
+                                                  HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ShortcutListScroll_PreviewMouseWheel">
+                                        <ItemsControl x:Name="AppShortcutRows" Margin="4">
+                                            <ItemsControl.Resources>
+                                                <local:WindowHandleToIconConverter x:Key="WindowHandleToIconConverter"/>
+                                            </ItemsControl.Resources>
+                                            <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Image Width="16" Height="16" Margin="0,0,6,0">
-                                                            <Image.Source>
-                                                                <Binding Path="Handle" Converter="{StaticResource WindowHandleToIconConverter}" IsAsync="True" />
-                                                            </Image.Source>
-                                                        </Image>
-                                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                                                    </StackPanel>
+                                                    <Border Padding="4" CornerRadius="4">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Style.Triggers>
+                                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                                        <Setter Property="Background" Value="{DynamicResource ActiveColumnBrush}"/>
+                                                                    </Trigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="64"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                            <ComboBox x:Name="ShortcutAppPicker" Grid.Column="1" MinHeight="28" MaxDropDownHeight="240"
+                                                                      ItemsSource="{Binding Apps}"
+                                                                      SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
+                                                                      TextSearch.TextPath="Name" AutomationProperties.Name="{Binding Label}"
+                                                                      FocusVisualStyle="{StaticResource OptionsFocusVisual}">
+                                                                <ComboBox.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <DockPanel LastChildFill="True">
+                                                                            <Image Width="16" Height="16" Margin="0,0,8,0">
+                                                                                <Image.Source>
+                                                                                    <Binding Path="Handle" Converter="{StaticResource WindowHandleToIconConverter}" IsAsync="True"/>
+                                                                                </Image.Source>
+                                                                            </Image>
+                                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"
+                                                                                       ToolTip="{Binding Name}" VerticalAlignment="Center"/>
+                                                                        </DockPanel>
+                                                                    </DataTemplate>
+                                                                </ComboBox.ItemTemplate>
+                                                            </ComboBox>
+                                                        </Grid>
+                                                    </Border>
                                                 </DataTemplate>
-                                            </ComboBox.ItemTemplate>
-                                        </ComboBox>
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </Border>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,8,0,0">
+                                    Choose <Bold>Not assigned</Bold> to clear a key. Assigning an app to another key moves it.
+                                    Apps marked “not open” stay assigned and work once they open.
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem x:Name="AppearanceTab" Header="_Appearance">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="AppearanceOptions" Margin="5">
-                        <CheckBox x:Name="TwoColumnLayoutCheckBox" Margin="5,5,5,1">Show windows in two columns per desktop</CheckBox>
-                        <CheckBox x:Name="GroupAppWindowsCheckBox" Margin="5,5,5,1">Group windows from the same app</CheckBox>
-                        <TextBlock TextWrapping="Wrap" Margin="5,10,5,1">Base Column Width (in pixels):</TextBlock>
-                        <TextBox Name="ColumnWidth" Margin="25,5,0,10" Width="150" HorizontalAlignment="Left" />
-                        <TextBlock Margin="5,10,5,1" x:Name="MaxPanelWidthLabel">Panel width (%):</TextBlock>
-                        <TextBox Name="MaxPanelWidthBox" Margin="25,5,0,5" Width="150" HorizontalAlignment="Left"
-                                 AutomationProperties.LabeledBy="{Binding ElementName=MaxPanelWidthLabel}" />
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            20–100% of the monitor's usable width. Default: two-thirds.<LineBreak />
-                            Enter 0 to size the panel using Base Column Width instead.
-                        </TextBlock>
-                        <CheckBox x:Name="MarkersOnLeftCheckBox" Margin="5,5,5,1">Show window markers before the app icon</CheckBox>
-                        <StackPanel Margin="25,5,5,10" IsEnabled="{Binding IsChecked, ElementName=MarkersOnLeftCheckBox}">
-                            <TextBlock x:Name="MarkerIconGapLabel">Marker-to-icon gap (px):</TextBlock>
-                            <TextBox x:Name="MarkerIconGapBox" Width="75" Margin="0,5,0,5" HorizontalAlignment="Left"
-                                     AutomationProperties.LabeledBy="{Binding ElementName=MarkerIconGapLabel}" />
-                            <TextBlock x:Name="MarkerIconGapHelp" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" />
-                        </StackPanel>
-                        <TextBlock Margin="5,10,5,1">Theme:</TextBlock>
-                        <ComboBox Name="ThemeComboBox" Margin="25,5,0,5" Width="150" HorizontalAlignment="Left">
-                            <ComboBoxItem Content="Light" Tag="Light"/>
-                            <ComboBoxItem Content="Dark" Tag="Dark"/>
-                            <ComboBoxItem Content="System" Tag="System"/>
-                        </ComboBox>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Choose the color theme. System follows your Windows theme settings.
-                        </TextBlock>
+                <ScrollViewer Style="{StaticResource OptionsPage}">
+                    <StackPanel x:Name="AppearanceOptions" Margin="4,8,4,0">
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Window layout"/>
+                                <CheckBox x:Name="TwoColumnLayoutCheckBox" Content="Show two columns of windows per desktop" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <CheckBox x:Name="GroupAppWindowsCheckBox" Content="Group windows from the same app" Margin="0,0,0,4" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <WrapPanel>
+                                    <StackPanel Margin="0,0,16,4">
+                                        <TextBlock x:Name="ColumnWidthLabel" Style="{StaticResource OptionsFieldLabel}" Text="Base column width (px)"/>
+                                        <TextBox x:Name="ColumnWidth" Width="104" HorizontalAlignment="Left" MinHeight="28" VerticalContentAlignment="Center"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=ColumnWidthLabel}"
+                                                 FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    </StackPanel>
+                                    <StackPanel Margin="0,0,0,4">
+                                        <TextBlock x:Name="MaxPanelWidthLabel" Style="{StaticResource OptionsFieldLabel}" Text="Panel width (%)"/>
+                                        <TextBox x:Name="MaxPanelWidthBox" Width="104" HorizontalAlignment="Left" MinHeight="28" VerticalContentAlignment="Center"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=MaxPanelWidthLabel}"
+                                                 AutomationProperties.HelpText="{Binding Text, ElementName=PanelWidthHelp}"
+                                                 FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    </StackPanel>
+                                </WrapPanel>
+                                <TextBlock x:Name="PanelWidthHelp" Style="{StaticResource OptionsHelp}"
+                                           Text="Panel width uses 20–100% of the monitor’s usable width (default: two-thirds). Enter 0 to use base column width instead."/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Window markers"/>
+                                <CheckBox x:Name="MarkersOnLeftCheckBox" Content="Show window markers before the app icon" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <StackPanel Margin="20,4,0,0">
+                                    <WrapPanel>
+                                        <TextBlock x:Name="MarkerIconGapLabel" Style="{StaticResource OptionsFieldLabel}" Text="Marker-to-icon gap (px)"
+                                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <TextBox x:Name="MarkerIconGapBox" Width="104" MinHeight="28" VerticalContentAlignment="Center"
+                                                 IsEnabled="{Binding IsChecked, ElementName=MarkersOnLeftCheckBox}"
+                                                 AutomationProperties.LabeledBy="{Binding ElementName=MarkerIconGapLabel}"
+                                                 AutomationProperties.HelpText="{Binding Text, ElementName=MarkerIconGapHelp}"
+                                                 FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="MarkerIconGapHelp" Margin="0,4,0,0" Style="{StaticResource OptionsHelp}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <WrapPanel>
+                                    <TextBlock x:Name="ThemeLabel" Style="{StaticResource OptionsHeading}" Text="Theme"
+                                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                    <ComboBox x:Name="ThemeComboBox" Width="120" MinHeight="28"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}"
+                                              FocusVisualStyle="{StaticResource OptionsFocusVisual}">
+                                        <ComboBoxItem Content="Light" Tag="Light"/>
+                                        <ComboBoxItem Content="Dark" Tag="Dark"/>
+                                        <ComboBoxItem Content="System" Tag="System"/>
+                                    </ComboBox>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,4,0,0"
+                                           Text="System follows your Windows app theme."/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="A_dvanced">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="AdvancedOptions" Margin="5">
-                        <StackPanel Orientation="Horizontal" Margin="5,5,5,1">
-                            <CheckBox Name="MaxResultsCheckBox" VerticalAlignment="Center" Checked="MaxResultsCheckBox_Checked"
-                                      Unchecked="MaxResultsCheckBox_Unchecked">Limit search results to:</CheckBox>
-                            <TextBox Name="MaxResultsBox" Width="50" Margin="10,0,0,0" VerticalAlignment="Center" PreviewTextInput="NumberValidationTextBox"/>
-                        </StackPanel>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Improving performance by showing fewer results.
-                        </TextBlock>
-                        <CheckBox x:Name="RunAsAdministrator" Margin="5,5,5,1" Content="Run as Administrator *"/>
-                        <TextBlock Margin="25,0,5,10" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            This is needed if you want <Span FontFamily="Consolas" FontWeight="Bold">Alt + Tab</Span> to work when programs
-                            running with higher privileges than your user account are in focus.<LineBreak /><LineBreak />
-                            <Italic>* Requires a restart of Switcheroo</Italic>
-                        </TextBlock>
-                        <TextBlock TextWrapping="Wrap" Margin="5,10,5,1">Number of columns for most frequently used processes:</TextBlock>
-                        <ComboBox Name="NumberOfAppColumnsComboBox" Margin="25,5,0,10" Width="150" HorizontalAlignment="Left">
-                            <ComboBoxItem Content="0" Tag="0"/>
-                            <ComboBoxItem Content="1" Tag="1"/>
-                            <ComboBoxItem Content="2" Tag="2"/>
-                            <ComboBoxItem Content="3" Tag="3"/>
-                        </ComboBox>
-                        <TextBlock Margin="5,0,5,6" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Automatic update checks are unavailable in this local build because there is no compatible update source.
-                        </TextBlock>
+                <ScrollViewer Style="{StaticResource OptionsPage}">
+                    <StackPanel x:Name="AdvancedOptions" Margin="4,8,4,0">
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Search and ranking"/>
+                                <WrapPanel>
+                                    <CheckBox x:Name="MaxResultsCheckBox" Content="Limit the number of search results" Margin="0,0,8,0"
+                                              ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                              VerticalAlignment="Center" Checked="MaxResultsCheckBox_Checked" Unchecked="MaxResultsCheckBox_Unchecked"
+                                              FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    <TextBox x:Name="MaxResultsBox" Width="64" MinHeight="28" VerticalContentAlignment="Center"
+                                             AutomationProperties.Name="Maximum number of search results"
+                                             PreviewTextInput="NumberValidationTextBox" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,4,0,8"
+                                           Text="Showing fewer results can improve performance."/>
+                                <TextBlock x:Name="NumberOfAppColumnsLabel" Style="{StaticResource OptionsFieldLabel}" Text="Columns for frequently used apps"/>
+                                <ComboBox x:Name="NumberOfAppColumnsComboBox" Width="64" MinHeight="28" HorizontalAlignment="Left"
+                                          AutomationProperties.LabeledBy="{Binding ElementName=NumberOfAppColumnsLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}">
+                                    <ComboBoxItem Content="0" Tag="0"/>
+                                    <ComboBoxItem Content="1" Tag="1"/>
+                                    <ComboBoxItem Content="2" Tag="2"/>
+                                    <ComboBoxItem Content="3" Tag="3"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Permissions"/>
+                                <CheckBox x:Name="RunAsAdministrator" Content="Run as administrator" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,4,0,0"
+                                           Text="Allows the Alt+Tab replacement to work when an elevated app is in focus. Restart Switcheroo after changing this setting."/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Updates"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Text="This local build has no compatible update source, so it does not check for updates automatically."/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
             <TabItem x:Name="BackupTab" Header="_Backup" Visibility="Collapsed">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="10">
-                        <TextBlock Margin="0,4,0,5" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Export saved settings, including pins, highlighting, and hotkeys. Import and restore take effect
-                            after you restart Switcheroo and keep this computer's Run as Administrator setting.
-                        </TextBlock>
-                        <WrapPanel>
-                            <Button x:Name="ExportSettingsButton" Margin="0,0,6,0" Padding="8,2" Click="ExportSettings_Click">Export…</Button>
-                            <Button x:Name="ImportSettingsButton" Margin="0,0,6,0" Padding="8,2" Click="ImportSettings_Click">Import…</Button>
-                            <Button x:Name="RestoreSettingsButton" Padding="8,2" Click="RestoreSettings_Click">Restore last good backup</Button>
-                        </WrapPanel>
-                        <TextBlock x:Name="PortableSettingsStatus" Margin="0,5,0,0" TextWrapping="Wrap"
-                                   AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+                <ScrollViewer Style="{StaticResource OptionsPage}">
+                    <StackPanel Margin="4,8,4,0">
+                        <Border Style="{StaticResource OptionsCard}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource OptionsHeading}" Text="Settings files"/>
+                                <TextBlock x:Name="PortableSettingsStatus" Margin="0,0,0,8" TextWrapping="Wrap" FontWeight="SemiBold"
+                                           AutomationProperties.LiveSetting="Polite" Visibility="Collapsed"/>
+                                <TextBlock Style="{StaticResource OptionsFieldLabel}" Text="Export"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Text="Create a new copy of saved settings, including pins, highlighting, and hotkeys. Unsaved changes are not included."/>
+                                <Button x:Name="ExportSettingsButton" Content="Export…" Margin="0,8,0,12" Padding="8,4"
+                                        HorizontalAlignment="Left" Click="ExportSettings_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <TextBlock Style="{StaticResource OptionsFieldLabel}" Text="Replace saved settings"/>
+                                <TextBlock Style="{StaticResource OptionsHelp}" Text="Import a settings file or restore the last good backup. Both take effect after you restart Switcheroo and keep this computer’s Run as Administrator setting."/>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button x:Name="ImportSettingsButton" Content="Import…" Margin="0,0,8,4" Padding="8,4"
+                                            Click="ImportSettings_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    <Button x:Name="RestoreSettingsButton" Content="Restore last good backup" Padding="8,4" Margin="0,0,0,4"
+                                            Click="RestoreSettings_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                </WrapPanel>
+                                <TextBlock x:Name="RestoreSettingsUnavailable" Style="{StaticResource OptionsHelp}" Text="There is no valid backup to restore."/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,5,0,0">
-            <Button Name="Ok" Width="72" Click="Ok_Click" IsDefault="True" Margin="0,0,5,0">OK</Button>
-            <Button Name="Cancel" Width="72" Click="Cancel_Click" IsCancel="True">Cancel</Button>
-        </StackPanel>
+        <Border Grid.Row="2" Padding="16,8" BorderThickness="0,1,0,0"
+                Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource SubtleBorderBrush}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="Ok" MinWidth="80" MinHeight="32" Content="OK" Margin="0,0,8,0"
+                            Style="{DynamicResource PrimaryActionButtonStyle}" FocusVisualStyle="{StaticResource OptionsFocusVisual}"
+                            Click="Ok_Click" IsDefault="True"/>
+                    <Button x:Name="Cancel" MinWidth="80" MinHeight="32" Content="Cancel"
+                            Click="Cancel_Click" IsCancel="True" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                </StackPanel>
+                <TextBlock x:Name="SettingsReadOnly" Style="{StaticResource OptionsHelp}" Visibility="Collapsed"
+                           Text="Read-only · See Backup" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            </DockPanel>
+        </Border>
     </Grid>
 </Window>

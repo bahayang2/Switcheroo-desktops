@@ -13,11 +13,14 @@
         BorderBrush="Transparent" BorderThickness="1"
         Background="Transparent" KeyDown="MainWindow_KeyDown"
         PreviewMouseWheel="MainWindow_PreviewMouseWheel"
+        FontFamily="Segoe UI" FontSize="13"
+        Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.Name="Switch windows"
         UseLayoutRounding="True"
         >
     
     <Window.Effect>
-        <DropShadowEffect Color="Gray" BlurRadius="5" Direction="-90" ShadowDepth="0"/>
+        <DropShadowEffect Color="{DynamicResource {x:Static SystemColors.WindowFrameColorKey}}"
+                          BlurRadius="8" Opacity="0.24" ShadowDepth="0"/>
     </Window.Effect>
 
     <Window.CommandBindings>
@@ -61,115 +64,162 @@
         <local:WindowHandleToIconConverter x:Key="WindowHandleToIconConverter" />
         <local:WindowHandleToCachedIconConverter x:Key="WindowHandleToCachedIconConverter" />
         <local:MarkerGapToMarginConverter x:Key="MarkerGapToMarginConverter" />
+        <local:HighlightSwatchConverter x:Key="HighlightSwatchConverter"/>
+        <Style x:Key="PaletteCaption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style x:Key="DesktopHeaderStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="PaletteButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" CornerRadius="4"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource FadedTextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="PaletteSearchInput" TargetType="TextBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Grid Background="{TemplateBinding Background}">
+                            <ScrollViewer x:Name="PART_ContentHost" Focusable="False" VerticalAlignment="Center"
+                                          HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
-    <Border CornerRadius="5" Padding="3" Background="{DynamicResource WindowBackgroundBrush}" BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="0" Name="Border" Margin="15,15,15,15">
-        <DockPanel LastChildFill="True">
-            <DockPanel Margin="4,0,4,0" Name="HelpPanel" Background="Transparent" Height="0" DockPanel.Dock="Top">
-                <TextBlock FontSize="10" DockPanel.Dock="Left" Foreground="{DynamicResource PrimaryTextBrush}">
-                    type to search
-                </TextBlock>
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
-                    <TextBlock FontSize="10" Margin="0,0,8,0" Foreground="{DynamicResource PrimaryTextBrush}">
-                        <TextBlock.ToolTip>
-                            <TextBlock>Press <Bold>tab</Bold> or <Bold>↑↓</Bold> to navigate in the list</TextBlock>
-                        </TextBlock.ToolTip>
-                        <Bold>tab</Bold> or <Bold>↑↓</Bold> to navigate
-                    </TextBlock>
-                    <TextBlock FontSize="10" Margin="0,0,8,0" Foreground="{DynamicResource PrimaryTextBrush}">
-                        <TextBlock.ToolTip>
-                            <TextBlock>Press <Bold>enter</Bold> to open the highlighted window</TextBlock>
-                        </TextBlock.ToolTip>
-                        <Bold>enter</Bold> to open a window
-                    </TextBlock>
-                    <TextBlock FontSize="10" Margin="0,0,8,0" Foreground="{DynamicResource PrimaryTextBrush}">
-                        <TextBlock.ToolTip>
-                            <TextBlock>Press <Bold>ctrl+w</Bold> to close the highlighted window</TextBlock>
-                        </TextBlock.ToolTip>
-                        <Bold>ctrl+w</Bold> to close a window
-                    </TextBlock>
-                    <TextBlock FontSize="10" Foreground="{DynamicResource PrimaryTextBrush}">
-                        <TextBlock.ToolTip>
-                            <TextBlock>Press <Bold>esc</Bold> to dismiss the Switcheroo overlay</TextBlock>
-                        </TextBlock.ToolTip>
-                        <Bold>esc</Bold> to dismiss switcheroo
-                    </TextBlock>
-                </StackPanel>
+    <Border CornerRadius="8" Padding="12" Background="{DynamicResource WindowBackgroundBrush}"
+            BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Name="Border" Margin="16">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,8" LastChildFill="True">
+                <Button x:Name="ShowHelpTextBlock" DockPanel.Dock="Right" Content="Help"
+                        Style="{StaticResource PaletteButton}" Click="ShowHelp_Click"
+                        ToolTip="Keyboard and search help (F1)" AutomationProperties.Name="Keyboard and search help"/>
+                <TextBlock Text="Switch windows" FontSize="18" FontWeight="SemiBold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
-            <Grid DockPanel.Dock="Top" PreviewMouseDown="SearchBoxContainer_PreviewMouseDown">
-                <TextBox Name="tb" Padding="5" VerticalAlignment="Top" TextChanged="TextChanged" FontSize="15"
-                         ToolTip="Search titles and apps. Filters: app:chrome, desktop:2, is:pinned. Quote names with spaces."
-                         VerticalContentAlignment="Center" Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}">
-                    <TextBox.InputBindings>
-                        <!-- For now, leave these here.  Would it be better to route them upward? -->
-                        <KeyBinding Command="local:MainWindow.ScrollListUpCommand" Key="Up" />
-                        <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Down" />
-                        <KeyBinding Command="local:MainWindow.ScrollListUpCommand" Key="Tab" Modifiers="Shift" />
-                        <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Tab" />
-                    </TextBox.InputBindings>
-                </TextBox>
-                <TextBlock Margin="0,0,10,0" Width="15" HorizontalAlignment="Right" TextAlignment="Center"
-                           VerticalAlignment="Center"
-                           FontSize="18" FontWeight="Bold" Opacity="0.4"
-                           PreviewMouseDown="ShowHelpTextBlock_OnPreviewMouseDown"
-                           Name="ShowHelpTextBlock" Cursor="Hand" Foreground="{DynamicResource HelpIconBrush}">
-                    <TextBlock.Text>?</TextBlock.Text>
-                    <TextBlock.Triggers>
-                        <EventTrigger RoutedEvent="MouseEnter">
-                            <EventTrigger.Actions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Duration="0:0:0.150" Storyboard.TargetProperty="Opacity"
-                                                         To="1" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger.Actions>
-                        </EventTrigger>
-                        <EventTrigger RoutedEvent="MouseLeave">
-                            <EventTrigger.Actions>
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation Duration="0:0:0.150" Storyboard.TargetProperty="Opacity"
-                                                         To="0.4" />
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger.Actions>
-                        </EventTrigger>
-                    </TextBlock.Triggers>
-                </TextBlock>
-            </Grid>
+            <Popup x:Name="HelpPopup" PlacementTarget="{Binding ElementName=ShowHelpTextBlock}" Placement="Bottom"
+                   VerticalOffset="4" StaysOpen="False" AllowsTransparency="True" Focusable="False">
+                <Border x:Name="HelpPanel" Width="312" Padding="12" CornerRadius="8" BorderThickness="1"
+                        TextElement.FontFamily="Segoe UI" TextElement.FontSize="13"
+                        TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
+                        Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource WindowBorderBrush}">
+                    <StackPanel>
+                        <TextBlock Text="Keyboard &amp; search" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <TextBlock Text="Move between windows" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="↑ / ↓ or Tab · select     Enter · switch"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="Alt+← / Alt+→ · change desktop"/>
+                        <TextBlock Margin="0,8,0,0" Text="Search and actions" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="F3 · search     Shift+F10 · window actions"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="Ctrl+W · close window     Esc · dismiss"/>
+                        <TextBlock Margin="0,8,0,0" Text="Narrow your results" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap"
+                                   Text="Search by window title or app. Try app:chrome, desktop:2, or is:pinned. Quote names with spaces."/>
+                    </StackPanel>
+                </Border>
+            </Popup>
 
-            <Grid Name="ColumnsGrid" DockPanel.Dock="Bottom" Margin="0,0,0,0">
+            <Border Grid.Row="1" Margin="0,0,0,8" Height="40" CornerRadius="4" BorderThickness="1"
+                    Background="{DynamicResource InputBackgroundBrush}" PreviewMouseDown="SearchBoxContainer_PreviewMouseDown">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource WindowBorderBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="36"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.5"
+                          Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                          IsHitTestVisible="False" Data="M 10,6 A 4,4 0 1 1 2,6 A 4,4 0 1 1 10,6 M 9,9 L 14,14"/>
+                    <TextBox Name="tb" Grid.Column="1" TextChanged="TextChanged" FontSize="16"
+                             Style="{StaticResource PaletteSearchInput}" AutomationProperties.Name="Search windows"
+                             ToolTip="Search window titles and apps. Press F1 for search filters.">
+                        <TextBox.InputBindings>
+                            <KeyBinding Command="local:MainWindow.ScrollListUpCommand" Key="Up" />
+                            <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Down" />
+                            <KeyBinding Command="local:MainWindow.ScrollListUpCommand" Key="Tab" Modifiers="Shift" />
+                            <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Tab" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                    <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" IsHitTestVisible="False"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                               FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="Search windows"/>
+                    <Button x:Name="ClearSearchButton" Grid.Column="2" Margin="0,0,4,0" VerticalAlignment="Center"
+                            Style="{StaticResource PaletteButton}" Content="×" FontSize="16" Visibility="Collapsed"
+                            ToolTip="Clear search" AutomationProperties.Name="Clear search" Click="ClearSearch_Click"/>
+                    <Button x:Name="WindowActionsButton" Grid.Column="3" Margin="0,0,4,0" VerticalAlignment="Center"
+                            Style="{StaticResource PaletteButton}" Content="⋯" FontSize="16" IsEnabled="False"
+                            ToolTip="Window actions (Shift+F10)" AutomationProperties.Name="Window actions" Click="WindowActions_Click"/>
+                </Grid>
+            </Border>
+
+            <Grid Name="ColumnsGrid" Grid.Row="2">
                 <Grid.Resources>
                     <local:HighlightStateConverter x:Key="HighlightStateConverter"/>
 
-                    <Style x:Key="CtxBtnStyle" TargetType="Button">
-                        <Setter Property="Width" Value="24"/>
+                    <Style x:Key="CtxBtnStyle" TargetType="Button" BasedOn="{StaticResource PaletteButton}">
+                        <Setter Property="Width" Value="28"/>
                         <Setter Property="Height" Value="24"/>
-                        <Setter Property="Margin" Value="2"/>
-                        <Setter Property="Background" Value="Transparent"/>
-                        <Setter Property="BorderThickness" Value="1"/>
-                        <Setter Property="BorderBrush" Value="Transparent"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="Button">
-                                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                            BorderBrush="{TemplateBinding BorderBrush}"
-                                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsKeyboardFocused" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>
-                                        </Trigger>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="BorderBrush" Value="#888"/>
-                                            <Setter TargetName="Bd" Property="Background" Value="#22888888"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
+                        <Setter Property="Padding" Value="0"/>
                         <!-- Active State Trigger -->
                         <Style.Triggers>
                             <DataTrigger Value="True">
@@ -184,8 +234,8 @@
                                     </MultiBinding>
                                 </DataTrigger.Binding>
                                 <!-- Visual for Active State: Solid Border + Slight Background -->
-                                <Setter Property="BorderBrush" Value="{DynamicResource PrimaryTextBrush}"/>
-                                <Setter Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -193,7 +243,7 @@
                     <Style x:Key="CtxSeparatorStyle" TargetType="{x:Type Separator}">
                         <Setter Property="Background" Value="{DynamicResource WindowBorderBrush}"/>
                         <Setter Property="Height" Value="1"/>
-                        <Setter Property="Margin" Value="0,2,0,2"/>
+                        <Setter Property="Margin" Value="4,4"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="{x:Type Separator}">
@@ -202,35 +252,47 @@
                             </Setter.Value>
                         </Setter>
                     </Style>
+                    <Style x:Key="HighlightSwatchStyle" TargetType="Ellipse">
+                        <Setter Property="Width" Value="12"/>
+                        <Setter Property="Height" Value="12"/>
+                        <Setter Property="Stroke" Value="{DynamicResource WindowBorderBrush}"/>
+                        <Setter Property="StrokeThickness" Value="1"/>
+                        <Setter Property="Fill" Value="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}, Converter={StaticResource HighlightSwatchConverter}}"/>
+                    </Style>
 
                     <Style x:Key="CtxShortcutMenuItemStyle" TargetType="MenuItem">
                         <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-                        <Setter Property="Padding" Value="6,4"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="Padding" Value="4"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="MenuItem">
                                     <Grid SnapsToDevicePixels="True">
-                                        <Border x:Name="HeaderSurface" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <Border x:Name="HeaderSurface" Background="Transparent" CornerRadius="4" MinHeight="28"
+                                                BorderThickness="1" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="18"/>
+                                                    <ColumnDefinition Width="20"/>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="12"/>
                                                 </Grid.ColumnDefinitions>
+                                                <ContentPresenter ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                 <Path x:Name="CheckedGlyph" Data="M0,4 L3,7 L9,0" StrokeThickness="1.5"
-                                                      Stroke="{TemplateBinding Foreground}" HorizontalAlignment="Center"
+                                                      Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Center"
                                                       VerticalAlignment="Center" Visibility="Collapsed"/>
                                                 <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
                                                                   VerticalAlignment="Center"/>
-                                                <Path x:Name="SubmenuArrow" Grid.Column="2" Data="M0,0 L4,4 L0,8 Z"
-                                                      Fill="{TemplateBinding Foreground}" HorizontalAlignment="Right"
+                                                <Path x:Name="SubmenuArrow" Grid.Column="2" Margin="4,0,0,0" Data="M0,0 L4,4 L0,8"
+                                                      Stroke="{DynamicResource SecondaryTextBrush}" StrokeThickness="1.5" HorizontalAlignment="Right"
                                                       VerticalAlignment="Center" Visibility="Collapsed"/>
                                             </Grid>
                                         </Border>
-                                        <Popup x:Name="PART_Popup" Placement="Right" Focusable="False"
+                                        <Popup x:Name="PART_Popup" Placement="Right" Focusable="False" AllowsTransparency="True"
                                                IsOpen="{TemplateBinding IsSubmenuOpen}">
-                                            <Border Background="{DynamicResource ControlBackgroundBrush}"
-                                                    BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1" Padding="2">
+                                            <Border Background="{DynamicResource ControlBackgroundBrush}" MaxHeight="416"
+                                                    BorderBrush="{DynamicResource WindowBorderBrush}" BorderThickness="1"
+                                                    CornerRadius="4" Padding="4">
                                                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                                               Focusable="False">
                                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
@@ -248,6 +310,9 @@
                                         <Trigger Property="IsHighlighted" Value="True">
                                             <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
                                         </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="HeaderSurface" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                                        </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="HeaderSurface" Property="Opacity" Value="0.55"/>
                                         </Trigger>
@@ -260,30 +325,39 @@
                     <ContextMenu x:Key="ListBoxItemContextMenu" KeyDown="ContextMenu_KeyDown"
                                  Opened="ContextMenu_Opened" Closed="ContextMenu_Closed"
                                  DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}"
-                                 Foreground="{DynamicResource PrimaryTextBrush}" Background="{DynamicResource ControlBackgroundBrush}">
+                                 FontFamily="Segoe UI" Foreground="{DynamicResource PrimaryTextBrush}"
+                                 Background="{DynamicResource ControlBackgroundBrush}" MinWidth="224">
                         <ContextMenu.Template>
                             <ControlTemplate TargetType="ContextMenu">
                                 <Border Background="{TemplateBinding Background}"
                                         BorderBrush="{DynamicResource WindowBorderBrush}"
-                                        BorderThickness="1"
-                                        Padding="2">
+                                        BorderThickness="1" CornerRadius="8"
+                                        Padding="4">
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                                 </Border>
                             </ControlTemplate>
                         </ContextMenu.Template>
                         <ContextMenu.Resources>
                             <Style TargetType="Separator" BasedOn="{StaticResource CtxSeparatorStyle}"/>
+                            <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
                         </ContextMenu.Resources>
 
-                        <MenuItem Header="Switch" Click="ContextMenu_Switch" FontWeight="Bold" />
+                        <MenuItem Header="Switch to window" Click="ContextMenu_Switch" FontWeight="SemiBold">
+                            <MenuItem.Icon>
+                                <Path Data="M 0,4 H 8 M 4,0 L 8,4 L 4,8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5"/>
+                            </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Header="Close window" Click="ContextMenu_Close" />
                         <Separator />
-                        <MenuItem Header="Close" Click="ContextMenu_Close" />
                         <MenuItem Header="Pin" Click="ContextMenu_PinUnpin" Tag="PinUnpin">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                             </MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="Set app shortcut" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
+                            <MenuItem.Icon>
+                                <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
+                            </MenuItem.Icon>
                             <MenuItem.Resources>
                                 <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
                                 <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator" BasedOn="{StaticResource CtxSeparatorStyle}"/>
@@ -294,51 +368,54 @@
                         <Separator />
 
                         <!-- Color Row -->
-                        <MenuItem StaysOpenOnClick="True">
+                        <MenuItem StaysOpenOnClick="True" Focusable="False">
                              <MenuItem.Template>
-                                 <ControlTemplate>
-                                     <UniformGrid Columns="5" Rows="2" Margin="30,0,5,5"
+                                 <ControlTemplate TargetType="MenuItem">
+                                     <StackPanel Margin="8,4" HorizontalAlignment="Left">
+                                         <TextBlock Text="App highlight" Style="{StaticResource PaletteCaption}" Margin="0,0,0,4"/>
+                                         <UniformGrid Columns="5" Rows="2"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}">
 
                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="Highlight process with Red">
-                                            <Ellipse Width="14" Height="14" Fill="Red" Stroke="Black" StrokeThickness="0.5"/>
+                                            <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                         </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Orange" ToolTip="Highlight process with Orange">
-                                             <Ellipse Width="14" Height="14" Fill="Orange" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Green" ToolTip="Highlight process with Green">
-                                             <Ellipse Width="14" Height="14" Fill="Green" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Blue" ToolTip="Highlight process with Blue">
-                                             <Ellipse Width="14" Height="14" Fill="Blue" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="Highlight process with Purple">
-                                             <Ellipse Width="14" Height="14" Fill="Purple" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="Highlight process with Gold">
-                                             <Ellipse Width="14" Height="14" Fill="Gold" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="Highlight process with Cyan">
-                                             <Ellipse Width="14" Height="14" Fill="Cyan" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="Highlight process with HotPink">
-                                             <Ellipse Width="14" Height="14" Fill="HotPink" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="Highlight process with Teal">
-                                             <Ellipse Width="14" Height="14" Fill="Teal" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="Highlight process with Silver">
-                                             <Ellipse Width="14" Height="14" Fill="Silver" Stroke="Black" StrokeThickness="0.5"/>
+                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                     </UniformGrid>
+                                         </UniformGrid>
+                                     </StackPanel>
                                  </ControlTemplate>
                              </MenuItem.Template>
                         </MenuItem>
 
-                        <MenuItem StaysOpenOnClick="True">
+                        <MenuItem StaysOpenOnClick="True" Focusable="False">
                             <MenuItem.Template>
                                 <ControlTemplate TargetType="MenuItem">
-                                    <ItemsControl Margin="30,0,5,5" Width="140"
+                                    <ItemsControl Margin="8,0,8,4" Width="140" HorizontalAlignment="Left"
                                                   ItemsSource="{x:Static highlight:HighlightPalette.Markers}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><UniformGrid Columns="5"/></ItemsPanelTemplate>
@@ -362,11 +439,7 @@
                         <MenuItem Header="Open File Location" Click="ContextMenu_OpenFileLocation" />
                     </ContextMenu>
 
-                    <!--
-                        ITEM CONTAINER STYLE:
-                        Handles the BORDER and SELECTION background (Theme Blue).
-                        Also handles Mouse Hover borders.
-                    -->
+                    <!-- The container owns all interaction chrome; app highlights stay inside it. -->
                     <Style x:Key="WindowItemContainerStyle" TargetType="{x:Type ListBoxItem}">
                         <Setter Property="SnapsToDevicePixels" Value="True" />
                         <Setter Property="Padding" Value="0" />
@@ -375,6 +448,7 @@
                         <Setter Property="Background" Value="Transparent" />
                         <Setter Property="BorderThickness" Value="1" />
                         <Setter Property="BorderBrush" Value="Transparent"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
 
                         <Setter Property="ContextMenu" Value="{StaticResource ListBoxItemContextMenu}" />
                         <EventSetter Event="MouseDoubleClick" Handler="ListBoxItem_MouseDoubleClick" />
@@ -385,16 +459,22 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                                    <Border x:Name="Bd"
+                                    <Grid>
+                                        <Border x:Name="Bd"
                                             Background="{TemplateBinding Background}"
                                             BorderBrush="{TemplateBinding BorderBrush}"
                                             BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="4"
                                             Padding="{TemplateBinding Padding}"
                                             SnapsToDevicePixels="true">
-                                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                                           SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                                    </Border>
+                                        </Border>
+                                        <Border x:Name="KeyboardFocus" Margin="2" IsHitTestVisible="False"
+                                                CornerRadius="4" BorderThickness="1" Visibility="Collapsed"
+                                                BorderBrush="{DynamicResource FocusBrush}"/>
+                                    </Grid>
 
                                     <ControlTemplate.Triggers>
                                         <!-- 1. MOUSE HOVER: Theme Border + Theme Background -->
@@ -430,6 +510,9 @@
                                         <!-- 4. DISABLED -->
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="KeyboardFocus" Property="Visibility" Value="Visible"/>
                                         </Trigger>
                                     </ControlTemplate.Triggers>
                                 </ControlTemplate>
@@ -473,28 +556,17 @@
                         </Style.Triggers>
                     </Style>
 
-                    <!--
-                        DATA TEMPLATE:
-                        Handles the USER HIGHLIGHT (e.g. Red Background).
-                        This background sits *inside* the container border.
-                    -->
                     <DataTemplate x:Key="WindowItemTemplate">
-                        <Grid>
-                            <!-- 
-                                Highlight Border: 
-                                - Shows User Highlight Color.
-                                - When selected, it shows the 'Solid' user color.
-                            -->
+                        <Grid Height="40">
                             <Border x:Name="HighlightBorder"
                                     Background="{Binding HighlightBackgroundBrush}"
-                                    BorderThickness="0"
-                                    CornerRadius="0"
-                                    Margin="-1"
+                                    CornerRadius="4" Opacity="0.65"
                                     SnapsToDevicePixels="True"
                                     IsHitTestVisible="False"/>
+                            <Border Width="4" HorizontalAlignment="Left" Margin="0,4,0,4" CornerRadius="2"
+                                    Background="{Binding HighlightSolidBrush}" IsHitTestVisible="False"/>
 
-                            <!-- Content -->
-                            <Grid Margin="4">
+                            <Grid Margin="8,4,4,4">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -517,13 +589,25 @@
                                           Fill="{DynamicResource PrimaryTextBrush}" Visibility="Collapsed"
                                           ToolTip="Pinned application" AutomationProperties.Name="Pinned application"
                                           Data="M 4,0 H 12 L 10.5,2 V 6 L 13,9 V 10 H 8.8 V 13 L 8,16 L 7.2,13 V 10 H 3 V 9 L 5.5,6 V 2 Z" />
+                                    <Border Grid.Column="2" Height="20" VerticalAlignment="Center" CornerRadius="4"
+                                            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ShortcutLabel, TargetNullValue=''}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
                                     <TextBlock x:Name="AppShortcutLabel" Grid.Column="2" Text="{Binding ShortcutLabel}"
-                                               FontSize="11" TextAlignment="Center" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource PrimaryTextBrush}" />
+                                               FontSize="11" FontWeight="SemiBold" TextAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource AccentBrush}" />
                                 </Grid>
 
                                 <!-- Icon -->
-                                <Image x:Name="AppIcon" Grid.Column="1" Height="32" Width="32" Margin="0,0,6,0">
+                                <Image x:Name="AppIcon" Grid.Column="1" Height="24" Width="24" Margin="0,0,8,0">
                                 <Image.Source>
                                     <PriorityBinding>
                                         <Binding Path="HWnd" Converter="{StaticResource WindowHandleToIconConverter}" IsAsync="True" />
@@ -549,17 +633,17 @@
                             </Image>
 
                             <DockPanel Grid.Column="2" VerticalAlignment="Center">
-                                <Button x:Name="AppGroupToggle" DockPanel.Dock="Right" Margin="4,0,0,0" Padding="4,1"
+                                <Button x:Name="AppGroupToggle" DockPanel.Dock="Right" Margin="4,0,0,0" Padding="4,0"
                                         Content="{Binding AppGroupLabel}" Click="AppGroupToggle_Click" Focusable="False"
-                                        Background="{DynamicResource InputBackgroundBrush}" Foreground="{DynamicResource PrimaryTextBrush}"
+                                        VerticalAlignment="Center" Style="{StaticResource PaletteButton}"
+                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
                                         AutomationProperties.Name="Expand or collapse app windows"
                                         ToolTip="Expand or collapse windows from this app" />
                                 <StackPanel VerticalAlignment="Center">
                                 <!-- Main Title -->
                                 <TextBlock local:FormattedTextAttribute.FormattedText="{Binding Path=FormattedTitle}"
                                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                                           FontSize="14"
-                                           Margin="0,0,0,2">
+                                           FontSize="14">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}" />
@@ -606,12 +690,12 @@
                             <DataTrigger Binding="{Binding Marker, TargetNullValue=''}" Value="">
                                 <Setter TargetName="HighlightMarker" Property="Visibility" Value="Collapsed" />
                             </DataTrigger>
-                            <!-- 
-                                When Selected, switch to the SOLID highlight brush so the user's color 
-                                remains visible and strong against the blue selection background.
-                            -->
+                            <!-- Keep accent and marker; let selection and hover take precedence behind the text. -->
+                            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
+                                <Setter TargetName="HighlightBorder" Property="Opacity" Value="0.4"/>
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType={x:Type ListBoxItem}}}" Value="True">
-                                <Setter TargetName="HighlightBorder" Property="Background" Value="{Binding HighlightSolidBrush}"/>
+                                <Setter TargetName="HighlightBorder" Property="Opacity" Value="0.28"/>
                             </DataTrigger>
                         </DataTemplate.Triggers>
                     </DataTemplate>
@@ -619,6 +703,18 @@
                 </Grid.Resources>
 
             </Grid>
-        </DockPanel>
+            <Border x:Name="EmptySearchState" Grid.Row="2" Visibility="Collapsed" CornerRadius="4" Padding="16"
+                    BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}"
+                    Background="{DynamicResource ControlBackgroundBrush}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Text="No matching windows" FontSize="18" FontWeight="SemiBold"
+                               TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+                    <TextBlock Text="Try another title or app, or remove a filter." Style="{StaticResource PaletteCaption}"
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,12"/>
+                    <Button Content="Clear search" HorizontalAlignment="Center" Click="ClearSearch_Click"
+                            Style="{DynamicResource PrimaryActionButtonStyle}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Border>
 </Window>

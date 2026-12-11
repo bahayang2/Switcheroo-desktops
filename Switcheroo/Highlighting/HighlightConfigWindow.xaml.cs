@@ -1,17 +1,23 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using Switcheroo.Core;
 using Switcheroo.Core.Highlighting;
 
 namespace Switcheroo.Highlighting
 {
     public partial class HighlightConfigWindow : Window
     {
+        private const string ImmediateActionsHint = "Removing or reordering rules takes effect immediately.";
         private readonly HighlightService _service;
         private HighlightRule _currentRule;
+        private ConfiguredColor _loadedColorChoice;
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -21,12 +27,17 @@ namespace Switcheroo.Highlighting
         public HighlightConfigWindow(HighlightService service)
         {
             InitializeComponent();
+            if (MonitorHelper.GetMonitorFromCursor() is { } monitor)
+            {
+                MaxHeight = monitor.WpfWorkAreaHeight;
+                MaxWidth = monitor.WpfWorkAreaWidth;
+            }
             _service = service;
 
             CmbColor.ItemsSource = HighlightPalette.Colors;
 
             RefreshList();
-            
+
             Theme.Changed += Theme_Changed;
             Closed += (s, e) => Theme.Changed -= Theme_Changed;
         }
@@ -60,25 +71,20 @@ namespace Switcheroo.Highlighting
 
         private void RefreshList()
         {
-            // 1. Capture the rule we want to keep selected BEFORE clearing the list
             var ruleToRestore = _currentRule;
 
-            // 2. Reset the source
             RulesList.ItemsSource = null;
             RulesList.ItemsSource = _service.Rules;
-
-            // 3. Restore the selection using the local variable
-            if (ruleToRestore != null && _service.Rules.Contains(ruleToRestore))
-            {
-                RulesList.SelectedItem = ruleToRestore;
-            }
+            SelectRule(ruleToRestore);
+            UpdateRuleActions();
         }
 
         public void SelectRule(HighlightRule rule)
         {
-            if (_service.Rules.Contains(rule))
+            if (rule != null && _service.Rules.Contains(rule))
             {
                 RulesList.SelectedItem = rule;
+                RulesList.ScrollIntoView(rule);
             }
         }
 
@@ -90,52 +96,96 @@ namespace Switcheroo.Highlighting
                 Name = processName,
                 Argument = processName,
                 MatchType = MatchType.ProcessName,
-                ColorHex = Colors.Transparent.ToString()
+                ColorHex = HighlightPalette.Colors[0].Hex
             });
         }
 
-        private void RulesList_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            if (!ShowActivated) return;
+
+            if (_currentRule != null && RulesList.SelectedItem == null)
+                TxtPattern.Focus();
+            else if (RulesList.HasItems)
+                RulesList.Focus();
+            else
+                BtnAdd.Focus();
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && !CmbColor.IsDropDownOpen)
+            {
+                e.Handled = true;
+                Close();
+            }
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void RulesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (e.Source != RulesList) return;
             ShowRule(RulesList.SelectedItem as HighlightRule);
+        }
+
+        private void UpdateRuleActions()
+        {
+            int index = RulesList.SelectedIndex;
+            BtnRemove.IsEnabled = index >= 0;
+            BtnUp.IsEnabled = index > 0;
+            BtnDown.IsEnabled = index >= 0 && index < _service.Rules.Count - 1;
+        }
 
         private void ShowRule(HighlightRule rule)
         {
             _currentRule = rule;
             EditorPanel.IsEnabled = rule != null;
+            EditorPanel.Visibility = rule != null ? Visibility.Visible : Visibility.Collapsed;
+            EmptyEditor.Visibility = rule == null ? Visibility.Visible : Visibility.Collapsed;
+            RuleStatus.Text = ImmediateActionsHint;
+            UpdateRuleActions();
             var legacy = rule != null && rule.MatchType != MatchType.ProcessName;
-            LegacyRuleHint.Visibility = legacy ? Visibility.Visible : Visibility.Collapsed;
+            LegacyRuleNotice.Visibility = legacy ? Visibility.Visible : Visibility.Collapsed;
             LegacyRuleHint.Text = legacy
                 ? $"Inactive legacy rule ({rule.MatchType}): {rule.Argument}\nEnter a process name to reassign it."
                 : string.Empty;
 
             if (_currentRule != null)
             {
-                TxtName.Text = _currentRule.Name;
-                TxtPattern.Text = legacy ? string.Empty : _currentRule.Argument;
-                TxtMarker.Text = _currentRule.Marker;
+                TxtName.Text = _currentRule.Name ?? string.Empty;
+                TxtPattern.Text = legacy ? string.Empty : _currentRule.Argument ?? string.Empty;
+                TxtMarker.Text = _currentRule.Marker ?? string.Empty;
 
-                try
-                {
-                    Color ruleColor = (Color)ColorConverter.ConvertFromString(_currentRule.ColorHex);
-
-                    if (ruleColor.A == 0)
-                        // If fully transparent, select "None"
-                        CmbColor.SelectedIndex = 0;
-                    else
-                    {
-                        // Force Alpha to 255 (Opaque) to match the Dropdown items
-                        ruleColor.A = 255;
-                        CmbColor.SelectedValue = ruleColor.ToString();
-                    }
-                }
-                catch 
-                {
-                    CmbColor.SelectedIndex = 0;
-                }
-
-                // Fallback: If no color matches (e.g. null, empty, or different transparent code), select None
-                if (CmbColor.SelectedIndex == -1)
-                    CmbColor.SelectedIndex = 0;
+                LoadRuleColor(_currentRule.ColorHex);
+                EditorPanel.ScrollToTop();
             }
+        }
+
+        private void LoadRuleColor(string colorHex)
+        {
+            var palette = HighlightPalette.Colors;
+            CmbColor.ItemsSource = palette;
+            _loadedColorChoice = palette[0]; // None
+
+            if (!string.IsNullOrWhiteSpace(colorHex) &&
+                new ConfiguredColor(string.Empty, colorHex).Color is { A: > 0 } color)
+            {
+                _loadedColorChoice = palette.FirstOrDefault(item => item.Color == color);
+                if (_loadedColorChoice == null)
+                {
+                    _loadedColorChoice = new ConfiguredColor($"Custom ({color})", color);
+                    CmbColor.ItemsSource = palette.Append(_loadedColorChoice).ToArray();
+                }
+            }
+
+            CmbColor.SelectedItem = _loadedColorChoice;
+        }
+
+        private void AnnounceRuleChange(string message)
+        {
+            RuleStatus.Text = message;
+            UIElementAutomationPeer.CreatePeerForElement(RuleStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
         private void BtnAdd_Click(object sender, RoutedEventArgs e)
@@ -155,30 +205,37 @@ namespace Switcheroo.Highlighting
 
                 if (_service.Rules.Count > 0)
                 {
-                    // Select the item at the same index (next item), or the last item if we removed the last one
-                    RulesList.SelectedIndex = Math.Min(selectedIndex, _service.Rules.Count - 1);
+                    SelectRule(_service.Rules[Math.Min(selectedIndex, _service.Rules.Count - 1)]);
+                    RulesList.Focus();
                 }
+                else
+                    BtnAdd.Focus();
+                AnnounceRuleChange("Rule removed.");
             }
         }
 
-        private void BtnUp_Click(object sender, RoutedEventArgs e)
-        {
-            if (RulesList.SelectedItem is HighlightRule rule)
-            {
-                _service.MoveRuleUp(rule);
-                RefreshList();
-                RulesList.SelectedItem = rule;
-            }
-        }
+        private void BtnUp_Click(object sender, RoutedEventArgs e) => MoveRule(up: true);
 
-        private void BtnDown_Click(object sender, RoutedEventArgs e)
+        private void BtnDown_Click(object sender, RoutedEventArgs e) => MoveRule(up: false);
+
+        private void MoveRule(bool up)
         {
-            if (RulesList.SelectedItem is HighlightRule rule)
+            if (RulesList.SelectedItem is not HighlightRule rule) return;
+
+            int oldIndex = RulesList.SelectedIndex;
+            var action = up ? BtnUp : BtnDown;
+            bool hadFocus = action.IsKeyboardFocused;
+            if (up) _service.MoveRuleUp(rule);
+            else _service.MoveRuleDown(rule);
+
+            if (_service.Rules.IndexOf(rule) == oldIndex) return;
+            RefreshList();
+            if (hadFocus)
             {
-                _service.MoveRuleDown(rule);
-                RefreshList();
-                RulesList.SelectedItem = rule;
+                if (action.IsEnabled) action.Focus();
+                else RulesList.Focus();
             }
+            AnnounceRuleChange(up ? "Rule moved up." : "Rule moved down.");
         }
 
         private void BtnSave_Click(object sender, RoutedEventArgs e)
@@ -188,7 +245,8 @@ namespace Switcheroo.Highlighting
             var processName = TxtPattern.Text.Trim();
             if (processName.Length == 0)
             {
-                MessageBox.Show(this, "Enter the executable's process name (without .exe).", Title);
+                MessageBox.Show(this, "Enter the executable's process name (without .exe).", Title,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
                 TxtPattern.Focus();
                 return;
             }
@@ -196,7 +254,9 @@ namespace Switcheroo.Highlighting
             var existing = _service.FindMatch(processName);
             if (existing != null && existing != _currentRule && !HighlightMatcher.IsMatch(_currentRule, processName))
             {
-                MessageBox.Show(this, "A highlight rule already exists for this process. Select it to make changes.", Title);
+                MessageBox.Show(this, "A highlight rule already exists for this process. Select it to make changes.", Title,
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                TxtPattern.Focus();
                 return;
             }
 
@@ -207,7 +267,9 @@ namespace Switcheroo.Highlighting
                 MatchType = MatchType.ProcessName,
                 Argument = processName,
                 Marker = TxtMarker.Text,
-                ColorHex = (string)CmbColor.SelectedValue
+                ColorHex = CmbColor.SelectedItem is ConfiguredColor selectedColor && selectedColor != _loadedColorChoice
+                    ? selectedColor.Hex
+                    : _currentRule.ColorHex
             };
             bool saved = _service.Rules.Contains(_currentRule)
                 ? _service.ReplaceRule(_currentRule, edited)
@@ -215,7 +277,10 @@ namespace Switcheroo.Highlighting
             if (!saved) return;
             RefreshList();
             SelectRule(edited);
+            AnnounceRuleChange("Rule saved.");
         }
+
+        private void ClearMarker_Click(object sender, RoutedEventArgs e) => TxtMarker.Text = string.Empty;
 
         private void Emoji_Click(object sender, RoutedEventArgs e)
         {

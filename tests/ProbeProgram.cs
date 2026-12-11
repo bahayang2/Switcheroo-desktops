@@ -59,6 +59,8 @@ internal static class ProbeProgram
                     return RunDesktop((_, path) => MarkerLayoutProbe.Run(path, null));
                 case ["marker-layout", "--capture", var directory]:
                     return RunDesktop((_, path) => MarkerLayoutProbe.Run(path, directory));
+                case ["visual-capture", var theme, var scale, var directory]:
+                    return RunDesktop((_, _) => VisualCaptureProbe.Run(theme, scale, directory));
                 case ["alt-held-pin"]:
                     return RunDesktop((folder, _) => AltHeldPinProbe.Run(folder));
                 case ["tray"]:

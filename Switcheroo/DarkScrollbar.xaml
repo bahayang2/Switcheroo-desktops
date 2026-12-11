@@ -59,7 +59,7 @@
     <!--ScrollBars-->
     <Style x:Key="DarkScrollBar" TargetType="{x:Type ScrollBar}">
         <Setter Property="Stylus.IsFlicksEnabled" Value="false" />
-        <Setter Property="Foreground" Value="#686868" />
+        <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <!-- Set physical width to 12 to create a comfortable hover zone -->
         <Setter Property="Width" Value="12" />
@@ -86,11 +86,11 @@
                     <ControlTemplate.Triggers>
                         <!-- Color on Hover -->
                         <Trigger SourceName="Thumb" Property="IsMouseOver" Value="true">
-                            <Setter Value="#9E9E9E" TargetName="Thumb" Property="Background" />
+                            <Setter Value="{DynamicResource PrimaryTextBrush}" TargetName="Thumb" Property="Background" />
                         </Trigger>
                         <!-- Color on Drag -->
                         <Trigger SourceName="Thumb" Property="IsDragging" Value="true">
-                            <Setter Value="#bEbEbE" TargetName="Thumb" Property="Background" />
+                            <Setter Value="{DynamicResource AccentBrush}" TargetName="Thumb" Property="Background" />
                         </Trigger>
                         
                         <Trigger Property="IsEnabled" Value="false">

@@ -31,7 +31,6 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using System.Windows.Forms;
 using System.Windows.Interop;
@@ -50,6 +49,7 @@ using Application = System.Windows.Application;
 using MatchType = Switcheroo.Core.Highlighting.MatchType;
 using MessageBox = System.Windows.MessageBox;
 using NotifyIcon = System.Windows.Forms.NotifyIcon;
+using PanelBorder = System.Windows.Controls.Border;
 
 
 namespace Switcheroo
@@ -75,6 +75,8 @@ namespace Switcheroo
         private AltTabHook _altTabHook;
         private SystemWindow _foregroundWindow;
         private bool _altTabAutoSwitch;
+        private bool _suppressAltRelease;
+        private bool _enterCommitsWindow;
         private DispatcherOperation _pendingAltRelease;
         private bool _openedByAltTab;
         private bool _shortcutAttempted;
@@ -144,13 +146,16 @@ namespace Switcheroo
 
         private class DesktopColumn
         {
-            public DesktopColumn(VirtualDesktop desktop, ObservableCollection<AppWindowViewModel> windows, PerformanceListBox listBox, ColumnDefinition columnDefinition, DockPanel panel)
+            public DesktopColumn(VirtualDesktop desktop, ObservableCollection<AppWindowViewModel> windows, PerformanceListBox listBox,
+                ColumnDefinition columnDefinition, DockPanel panel, Border header, Border headerIndicator)
             {
                 Desktop = desktop;
                 Windows = windows;
                 ListBox = listBox;
                 ColumnDefinition = columnDefinition;
                 Panel = panel;
+                Header = header;
+                HeaderIndicator = headerIndicator;
             }
 
             public VirtualDesktop Desktop { get; private set; }
@@ -159,6 +164,8 @@ namespace Switcheroo
             public PerformanceListBox ListBox { get; private set; }
             public ColumnDefinition ColumnDefinition { get; private set; }
             public DockPanel Panel { get; private set; }
+            public Border Header { get; }
+            public Border HeaderIndicator { get; }
         }
 
         /// =================================
@@ -178,21 +185,16 @@ namespace Switcheroo
                 var key = (args.Key == Key.System) ? args.SystemKey : args.Key;
 
                 // Opacity is set to 0 right away so it appears that action has been taken right away...
-                if (key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+                if (key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control) &&
+                    args.OriginalSource is not System.Windows.Controls.Primitives.ButtonBase && !IsWindowActionOpen &&
+                    GetSelectedWindowHandle() != IntPtr.Zero)
                 {
+                    _enterCommitsWindow = true;
                     Opacity = 0;
                 }
                 else if ((args.Key == Key.Escape) || (args.Key == Key.Q && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)))
                 {
                     Opacity = 0;
-                }
-                else if (args.SystemKey == Key.S && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
-                {
-                    _altTabAutoSwitch = false;
-                    ClearAppShortcut();
-                    tb.Text = "";
-                    tb.IsEnabled = true;
-                    tb.Focus();
                 }
             };
 
@@ -204,8 +206,9 @@ namespace Switcheroo
                 // Console.WriteLine("KeyUp: " + key + " Modifiers: " + Keyboard.Modifiers + " AutoSwitch: " + _altTabAutoSwitch + " SystemKey: " + args.SystemKey);
 
                 // ... But only when the keys are release, the action is actually executed
-                if (key == Key.Enter && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+                if (key == Key.Enter && _enterCommitsWindow)
                 {
+                    _enterCommitsWindow = false;
                     Switch();
                 }
                 // Handle both Esc key and Alt+Q to dismiss Switcheroo
@@ -224,7 +227,28 @@ namespace Switcheroo
         protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (GetAppShortcutSlot(key) is int slot)
+            var modifiers = Keyboard.Modifiers;
+            // Function-key commands remain reachable before releasing Alt in the Alt+Tab panel.
+            bool panelFunctionKey = modifiers is ModifierKeys.None or ModifierKeys.Alt;
+            if ((key == Key.F1 && panelFunctionKey) || (key == Key.Escape && (HelpPopup.IsOpen || _helpEscape)))
+            {
+                e.Handled = true;
+                if (key == Key.Escape)
+                    _helpEscape = true;
+                if (!e.IsRepeat && (key == Key.F1 || HelpPopup.IsOpen))
+                    ToggleHelp();
+            }
+            else if ((key == Key.F3 && panelFunctionKey) ||
+                (key == Key.S && modifiers == ModifierKeys.Alt && (!_openedByAltTab || !HasAltSearchAssignment)))
+            {
+                e.Handled = true;
+                FocusSearch();
+            }
+            else if ((key == Key.F10 && (modifiers & ~ModifierKeys.Alt) == ModifierKeys.Shift) || key == Key.Apps)
+            {
+                e.Handled = OpenSelectedWindowActions();
+            }
+            else if (GetAppShortcutSlot(key) is int slot)
             {
                 e.Handled = true;
                 if (!e.IsRepeat)
@@ -237,7 +261,19 @@ namespace Switcheroo
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (key == Key.LeftAlt)
+            {
                 AltTabDiagnosticWpfRelease(e.Handled);
+                if (_suppressAltRelease)
+                {
+                    _suppressAltRelease = false;
+                    e.Handled = true;
+                }
+            }
+            if (key == Key.Escape && _helpEscape)
+            {
+                _helpEscape = false;
+                e.Handled = true;
+            }
             if (!e.Handled && (GetAppShortcutSlot(key).HasValue ||
                 (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control), fromWpf: true))))
                 e.Handled = true;
@@ -348,10 +384,7 @@ namespace Switcheroo
             }
             else if (!tb.IsEnabled)
             {
-                _altTabAutoSwitch = false;
-                tb.Clear();
-                tb.IsEnabled = true;
-                tb.Focus();
+                FocusSearch();
             }
             return true;
         }
@@ -462,16 +495,37 @@ namespace Switcheroo
             };
             runOnStartupMenuItem.Click += (s, e) => RunOnStartup(runOnStartupMenuItem);
 
-            var menu = new ContextMenuStrip();
-            menu.Opening += (s, e) => runOnStartupMenuItem.Checked = new AutoStart().IsEnabled;
+            runOnStartupMenuItem.AccessibleDescription = "Start Switcheroo when you sign in to Windows.";
+            var diagnostic = CreateAltTabDiagnosticMenuItem();
+            var menu = new ContextMenuStrip { AccessibleName = "Switcheroo notification area menu" };
             menu.Items.AddRange(new ToolStripItem[]
             {
                 new ToolStripMenuItem("&Options", null, (s, e) => Options()),
+                new ToolStripMenuItem("&Process highlights…", null, (s, e) =>
+                {
+                    EnsureHighlightConfigWindow();
+                    _highlightConfigWindow.Show();
+                    _highlightConfigWindow.Activate();
+                }),
                 runOnStartupMenuItem,
+                new ToolStripSeparator(),
                 new ToolStripMenuItem("&About", null, (s, e) => About()),
-                CreateAltTabDiagnosticMenuItem(),
+                diagnostic,
+                new ToolStripSeparator(),
                 new ToolStripMenuItem("E&xit", null, (s, e) => Quit())
             });
+
+            void UpdateTheme() => UpdateTrayMenuTheme(menu, diagnostic.DropDown);
+            EventHandler onThemeChanged = (_, _) => UpdateTheme();
+            Theme.Changed += onThemeChanged;
+            menu.Opening += (_, _) =>
+            {
+                runOnStartupMenuItem.Checked = new AutoStart().IsEnabled;
+                UpdateTheme(); // Also picks up Windows high contrast changes before the menu opens.
+            };
+            UpdateTheme();
+
+            // NotifyIcon supplies the shell anchor, keyboard invocation, and dismissal.
             _notifyIcon = new NotifyIcon
             {
                 Text = "Switcheroo",
@@ -481,6 +535,7 @@ namespace Switcheroo
             };
             Closed += (s, e) =>
             {
+                Theme.Changed -= onThemeChanged;
                 _notifyIcon.Dispose();
                 _notifyIcon = null;
                 menu.Dispose();
@@ -527,17 +582,28 @@ namespace Switcheroo
                 var columnDefinition = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
                 ColumnsGrid.ColumnDefinitions.Add(columnDefinition);
 
-                var panel = new DockPanel { LastChildFill = true };
+                var panel = new DockPanel
+                {
+                    LastChildFill = true,
+                    ClipToBounds = true
+                };
                 Grid.SetColumn(panel, i);
 
-                var header = new TextBlock
+                var header = new Border { CornerRadius = new CornerRadius(4, 4, 0, 0), Padding = new Thickness(8, 4, 8, 4) };
+                header.SetResourceReference(PanelBorder.BackgroundProperty, "ControlBackgroundBrush");
+                header.SetResourceReference(PanelBorder.BorderBrushProperty, "SubtleBorderBrush");
+                header.BorderThickness = new Thickness(0, 0, 0, 1);
+                var headerContents = new DockPanel();
+                var indicator = new Border { Width = 4, Height = 12, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) };
+                DockPanel.SetDock(indicator, Dock.Left);
+                headerContents.Children.Add(indicator);
+                headerContents.Children.Add(new TextBlock
                 {
                     Text = desktop.Name,
-                    FontSize = 12,
-                    FontWeight = FontWeights.SemiBold,
-                    Margin = new Thickness(4, 4, 4, 2),
-                    Foreground = TryFindResource("PrimaryTextBrush") as Brush ?? Brushes.Black
-                };
+                    ToolTip = desktop.Name,
+                    Style = (Style)FindResource("DesktopHeaderStyle")
+                });
+                header.Child = headerContents;
                 DockPanel.SetDock(header, Dock.Top);
                 panel.Children.Add(header);
 
@@ -549,6 +615,7 @@ namespace Switcheroo
                     ToolTip = desktop.Name
                 };
                 listBox.GotFocus += ListBox_GotFocus;
+                listBox.SelectionChanged += (_, _) => UpdateWindowActionsButton();
                 panel.Children.Add(listBox);
 
                 ColumnsGrid.Children.Add(panel);
@@ -556,7 +623,7 @@ namespace Switcheroo
                 var windows = new ObservableCollection<AppWindowViewModel>();
                 listBox.ItemsSource = windows;
 
-                _desktopColumns.Add(new DesktopColumn(desktop, windows, listBox, columnDefinition, panel));
+                _desktopColumns.Add(new DesktopColumn(desktop, windows, listBox, columnDefinition, panel, header, indicator));
                 _listBoxes.Add(listBox);
             }
 
@@ -720,16 +787,8 @@ namespace Switcheroo
             }
             else
             {
-                // Reset placeholder / Clear text logic
                 tb.TextChanged -= TextChanged;
-                if (_altTabAutoSwitch)
-                {
-                    tb.Text = "Press Alt + S to search";
-                }
-                else
-                {
-                    tb.Clear();
-                }
+                tb.Clear();
                 tb.TextChanged += TextChanged;
 
                 if (tb.IsEnabled) tb.Focus();
@@ -771,6 +830,7 @@ namespace Switcheroo
 
             // Activate the calculated column
             SetActiveColumn(newActiveIndex, focus, false);
+            UpdateSearchPresentation();
 
             long tAfterSetActiveColumn = sw.ElapsedMilliseconds;
 
@@ -942,6 +1002,16 @@ namespace Switcheroo
             var currentListBox = _visibleListBoxes[_activeColumnIndex];
 
             currentListBox.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ActiveColumnBrush");
+            foreach (var column in _desktopColumns)
+            {
+                bool active = column.ListBox == currentListBox;
+                column.Header.SetResourceReference(PanelBorder.BackgroundProperty, active ? "ActiveColumnBrush" : "ControlBackgroundBrush");
+                if (active)
+                    column.HeaderIndicator.SetResourceReference(PanelBorder.BackgroundProperty, "AccentBrush");
+                else
+                    column.HeaderIndicator.ClearValue(PanelBorder.BackgroundProperty);
+            }
+            UpdateWindowActionsButton();
 
             if (currentListBox.Items.Count > 0)
             {
@@ -1039,7 +1109,10 @@ namespace Switcheroo
                 column.ColumnDefinition.Width = visible ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
                 column.Panel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
                 if (visible)
+                {
+                    column.Panel.Margin = _visibleListBoxes.Count == 0 ? new Thickness(0) : new Thickness(8, 0, 0, 0);
                     _visibleListBoxes.Add(column.ListBox);
+                }
             }
 
             return _visibleListBoxes.Count;
@@ -1150,6 +1223,10 @@ namespace Switcheroo
             CancelPendingAltRelease();
             _altTabAutoSwitch = false;
             _openedByAltTab = false;
+            _suppressAltRelease = false;
+            _enterCommitsWindow = false;
+            _helpEscape = false;
+            HelpPopup.IsOpen = false;
             ClearAppShortcut();
             _wheelRemainder = 0;
             _currentMonitor = null; // Clear cached monitor so it's detected fresh next time
@@ -1242,7 +1319,7 @@ namespace Switcheroo
                  TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
                  
                  // Refresh search results if active
-                 if (!string.IsNullOrEmpty(tb.Text))
+                 if (HasSearchQuery)
                  {
                      TextChanged(tb, null);
                  }
@@ -1331,13 +1408,9 @@ namespace Switcheroo
 
         private void SearchBoxContainer_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
-            // If the box is disabled (Alt-Tab mode), activate it
-            if (!tb.IsEnabled)
+            if (e.ChangedButton == MouseButton.Left && !tb.IsEnabled && !WindowActionsButton.IsMouseOver)
             {
-                _altTabAutoSwitch = false;
-                tb.IsEnabled = true;
-                tb.Text = ""; // Clear the placeholder
-                tb.Focus();
+                FocusSearch();
                 e.Handled = true;
             }
         }
@@ -1360,6 +1433,7 @@ namespace Switcheroo
                 LoadData(InitialFocus.NextItem, cursorMonitor);
 
                 tb.IsEnabled = true;
+                UpdateSearchPresentation();
                 Show();
                 Activate();
                 Keyboard.Focus(tb);
@@ -1433,9 +1507,9 @@ namespace Switcheroo
                 {
                     _altTabAutoSwitch = true;
                     tb.IsEnabled = false;
-                    tb.Text = "Press Alt + S to search";
                     Keyboard.Focus(this);
                 }
+                UpdateSearchPresentation();
                 Opacity = 1;
                 
                 sw.Stop();
@@ -1552,6 +1626,7 @@ namespace Switcheroo
                 RebindDesktopRows(column, PresentDesktopRows(column, searching: true));
             }
 
+            UpdateSearchPresentation();
             if (_visibleListBoxes.Count == 0)
             {
                 return;
@@ -1626,11 +1701,7 @@ namespace Switcheroo
                 var contextMenu = listBoxItem.ContextMenu;
                 if (contextMenu != null)
                 {
-                    foreach (var item in contextMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(item => Equals(item.Tag, "PinUnpin")))
-                    {
-                        item.Header = window.IsPinned ? "Unpin" : "Pin";
-                        item.IsEnabled = !string.IsNullOrWhiteSpace(window.ProcessTitle);
-                    }
+                    contextMenu.ClearValue(System.Windows.Controls.ContextMenu.PlacementProperty);
                     PopulateWindowActions(contextMenu, window);
                 }
             }
@@ -1793,6 +1864,7 @@ namespace Switcheroo
                 _visibleListBoxes[newActiveVisibleIndex].SelectedIndex = 0;
             }
             ScrollSelectedItemIntoView();
+            UpdateSearchPresentation();
         }
 
 
@@ -1925,7 +1997,7 @@ namespace Switcheroo
             }
         }
 
-        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement;
+        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement || HelpPopup.IsOpen;
 
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {
@@ -1989,13 +2061,6 @@ namespace Switcheroo
             var windowHandle = new WindowInteropHelper(this).Handle;
             var window = new SystemWindow(windowHandle);
             window.Style = window.Style & ~WindowStyleFlags.SYSMENU;
-        }
-
-        private void ShowHelpTextBlock_OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
-        {
-            var duration = new Duration(TimeSpan.FromSeconds(0.150));
-            var newHeight = HelpPanel.Height > 0 ? 0 : +17;
-            HelpPanel.BeginAnimation(HeightProperty, new DoubleAnimation(HelpPanel.Height, newHeight, duration));
         }
 
         private void ShowStartupNotification()

@@ -1,5 +1,10 @@
 # Windows integration probes
 
+For matched before/after captures in the two themes and at 100% and 150%
+WPF rendering scale, see [Visual QA](VISUAL-QA.md). For native input tests,
+use an unlocked interactive Windows desktop: a passing bitmap capture does
+not establish that Alt release transfers foreground ownership.
+
 From the repository root on Windows, using the .NET 11 SDK:
 
 ```powershell
@@ -57,7 +62,8 @@ Pass `--capture <directory>` to either probe to save rendered evidence.
 Run `& $probe app-shortcuts` on an unlocked desktop without other input. It
 opens its own fixture windows and sends Alt+Tab and top-row digits only while
 the fixtures or probe panel are foreground. It checks the real Options picker
-and persisted slots, same-app cycling, `0`, search, and a single switch when Alt
+and persisted slots, jumping to the `Alt+Z` assignment, same-app cycling,
+`0`, search, and a single switch when Alt
 is released. Unassigned digits and closed targets must leave the panel open.
 Use `& $probe app-shortcuts --plain-alt-tab` to check that two, three, or four
 Tab presses under one Alt hold commit the selected window on release, with app

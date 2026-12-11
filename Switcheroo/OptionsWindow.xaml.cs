@@ -29,6 +29,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Forms;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -38,6 +39,7 @@ using Switcheroo.Properties;
 using Application = System.Windows.Application;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using MessageBox = System.Windows.MessageBox;
+using MouseWheelEventArgs = System.Windows.Input.MouseWheelEventArgs;
 
 namespace Switcheroo
 {
@@ -118,7 +120,8 @@ namespace Switcheroo
             int gap = Settings.Default.MarkerIconGap;
             MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
                 ? gap : MarkerGapToMarginConverter.DefaultGap).ToString();
-            MarkerIconGapHelp.Text = $"0–{MarkerGapToMarginConverter.MaximumGap} px. Default: {MarkerGapToMarginConverter.DefaultGap} px.";
+            MarkerIconGapHelp.Text = $"0–{MarkerGapToMarginConverter.MaximumGap} px (default: {MarkerGapToMarginConverter.DefaultGap}). " +
+                                     "Applies only when markers come before the icon.";
 
             // Set the theme combobox based on current setting
             var currentTheme = Settings.Default.Theme;
@@ -140,14 +143,21 @@ namespace Switcheroo
             BackupTab.Visibility = Visibility.Visible;
             var recovery = _portableSettings.RecoveryNotice;
             var blocked = _portableSettings.WriteBlockReason;
+            var status = string.Join(" ", new[] { recovery, blocked }.Where(text => !string.IsNullOrEmpty(text)));
+            bool statusChanged = PortableSettingsStatus.Text != status;
             Ok.IsEnabled = ControlOptions.IsEnabled = AppearanceOptions.IsEnabled = AdvancedOptions.IsEnabled =
                 AppShortcutOptions.IsEnabled = blocked == null;
             if (blocked != null)
                 OptionsTabs.SelectedItem = BackupTab;
             ImportSettingsButton.IsEnabled = blocked == null || recovery != null;
             RestoreSettingsButton.IsEnabled = _portableSettings.CanRestoreBackup;
-            PortableSettingsStatus.Text = (recovery == null ? "" : recovery + " ") + (blocked ?? "");
-            PortableSettingsStatus.Visibility = blocked == null ? Visibility.Collapsed : Visibility.Visible;
+            RestoreSettingsUnavailable.Visibility = RestoreSettingsButton.IsEnabled || (blocked != null && recovery == null)
+                ? Visibility.Collapsed : Visibility.Visible;
+            SettingsReadOnly.Visibility = blocked == null ? Visibility.Collapsed : Visibility.Visible;
+            PortableSettingsStatus.Text = status;
+            PortableSettingsStatus.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (statusChanged && PortableSettingsStatus.IsVisible && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+                UIElementAutomationPeer.CreatePeerForElement(PortableSettingsStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
         private void ExportSettings_Click(object sender, RoutedEventArgs e)
@@ -246,6 +256,7 @@ namespace Switcheroo
 
         private void RefreshShortcutApps_Click(object sender, RoutedEventArgs e)
         {
+            var selectedSlot = ShortcutKeyPicker.SelectedValue as int?;
             var slots = GetShortcutDraft();
             var apps = new Dictionary<string, ShortcutApp>(AppShortcuts.AppComparer);
             var unassigned = new ShortcutApp(string.Empty, "Not assigned", IntPtr.Zero);
@@ -275,6 +286,50 @@ namespace Switcheroo
                 };
             }
             AppShortcutRows.ItemsSource = rows;
+            ShortcutKeyPicker.ItemsSource = rows;
+            ShortcutKeyPicker.SelectedValue = selectedSlot ?? rows[0].Digit;
+        }
+
+        private void ShortcutKeyPicker_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && !ShortcutKeyPicker.IsDropDownOpen)
+            {
+                e.Handled = true;
+                FocusShortcutAssignment();
+            }
+        }
+
+        private void JumpShortcut_Click(object sender, RoutedEventArgs e) => FocusShortcutAssignment();
+
+        private void FocusShortcutAssignment()
+        {
+            if (ShortcutKeyPicker.SelectedItem is not ShortcutRow row)
+                return;
+
+            AppShortcutRows.UpdateLayout();
+            if (AppShortcutRows.ItemContainerGenerator.ContainerFromItem(row) is not System.Windows.Controls.ContentPresenter container)
+                return;
+
+            container.ApplyTemplate();
+            if (container.ContentTemplate?.FindName("ShortcutAppPicker", container) is not System.Windows.Controls.ComboBox picker)
+                return;
+
+            picker.BringIntoView();
+            picker.Focus();
+        }
+
+        private void ShortcutListScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            bool atEdge = e.Delta > 0 ? ShortcutListScroll.VerticalOffset <= 0
+                : ShortcutListScroll.VerticalOffset >= ShortcutListScroll.ScrollableHeight;
+            if (!atEdge || ShortcutPageScroll.ScrollableHeight <= 0)
+                return;
+
+            e.Handled = true;
+            ShortcutPageScroll.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+            {
+                RoutedEvent = Mouse.MouseWheelEvent
+            });
         }
 
         private static string GetShortcutAppName(AppWindow window, string key)
@@ -300,6 +355,7 @@ namespace Switcheroo
         {
             public int Digit { get; } = digit;
             public string Label => AppShortcuts.GetLabel(Digit);
+            public string SearchKey => Label.Substring("Alt+".Length);
             public ShortcutApp[] Apps { get; } = apps;
             private ShortcutApp _selected = selected;
             public ShortcutApp SelectedApp

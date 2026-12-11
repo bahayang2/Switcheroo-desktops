@@ -11,8 +11,9 @@ internal static class TrayProbe
     internal static int Run()
     {
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        Theme.Apply();
         var panel = new MainWindow();
+        // Program.Main constructs the switcher before App.OnStartup loads the theme.
+        Theme.Apply();
         app.MainWindow = panel;
         var tray = (Forms.NotifyIcon)typeof(MainWindow).GetField("_notifyIcon", BindingFlags.Instance | BindingFlags.NonPublic)
             .GetValue(panel);

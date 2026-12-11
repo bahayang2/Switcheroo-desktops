@@ -15,6 +15,9 @@ using MatchType = Switcheroo.Core.Highlighting.MatchType;
 
 internal static class ProcessHighlightsProbe
 {
+    private const string CustomColor = "#FF227DBB";
+    private const string TranslucentRed = "#80FF0000";
+
     internal static int Run(string captureDirectory)
     {
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -28,7 +31,11 @@ internal static class ProcessHighlightsProbe
                 new() { Name = "Old title pattern", MatchType = MatchType.WindowTitleRegex,
                     Argument = ".*", ColorHex = "#FF008000", Marker = "⭐" },
                 new() { Name = "Brave", MatchType = MatchType.ProcessName,
-                    Argument = "brave", ColorHex = "#FF0000FF", Marker = "🔖" }
+                    Argument = "brave", ColorHex = "#FF0000FF", Marker = "🔖" },
+                new() { Name = "Orbit", MatchType = MatchType.ProcessName,
+                    Argument = "orbit", ColorHex = CustomColor, Marker = "🚩" },
+                new() { Name = "Relay", MatchType = MatchType.ProcessName,
+                    Argument = "relay", ColorHex = TranslucentRed }
             ];
             using var xml = new StringWriter();
             new XmlSerializer(typeof(System.Collections.Generic.List<HighlightRule>)).Serialize(xml, rules.ToList());
@@ -40,7 +47,7 @@ internal static class ProcessHighlightsProbe
             Require(service.FindMatch("CHATGPT") == null && service.FindMatch("Chrome_WidgetWin_1") == null &&
                 service.FindMatch("brav") == null && service.FindMatch(" BRAVE ")?.Marker == "🔖",
                 "Only exact, case-insensitive process names match; class and title rules are inactive.");
-            Require(service.Rules.Count == 3 && service.Rules[0].Id == rules[0].Id &&
+            Require(service.Rules.Count == rules.Length && service.Rules[0].Id == rules[0].Id &&
                 service.Rules[1].Argument == ".*", "Legacy rules must load without data loss.");
             Console.WriteLine("PASS: legacy class and title rules are retained without applying");
 
@@ -83,8 +90,39 @@ internal static class ProcessHighlightsProbe
             settings["Theme"] = "Dark";
             Theme.Apply();
             Capture(editor, "editor-assigned-dark");
-            editor.Close();
             Console.WriteLine("PASS: rendered 20 presets; reassigned a legacy rule and verified emoji and color after reload");
+
+            var colors = (ComboBox)editor.FindName("CmbColor");
+            var name = (TextBox)editor.FindName("TxtName");
+            editor.SelectRule(service.FindMatch("orbit"));
+            Require(colors.SelectedItem is ConfiguredColor custom && custom.Hex == CustomColor &&
+                custom.Name.StartsWith("Custom", StringComparison.Ordinal),
+                "A valid color outside the palette is shown as Custom, not as None.");
+            name.Text = "Orbit review";
+            Click(ButtonNamed(palette, "Star"));
+            Click(save);
+            editor.SelectRule(service.FindMatch("relay"));
+            Require(colors.SelectedValue is string color && color == TranslucentRed,
+                "A translucent palette hue is not replaced with the opaque palette color.");
+            name.Text = "Relay build";
+            Click(save);
+            settings.Reload();
+            reloaded = new HighlightService();
+            Require(reloaded.FindMatch("orbit") is { Name: "Orbit review", Marker: "⭐", ColorHex: CustomColor } &&
+                reloaded.FindMatch("relay") is { Name: "Relay build", ColorHex: TranslucentRed },
+                "Name and marker edits preserve valid custom colors exactly after reload.");
+
+            editor.SelectRule(service.FindMatch("brave"));
+            Require(colors.Items.OfType<ConfiguredColor>().All(item => item.Hex != CustomColor && item.Hex != TranslucentRed),
+                "A saved color is offered only for its own rule.");
+            editor.SelectRule(service.FindMatch("orbit"));
+            colors.SelectedValue = "#00000000";
+            Click(save);
+            settings.Reload();
+            Require(new HighlightService().FindMatch("orbit") is { ColorHex: "#00000000", Marker: "⭐" },
+                "Explicitly choosing None removes the custom color without clearing the marker.");
+            editor.Close();
+            Console.WriteLine("PASS: custom colors are shown and survive edits; explicitly choosing None still clears the color");
             return 0;
         }
         finally { app.Shutdown(); }
