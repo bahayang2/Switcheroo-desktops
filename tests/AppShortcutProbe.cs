@@ -230,7 +230,7 @@ internal static class AppShortcutProbe
                 }
                 await CheckOptions(childKey);
                 var slots = (StringCollection)settings[Setting];
-                slots[3] = ownKey;
+                slots[35] = ownKey;
                 slots[4] = "Switcheroo-closed-app-fixture";
                 settings[Setting] = slots;
                 settings["AutoSwitch"] = true;
@@ -239,13 +239,13 @@ internal static class AppShortcutProbe
                 await Activate(b, bh);
                 await Activate(c);
                 await OpenFrom(c);
-                await Select(Keys.D3, bh);
-                await Select(Keys.D3, ah);
-                await Select(Keys.D3, bh);
+                await Select(Keys.Z, bh);
+                await Select(Keys.Z, ah);
+                await Select(Keys.Z, bh);
                 await Select(Keys.D0, c);
-                await Select(Keys.D3, bh);
+                await Select(Keys.Z, bh);
                 await Release(bh);
-                Console.WriteLine("PASS: native Alt+Tab and top-row key routing, MRU cycle, 0, digit changes, deferred foreground switch");
+                Console.WriteLine("PASS: native Alt+Tab, Z and 0 routing, MRU cycle, deferred foreground switch");
 
                 await Activate(b, bh);
                 await OpenFrom(bh);
@@ -264,7 +264,7 @@ internal static class AppShortcutProbe
                 Require(!Rows().Any(row => row.HWnd == c), "live query excludes the other app");
                 await Select(Keys.D0, c);
                 Require(search.Text.Length == 0 && Rows().Where(row => row.HWnd == ah || row.HWnd == bh)
-                    .Select(row => row.ShortcutLabel).SequenceEqual(new[] { "Alt+3", "Alt+3" }),
+                    .Select(row => row.ShortcutLabel).SequenceEqual(new[] { "Alt+Z", "Alt+Z" }),
                     "shortcut restores filtered rows and both same-app rows show the same label");
                 await Select(Keys.D9, c);
                 await Release(null);
@@ -277,7 +277,7 @@ internal static class AppShortcutProbe
                 await Release(c);
                 await Activate(b, bh);
                 await OpenFrom(bh);
-                await Select(Keys.D3, bh);
+                await Select(Keys.Z, bh);
                 b.Close();
                 await Release(null);
                 Console.WriteLine("PASS: filtered target in two-column mode, unassigned digit and target closing before Alt release");
@@ -359,38 +359,39 @@ internal static class AppShortcutProbe
         var options = new OptionsWindow { ShowActivated = false };
         var slots = OpenOptions();
         Require(slots.Select(slot => AutomationProperties.GetName(slot)).SequenceEqual(
-            new[] { "Alt+1", "Alt+2", "Alt+3", "Alt+4", "Alt+5", "Alt+6", "Alt+7", "Alt+8", "Alt+9", "Alt+0" }),
-            "all ten Options slots in keyboard order");
+            "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ".Select(key => $"Alt+{key}")),
+            "all digit and letter Options slots in keyboard order");
         object choice = slots[0].Items.Cast<object>().Single(item => Equals(Property(item, "Key"), childKey));
         slots[0].SelectedItem = choice;
-        slots[9].SelectedItem = choice;
+        slots[35].SelectedItem = choice;
         Require(IsUnassigned(slots[0]), "moving an app clears its previous slot");
         var childName = (string)Property(choice, "Name");
-        await WaitFor(() => Visuals<TextBlock>(slots[9]).Any(label => label.Text == childName) &&
-            Visuals<Image>(slots[9]).Any(icon => icon.Source is BitmapSource { PixelWidth: > 0 }), "picker renders app name and an icon");
+        slots[35].BringIntoView();
+        await WaitFor(() => Visuals<TextBlock>(slots[35]).Any(label => label.Text == childName) &&
+            Visuals<Image>(slots[35]).Any(icon => icon.Source is BitmapSource { PixelWidth: > 0 }), "picker renders app name and an icon");
         Click("Ok");
         settings.Reload();
-        Require(((StringCollection)settings[Setting])[0] == childKey, "assignment survives reloading the settings file");
+        Require(((StringCollection)settings[Setting])[35] == childKey, "letter assignment survives reloading the settings file");
 
         options = new OptionsWindow { ShowActivated = false };
         slots = OpenOptions();
-        Require(Equals(Property(slots[9].SelectedItem, "Key"), childKey), "reopened Options shows the saved app");
-        slots[9].SelectedIndex = 0;
+        Require(Equals(Property(slots[35].SelectedItem, "Key"), childKey), "reopened Options shows the saved app");
+        slots[35].SelectedIndex = 0;
         Click("Cancel");
         settings.Reload();
-        Require(((StringCollection)settings[Setting])[0] == childKey, "Cancel does not save a cleared shortcut");
+        Require(((StringCollection)settings[Setting])[35] == childKey, "Cancel does not save a cleared shortcut");
         options = new OptionsWindow { ShowActivated = false };
         slots = OpenOptions();
-        slots[9].SelectedIndex = 0;
+        slots[35].SelectedIndex = 0;
         Click("Ok");
         settings.Reload();
-        Require(((StringCollection)settings[Setting])[0] == "", "clear persists when saved");
+        Require(((StringCollection)settings[Setting])[35] == "", "clear persists when saved");
         options = new OptionsWindow { ShowActivated = false };
         slots = OpenOptions();
         slots[9].SelectedItem = slots[9].Items.Cast<object>().Single(item => Equals(Property(item, "Key"), childKey));
         Click("Ok");
         settings.Reload();
-        Console.WriteLine("PASS: ten picker slots, app name and icon, reassign, clear, cancel and reload");
+        Console.WriteLine("PASS: digit and letter picker slots, app name and icon, reassign, clear, cancel and reload");
 
         ComboBox[] OpenOptions()
         {

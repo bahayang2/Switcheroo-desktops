@@ -50,23 +50,25 @@ internal static class WindowActionsProbe
             var shortcuts = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "AppShortcuts"));
             Populate(row);
             var slots = shortcuts.Items.OfType<MenuItem>().ToArray();
-            Require(slots.Length == 11 && Equals(slots[0].Header, "Alt+1 — Available") &&
-                Equals(slots[7].Header, "Alt+8 — ReservedProbeApp") && Equals(slots[9].Header, "Alt+0 — Available"),
-                "row menu shows ten slots, including occupants and free slots");
+            Require(slots.Length == 37 && Equals(slots[0].Header, "Alt+1 — Available") &&
+                Equals(slots[7].Header, "Alt+8 — ReservedProbeApp") && Equals(slots[9].Header, "Alt+0 — Available") &&
+                Equals(slots[10].Header, "Alt+A — Available") && Equals(slots[35].Header, "Alt+Z — Available"),
+                "row menu shows digit and letter slots, including occupants and free slots");
             Click(slots[0]);
             Require(FixtureRows().All(item => item.ShortcutLabel == "Alt+1"), "assigning from a row updates every window of the app");
             Populate(row);
             Require(((MenuItem)shortcuts.Items[0]).IsChecked && !((MenuItem)shortcuts.Items[0]).IsEnabled, "the bound slot is identified");
-            Click((MenuItem)shortcuts.Items[1]);
+            Click((MenuItem)shortcuts.Items[35]);
+            Require(FixtureRows().All(item => item.ShortcutLabel == "Alt+Z"), "moving to a letter updates every window of the app");
             settings.Reload();
             var saved = (StringCollection)settings["AppShortcutProcesses"];
-            Require(saved[1] == "" && string.Equals(saved[2], key, StringComparison.OrdinalIgnoreCase) && saved[8] == "ReservedProbeApp",
+            Require(saved[1] == "" && string.Equals(saved[35], key, StringComparison.OrdinalIgnoreCase) && saved[8] == "ReservedProbeApp",
                 "moving the shortcut persists and preserves other occupants");
             Populate(row);
             Click(shortcuts.Items.OfType<MenuItem>().Last());
             Require(FixtureRows().All(item => item.ShortcutLabel == null), "clear refreshes all same-app labels");
             settings.Reload();
-            Require(((StringCollection)settings["AppShortcutProcesses"])[2] == "", "clear persists");
+            Require(((StringCollection)settings["AppShortcutProcesses"])[35] == "", "clear persists");
             var setShortcut = type.GetMethod("SetAppShortcut", Hidden);
             bool asked = false;
             Func<string, int, string, bool> deny = (candidate, digit, occupant) =>

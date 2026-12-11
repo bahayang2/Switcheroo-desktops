@@ -261,7 +261,7 @@ namespace Switcheroo
 
             var choices = apps.Values.OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Prepend(unassigned).ToArray();
-            var rows = Enumerable.Range(1, AppShortcuts.SlotCount).Select(i => i % AppShortcuts.SlotCount)
+            var rows = AppShortcuts.DisplaySlots
                 .Select(digit => new ShortcutRow(digit, choices,
                     string.IsNullOrEmpty(slots[digit]) ? unassigned : apps[slots[digit]])).ToArray();
             foreach (var row in rows)
@@ -299,7 +299,7 @@ namespace Switcheroo
         private sealed class ShortcutRow(int digit, ShortcutApp[] apps, ShortcutApp selected) : INotifyPropertyChanged
         {
             public int Digit { get; } = digit;
-            public string Label => $"Alt+{Digit}";
+            public string Label => AppShortcuts.GetLabel(Digit);
             public ShortcutApp[] Apps { get; } = apps;
             private ShortcutApp _selected = selected;
             public ShortcutApp SelectedApp

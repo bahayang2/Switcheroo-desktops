@@ -134,17 +134,16 @@ namespace Switcheroo
 
             var slots = AppShortcuts.Read(Settings.Default.AppShortcutProcesses);
             int bound = Array.FindIndex(slots, app => AppShortcuts.AppComparer.Equals(app, key));
-            for (int i = 1; i <= AppShortcuts.SlotCount; i++)
+            foreach (int slot in AppShortcuts.DisplaySlots)
             {
-                int digit = i % AppShortcuts.SlotCount;
                 var item = new MenuItem
                 {
-                    Header = $"Alt+{digit} — {slots[digit] ?? "Available"}",
-                    IsCheckable = digit == bound,
-                    IsChecked = digit == bound,
-                    IsEnabled = digit != bound
+                    Header = $"{AppShortcuts.GetLabel(slot)} — {slots[slot] ?? "Available"}",
+                    IsCheckable = slot == bound,
+                    IsChecked = slot == bound,
+                    IsEnabled = slot != bound
                 };
-                item.Click += (_, _) => AfterRowMenu(() => SetAppShortcut(key, digit, ConfirmShortcutReplacement));
+                item.Click += (_, _) => AfterRowMenu(() => SetAppShortcut(key, slot, ConfirmShortcutReplacement));
                 parent.Items.Add(item);
             }
             var clear = new MenuItem { Header = "Clear this app's shortcut", IsEnabled = bound >= 0 };
@@ -158,7 +157,7 @@ namespace Switcheroo
             _confirmingShortcutReplacement = true;
             try
             {
-                return MessageBox.Show(this, $"Alt+{digit} is assigned to {occupant}. Replace it with {key}?",
+                return MessageBox.Show(this, $"{AppShortcuts.GetLabel(digit)} is assigned to {occupant}. Replace it with {key}?",
                     "Replace app shortcut?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
             }
             finally { _confirmingShortcutReplacement = false; }

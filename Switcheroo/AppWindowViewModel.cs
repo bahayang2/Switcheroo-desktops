@@ -68,7 +68,7 @@ namespace Switcheroo
             }
         }
         internal int ShortcutProcessId { get; set; }
-        public string ShortcutLabel => ShortcutDigit is int digit ? $"Alt+{digit}" : null;
+        public string ShortcutLabel => ShortcutDigit is int slot ? AppShortcuts.GetLabel(slot) : null;
 
         private string _appGroupLabel;
         public string AppGroupLabel

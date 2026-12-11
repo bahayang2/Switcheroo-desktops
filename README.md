@@ -49,19 +49,18 @@ Anonymize window titles        | `Alt + P`         | Toggles anonymization of wi
 ### App shortcuts
 
 Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
-Choose an app from a number’s drop-down, or pick **Not assigned** to clear it.
+Choose an app from a key’s drop-down (**0–9** or **A–Z**), or pick **Not assigned** to clear it.
 Open the app and click **Refresh open apps** if it is missing. Moving an app to a
-new number clears its previous slot. Click **OK** to save. To assign, change,
+new key clears its previous slot. Click **OK** to save. To assign, change,
 or clear a shortcut without opening Options, right-click one of the application's
 windows and choose **Set app shortcut**. The menu shows occupied slots and asks
 before replacing another application's shortcut.
 
-Use **Alt+Tab** to open the panel and keep holding Alt. Tap a top-row digit to
-select the app’s most recently used window, then tap the same digit again to cycle
-through its windows. A different digit starts with that app’s most recent window.
-Release Alt to switch. An unassigned digit or an app with no open window leaves
-the panel and current selection in place. These shortcuts do not launch apps;
-**Alt+N** still launches a new instance of the selected app.
+Use **Alt+Tab** to open the panel and keep holding Alt. Tap a top-row digit or
+letter to select the app’s most recently used window, then tap the same key again
+to cycle through its windows. Release Alt to switch. An unassigned key or an app
+with no open window leaves the panel and current selection in place, except that
+**Alt+N** still launches a new instance of the selected app when N is unassigned.
 
 ### Search filters and app groups
 

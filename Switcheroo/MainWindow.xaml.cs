@@ -224,11 +224,11 @@ namespace Switcheroo
         protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (IsAppShortcutKey(key))
+            if (GetAppShortcutSlot(key) is int slot)
             {
                 e.Handled = true;
                 if (!e.IsRepeat)
-                    SelectAppShortcut(key - Key.D0);
+                    SelectAppShortcut(slot);
             }
             base.OnPreviewKeyDown(e);
         }
@@ -238,7 +238,7 @@ namespace Switcheroo
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             if (key == Key.LeftAlt)
                 AltTabDiagnosticWpfRelease(e.Handled);
-            if (!e.Handled && (IsAppShortcutKey(key) ||
+            if (!e.Handled && (GetAppShortcutSlot(key).HasValue ||
                 (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control), fromWpf: true))))
                 e.Handled = true;
             base.OnPreviewKeyUp(e);
@@ -277,8 +277,16 @@ namespace Switcheroo
             _pendingAltRelease = null;
         }
 
-        private bool IsAppShortcutKey(Key key) => _openedByAltTab && IsVisible && !IsWindowActionOpen &&
-            Keyboard.Modifiers == ModifierKeys.Alt && key >= Key.D0 && key <= Key.D9;
+        private int? GetAppShortcutSlot(Key key)
+        {
+            if (!_openedByAltTab || !IsVisible || IsWindowActionOpen || Keyboard.Modifiers != ModifierKeys.Alt)
+                return null;
+
+            var slot = AppShortcuts.GetSlot(key);
+            // Preserve Alt+N for opening a new instance unless the user assigned the key.
+            return key == Key.N && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot.Value] == null
+                ? null : slot;
+        }
 
         private static bool ShortcutWindowIsOpen(AppWindowViewModel row) =>
             row.ShortcutProcessId != 0 && row.AppWindow.Visible && row.AppWindow.ProcessId == row.ShortcutProcessId;

@@ -77,8 +77,8 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="AppShortcutOptions" Margin="10" Loaded="AppShortcutOptions_Loaded">
                         <TextBlock Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap">
-                            Enable Alt+Tab in Controls. Open the switcher with Alt+Tab and keep holding Alt. Tap a top-row number to select or cycle through that app's windows, then release Alt to switch.
-                            Choose Not assigned to clear a shortcut. Assigning an app to a different number moves its shortcut.
+                            Enable Alt+Tab in Controls. Open the switcher with Alt+Tab and keep holding Alt. Tap a top-row digit (0–9) or a letter (A–Z) to select or cycle through that app's windows, then release Alt to switch.
+                            Choose Not assigned to clear a shortcut. Assigning an app to a different key moves its shortcut.
                         </TextBlock>
                         <Button HorizontalAlignment="Left" Margin="0,8,0,4" Click="RefreshShortcutApps_Click">Refresh open apps</Button>
                         <ItemsControl x:Name="AppShortcutRows">
