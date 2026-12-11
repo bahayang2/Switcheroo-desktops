@@ -159,7 +159,7 @@ namespace Switcheroo
             }
 
             public VirtualDesktop Desktop { get; private set; }
-            public ObservableCollection<AppWindowViewModel> Windows { get; set; }
+            public ObservableCollection<AppWindowViewModel> Windows { get; }
             public List<AppWindowViewModel> DisplayOrder { get; set; } = new List<AppWindowViewModel>();
             public PerformanceListBox ListBox { get; private set; }
             public ColumnDefinition ColumnDefinition { get; private set; }
@@ -760,7 +760,7 @@ namespace Switcheroo
             foreach (var column in _desktopColumns)
             {
                 column.DisplayOrder = desktopWindowLists[column.Desktop.Id];
-                BindDesktopRows(column, PresentDesktopRows(column, searching: false));
+                RefreshDesktopRows(column, PresentDesktopRows(column, searching: false));
             }
 
             long tBinding = sw.ElapsedMilliseconds;
@@ -2302,22 +2302,43 @@ namespace Switcheroo
                 return;
 
             var list = column.ListBox;
-            var selected = list.SelectedItems.Cast<AppWindowViewModel>().ToArray();
             var remaining = new HashSet<AppWindowViewModel>(rows);
             var scroll = GetScrollViewer(list);
             var offset = scroll?.VerticalOffset ?? 0;
 
-            BindDesktopRows(column, rows);
-            foreach (var item in selected)
-                if (remaining.Contains(item))
-                    list.SelectedItems.Add(item);
+            // Filter and reorder the existing items, keeping the containers and selection of survivors.
+            var items = column.Windows;
+            for (int i = items.Count - 1; i >= 0; i--)
+                if (!remaining.Contains(items[i]))
+                    items.RemoveAt(i);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (i < items.Count && items[i] == rows[i])
+                    continue;
+                int old = items.IndexOf(rows[i]);
+                if (old >= 0)
+                    items.Move(old, i);
+                else
+                    items.Insert(i, rows[i]);
+            }
             scroll?.ScrollToVerticalOffset(offset);
         }
 
-        private static void BindDesktopRows(DesktopColumn column, IEnumerable<AppWindowViewModel> rows)
+        private static void RefreshDesktopRows(DesktopColumn column, AppWindowViewModel[] rows)
         {
-            column.Windows = new ObservableCollection<AppWindowViewModel>(rows);
-            column.ListBox.ItemsSource = column.Windows;
+            // A window enumeration creates fresh view models. Replace the data in existing
+            // slots rather than tearing down the whole list and rebuilding every row template.
+            var items = column.Windows;
+            column.ListBox.SelectedItems.Clear();
+            while (items.Count > rows.Length)
+                items.RemoveAt(items.Count - 1);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (i < items.Count)
+                    items[i] = rows[i];
+                else
+                    items.Add(rows[i]);
+            }
         }
 
         private void ContextMenu_CopyWindowTitle(object sender, RoutedEventArgs e)

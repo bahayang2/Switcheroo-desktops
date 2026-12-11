@@ -18,11 +18,6 @@
         UseLayoutRounding="True"
         >
     
-    <Window.Effect>
-        <DropShadowEffect Color="{DynamicResource {x:Static SystemColors.WindowFrameColorKey}}"
-                          BlurRadius="8" Opacity="0.24" ShadowDepth="0"/>
-    </Window.Effect>
-
     <Window.CommandBindings>
         <CommandBinding Command="local:MainWindow.CloseWindowCommand"
                         Executed="CloseWindow" />
@@ -620,12 +615,15 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding IsBeingClosed}" Value="True">
                                                 <DataTrigger.EnterActions>
-                                                    <BeginStoryboard>
+                                                    <BeginStoryboard Name="DimClosingIcon">
                                                         <Storyboard>
                                                             <DoubleAnimation Duration="0:0:0.150" Storyboard.TargetProperty="Opacity" To="0.5" />
                                                         </Storyboard>
                                                     </BeginStoryboard>
                                                 </DataTrigger.EnterActions>
+                                                <DataTrigger.ExitActions>
+                                                    <RemoveStoryboard BeginStoryboardName="DimClosingIcon"/>
+                                                </DataTrigger.ExitActions>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>

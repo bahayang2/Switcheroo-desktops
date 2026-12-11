@@ -123,6 +123,19 @@ probe instead. `panel --two-column` checks the Options tabs and saved layout,
 window placement and selection, search, overflow scrolling, and full-width
 layout when another desktop is empty.
 
+Run `& $probe panel --benchmark-reopen` on an interactive desktop to measure
+warm two-column opens. Keep other windows and input unchanged for comparisons.
+The probe owns six fixture windows and alternates one extra row for the
+one-row case. The reordered case raises only an owned window in Z-order,
+without activating it. Each case uses six warmups and 32 measurements.
+`median_open_ms` includes production `LoadData` (also reported separately),
+nonactivating `Show`, and a WPF layout/dispatcher drain, not native hook or
+foreground activation time. Navigation uses `NextItem`; search times a
+textbox edit in separate reopen cycles. `rows` includes any ambient windows
+observed by the real enumerator. Reuse compares references across consecutive
+opens for matching owned rows; container counts consider only realized pairs.
+The probe sends no input and reports neither window titles nor handles.
+
 For `alt-held-pin`, the probe opens its own panel: do **not** press Alt+Tab.
 Hold left Alt, right-click a fixture row that is not already at the top, and
 click **Pin** while still holding Alt. Keep Alt held until the first `PASS`.
