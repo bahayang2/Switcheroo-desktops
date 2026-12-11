@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:highlight="clr-namespace:Switcheroo.Highlighting"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
-        Title="Process highlights" Width="816" Height="608" MinWidth="592" MinHeight="424"
+        Title="{DynamicResource Ui.ProcessHighlights}" Width="816" Height="608" MinWidth="592" MinHeight="424"
         WindowStartupLocation="CenterScreen"
         ShowInTaskbar="False"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
@@ -85,10 +85,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Margin="24,20,24,16">
-            <TextBlock Text="Process highlights" FontSize="24" FontWeight="SemiBold"
+            <TextBlock Text="{DynamicResource Ui.ProcessHighlights}" FontSize="24" FontWeight="SemiBold"
                        AutomationProperties.HeadingLevel="Level1"/>
             <TextBlock Margin="0,4,0,0" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"
-                       Text="Give every window from the same app a color, a marker, or both."/>
+                       Text="{DynamicResource Ui.HighlightIntro}"/>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="24,0,24,16">
@@ -107,15 +107,15 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <StackPanel Margin="0,0,0,8">
-                        <TextBlock Text="Rules" FontWeight="SemiBold" FontSize="16"
+                        <TextBlock Text="{DynamicResource Ui.Rules}" FontWeight="SemiBold" FontSize="16"
                                    AutomationProperties.HeadingLevel="Level2"/>
-                        <TextBlock Text="First matching rule wins." Margin="0,4,0,0" Style="{StaticResource FieldHelp}"/>
+                        <TextBlock Text="{DynamicResource Ui.FirstRuleWins}" Margin="0,4,0,0" Style="{StaticResource FieldHelp}"/>
                     </StackPanel>
                     <ListBox x:Name="RulesList" Grid.Row="1"
                              SelectionChanged="RulesList_SelectionChanged"
                              ItemContainerStyle="{StaticResource RuleListItem}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                             AutomationProperties.Name="Highlight rules, highest priority first"
+                             AutomationProperties.Name="{DynamicResource Ui.HighlightPriority}"
                              Background="{DynamicResource WindowBackgroundBrush}"
                              Foreground="{DynamicResource PrimaryTextBrush}"
                              BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}">
@@ -136,7 +136,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Text="Needs process name">
+                                    <TextBlock Text="{DynamicResource Ui.NeedsProcessName}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -152,7 +152,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBlock Grid.Row="1" Text="No saved rules" IsHitTestVisible="False" Margin="12"
+                    <TextBlock Grid.Row="1" Text="{DynamicResource Ui.NoSavedRules}" IsHitTestVisible="False" Margin="12"
                                VerticalAlignment="Top">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
@@ -173,14 +173,14 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="BtnAdd" Style="{StaticResource RuleAction}" Content="_Add"
-                                Click="BtnAdd_Click" Margin="0,0,4,0" AutomationProperties.Name="Add rule"/>
-                        <Button Grid.Column="1" x:Name="BtnRemove" Style="{StaticResource RuleAction}" Content="_Remove"
-                                Click="BtnRemove_Click" AutomationProperties.Name="Remove selected rule"/>
+                        <Button x:Name="BtnAdd" Style="{StaticResource RuleAction}" Content="{DynamicResource Ui.AddRuleButton}"
+                                Click="BtnAdd_Click" Margin="0,0,4,0" AutomationProperties.Name="{DynamicResource Ui.AddRule}"/>
+                        <Button Grid.Column="1" x:Name="BtnRemove" Style="{StaticResource RuleAction}" Content="{DynamicResource Ui.RemoveRuleButton}"
+                                Click="BtnRemove_Click" AutomationProperties.Name="{DynamicResource Ui.RemoveSelectedRule}"/>
                         <Button Grid.Column="3" x:Name="BtnUp" Style="{StaticResource RuleAction}" Margin="0,0,4,0"
-                                Content="_Up" Click="BtnUp_Click" AutomationProperties.Name="Move selected rule up"/>
+                                Content="{DynamicResource Ui.MoveRuleUpButton}" Click="BtnUp_Click" AutomationProperties.Name="{DynamicResource Ui.MoveSelectedRuleUp}"/>
                         <Button Grid.Column="4" x:Name="BtnDown" Style="{StaticResource RuleAction}"
-                                Content="_Down" Click="BtnDown_Click" AutomationProperties.Name="Move selected rule down"/>
+                                Content="{DynamicResource Ui.MoveRuleDownButton}" Click="BtnDown_Click" AutomationProperties.Name="{DynamicResource Ui.MoveSelectedRuleDown}"/>
                     </Grid>
                 </Grid>
             </Border>
@@ -191,13 +191,13 @@
                     <ScrollViewer x:Name="EditorPanel" IsEnabled="False" Visibility="Collapsed" Padding="16"
                                   Focusable="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock Text="Rule details" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,12"
+                            <TextBlock Text="{DynamicResource Ui.RuleDetails}" FontWeight="SemiBold" FontSize="16" Margin="0,0,0,12"
                                        AutomationProperties.HeadingLevel="Level2"/>
-                            <Label Content="_Process name" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtPattern}"/>
+                            <Label Content="{DynamicResource Ui.ProcessName}" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtPattern}"/>
                             <TextBox x:Name="TxtPattern" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center"
-                                     AutomationProperties.HelpText="Enter the exact process name without .exe. Case does not matter."/>
+                                     AutomationProperties.HelpText="{DynamicResource Ui.ProcessNameHelp}"/>
                             <TextBlock Margin="0,4,0,0" Style="{StaticResource FieldHelp}"
-                                       Text="Exact name without .exe, such as explorer. Case does not matter."/>
+                                       Text="{DynamicResource Ui.ProcessNameExample}"/>
                             <Border x:Name="LegacyRuleNotice" Visibility="Collapsed" Margin="0,8,0,0" Padding="8"
                                     Background="{DynamicResource ActiveColumnBrush}"
                                     BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2,0,0,0">
@@ -213,19 +213,19 @@
                                     <ColumnDefinition Width="2*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <Label Content="_Name (optional)" Style="{StaticResource FieldLabel}"
+                                    <Label Content="{DynamicResource Ui.OptionalRuleName}" Style="{StaticResource FieldLabel}"
                                            Target="{Binding ElementName=TxtName}"/>
                                     <TextBox x:Name="TxtName" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center"
-                                             AutomationProperties.HelpText="If left blank, the rule uses the process name."/>
+                                             AutomationProperties.HelpText="{DynamicResource Ui.OptionalRuleNameHelp}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <Label Content="_Color" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=CmbColor}"/>
+                                    <Label Content="{DynamicResource Ui.RuleColor}" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=CmbColor}"/>
                                     <ComboBox x:Name="CmbColor" MinHeight="32" SelectedValuePath="Hex"
                                               ItemTemplate="{StaticResource ColorTemplate}" VerticalContentAlignment="Center"/>
                                 </StackPanel>
                             </Grid>
 
-                            <Label Content="_Marker" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtMarker}"/>
+                            <Label Content="{DynamicResource Ui.RuleMarker}" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=TxtMarker}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                                 <StackPanel.Resources>
                                     <!-- Emoji.Wpf does not forward its outer properties to the internal RichTextBox. -->
@@ -243,16 +243,16 @@
                                     </Style>
                                 </StackPanel.Resources>
                                 <emoji:TextBox x:Name="TxtMarker" MaxLength="8" Width="88" Height="32" FontSize="16"
-                                               TextAlignment="Center" AutomationProperties.Name="Marker"
-                                               AutomationProperties.HelpText="Type a short marker or choose one of the presets."/>
-                                <Button Style="{StaticResource RuleAction}" Content="C_lear marker"
+                                               TextAlignment="Center" AutomationProperties.Name="{DynamicResource Ui.Marker}"
+                                               AutomationProperties.HelpText="{DynamicResource Ui.MarkerHelp}"/>
+                                <Button Style="{StaticResource RuleAction}" Content="{DynamicResource Ui.ClearMarker}"
                                         Margin="8,0,0,0" Click="ClearMarker_Click"/>
                             </StackPanel>
-                            <TextBlock Text="Marker presets" Margin="0,0,0,4" Style="{StaticResource FieldHelp}"/>
+                            <TextBlock Text="{DynamicResource Ui.MarkerPresets}" Margin="0,0,0,4" Style="{StaticResource FieldHelp}"/>
                             <ItemsControl x:Name="EmojiPanel" ItemsSource="{x:Static highlight:HighlightPalette.Markers}"
                                           MaxWidth="360" HorizontalAlignment="Left"
                                           KeyboardNavigation.TabNavigation="Once" KeyboardNavigation.DirectionalNavigation="Contained"
-                                          AutomationProperties.Name="Marker presets">
+                                          AutomationProperties.Name="{DynamicResource Ui.MarkerPresets}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
@@ -268,9 +268,9 @@
                         </StackPanel>
                     </ScrollViewer>
                     <StackPanel x:Name="EmptyEditor" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="288" Margin="16">
-                        <TextBlock Text="Choose a rule to edit" TextAlignment="Center" TextWrapping="Wrap"
+                        <TextBlock Text="{DynamicResource Ui.ChooseRule}" TextAlignment="Center" TextWrapping="Wrap"
                                    FontSize="16" FontWeight="SemiBold"/>
-                        <TextBlock Text="Select a saved rule or choose Add to start a new one."
+                        <TextBlock Text="{DynamicResource Ui.ChooseRuleHelp}"
                                    TextAlignment="Center" Margin="0,8,0,0" Style="{StaticResource FieldHelp}"/>
                     </StackPanel>
                 </Grid>
@@ -281,13 +281,13 @@
                 BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="16,0,0,0">
-                    <Button Style="{StaticResource RuleAction}" Content="Cl_ose" MinWidth="80" Margin="0,0,8,0"
+                    <Button Style="{StaticResource RuleAction}" Content="{DynamicResource Ui.HighlightsClose}" MinWidth="80" Margin="0,0,8,0"
                             Click="Close_Click"/>
-                    <Button x:Name="BtnSave" Style="{DynamicResource PrimaryActionButtonStyle}" Content="Save Changes"
+                    <Button x:Name="BtnSave" Style="{DynamicResource PrimaryActionButtonStyle}" Content="{DynamicResource Ui.SaveChanges}"
                             MinHeight="32" MinWidth="120" IsDefault="True" Click="BtnSave_Click"
                             IsEnabled="{Binding IsEnabled, ElementName=EditorPanel}"/>
                 </StackPanel>
-                <TextBlock x:Name="RuleStatus" Text="Removing or reordering rules takes effect immediately."
+                <TextBlock x:Name="RuleStatus" Text="{DynamicResource Ui.ImmediateRuleChanges}"
                            Style="{StaticResource FieldHelp}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
             </DockPanel>
         </Border>

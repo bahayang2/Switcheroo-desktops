@@ -14,7 +14,7 @@
         Background="Transparent" KeyDown="MainWindow_KeyDown"
         PreviewMouseWheel="MainWindow_PreviewMouseWheel"
         FontFamily="Segoe UI" FontSize="13"
-        Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.Name="Switch windows"
+        Foreground="{DynamicResource PrimaryTextBrush}" AutomationProperties.Name="{DynamicResource Ui.SwitchWindows}"
         UseLayoutRounding="True"
         >
     
@@ -171,21 +171,22 @@
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,8" LastChildFill="True" SizeChanged="Header_SizeChanged">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="HeaderActions" DockPanel.Dock="Right" Orientation="Horizontal"
+                            HorizontalAlignment="Right" VerticalAlignment="Center">
                     <StackPanel x:Name="QuickSettings" Orientation="Horizontal" ToolTipService.ShowOnDisabled="True">
                     <ToggleButton x:Name="QuickAutoSwitch" Style="{StaticResource HeaderToggle}"
                                   IsChecked="{Binding AutoSwitch, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
                                   IsEnabled="{Binding AltTabHook, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
-                                  AutomationProperties.Name="Switch on Alt release"
+                                  AutomationProperties.Name="{DynamicResource Ui.SwitchOnAltRelease}"
                                   PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
                         <ToggleButton.ToolTip>
                             <TextBlock>
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="Switch to the selected window when you release Alt after Alt+Tab."/>
+                                        <Setter Property="Text" Value="{DynamicResource Ui.AltReleaseTip}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding AltTabHook, Source={x:Static settings:Settings.Default}}" Value="False">
-                                                <Setter Property="Text" Value="Enable the Alt+Tab replacement in Options → Controls to use this setting."/>
+                                                <Setter Property="Text" Value="{DynamicResource Ui.AltReleaseDisabledTip}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -196,27 +197,39 @@
                             <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
                                   Stroke="{Binding Foreground, ElementName=QuickAutoSwitch}" StrokeThickness="1.5"
                                   StrokeLineJoin="Round" Data="M1,8 L7,2 L13,8 Z M2,11 H12"/>
-                            <TextBlock x:Name="AutoSwitchLabel" Margin="5,0,0,0" Text="Switch on Alt release"/>
+                            <TextBlock x:Name="AutoSwitchLabel" Margin="5,0,0,0" Text="{DynamicResource Ui.SwitchOnAltRelease}"/>
                         </StackPanel>
                     </ToggleButton>
                     <ToggleButton x:Name="QuickGroupWindows" Style="{StaticResource HeaderToggle}"
                                   IsChecked="{Binding GroupAppWindows, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
-                                  AutomationProperties.Name="Group windows" ToolTip="Group windows from the same app on each desktop."
+                                  AutomationProperties.Name="{DynamicResource Ui.GroupWindows}" ToolTip="{DynamicResource Ui.GroupWindowsTip}"
                                   PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
                                   Stroke="{Binding Foreground, ElementName=QuickGroupWindows}" StrokeThickness="1.5"
                                   StrokeLineJoin="Round" Data="M1,9 V1 H10 V3 M4,5 H14 V13 H4 Z"/>
-                            <TextBlock x:Name="GroupWindowsLabel" Margin="5,0,0,0" Text="Group windows"/>
+                            <TextBlock x:Name="GroupWindowsLabel" Margin="5,0,0,0" Text="{DynamicResource Ui.GroupWindows}"/>
                         </StackPanel>
                     </ToggleButton>
                     </StackPanel>
-                    <Button x:Name="ShowHelpTextBlock" Content="Help"
+                    <Button x:Name="ShowHelpTextBlock" Content="{DynamicResource Ui.Help}"
                         Style="{StaticResource PaletteButton}" Click="ShowHelp_Click"
-                        ToolTip="Keyboard and search help (F1)" AutomationProperties.Name="Keyboard and search help"/>
+                        ToolTip="{DynamicResource Ui.KeyboardSearchHelpTip}" AutomationProperties.Name="{DynamicResource Ui.KeyboardSearchHelp}"/>
+                    <Button x:Name="QuickTheme" Content="◐" Margin="4,0,0,0"
+                        Style="{StaticResource PaletteButton}" Click="QuickTheme_Click"
+                        PreviewMouseLeftButtonDown="QuickSetting_MouseDown"
+                        ToolTip="{DynamicResource Ui.ToggleThemeTip}" AutomationProperties.Name="{DynamicResource Ui.ToggleThemeTip}"/>
                 </StackPanel>
-                <TextBlock Text="Switch windows" FontSize="18" FontWeight="SemiBold"
-                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <Grid x:Name="HeaderTitle" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,4,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{DynamicResource Ui.SwitchWindows}" FontSize="18" FontWeight="SemiBold"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Grid.Column="1" Margin="5,0,0,0" VerticalAlignment="Center" FontSize="11"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"><Run x:Name="HeaderVersion"/></TextBlock>
+                    </Grid>
             </DockPanel>
             <Popup x:Name="HelpPopup" PlacementTarget="{Binding ElementName=ShowHelpTextBlock}" Placement="Bottom"
                    VerticalOffset="4" StaysOpen="False" AllowsTransparency="True" Focusable="False">
@@ -225,16 +238,16 @@
                         TextElement.Foreground="{DynamicResource PrimaryTextBrush}"
                         Background="{DynamicResource ControlBackgroundBrush}" BorderBrush="{DynamicResource WindowBorderBrush}">
                     <StackPanel>
-                        <TextBlock Text="Keyboard &amp; search" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Text="Move between windows" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="↑ / ↓ or Tab · select     Enter · switch"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="Alt+← / Alt+→ · change desktop"/>
-                        <TextBlock Margin="0,8,0,0" Text="Search and actions" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="F3 · search     Shift+F10 · window actions"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="Ctrl+W · close window     Esc · dismiss"/>
-                        <TextBlock Margin="0,8,0,0" Text="Narrow your results" FontWeight="SemiBold"/>
+                        <TextBlock Text="{DynamicResource Ui.KeyboardAndSearch}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <TextBlock Text="{DynamicResource Ui.MoveBetweenWindows}" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SelectAndSwitchHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.ChangeDesktopHelp}"/>
+                        <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.SearchAndActions}" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SearchAndActionsHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.CloseAndDismissHelp}"/>
+                        <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.NarrowResults}" FontWeight="SemiBold"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap"
-                                   Text="Search by window title or app. Try app:chrome, desktop:2, or is:pinned. Quote names with spaces."/>
+                                   Text="{DynamicResource Ui.SearchSyntaxHelp}"/>
                     </StackPanel>
                 </Border>
             </Popup>
@@ -265,8 +278,8 @@
                           Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsHitTestVisible="False" Data="M 10,6 A 4,4 0 1 1 2,6 A 4,4 0 1 1 10,6 M 9,9 L 14,14"/>
                     <TextBox Name="tb" Grid.Column="1" TextChanged="TextChanged" FontSize="16"
-                             Style="{StaticResource PaletteSearchInput}" AutomationProperties.Name="Search windows"
-                             ToolTip="Search window titles and apps. Press F1 for search filters.">
+                             Style="{StaticResource PaletteSearchInput}" AutomationProperties.Name="{DynamicResource Ui.SearchWindows}"
+                             ToolTip="{DynamicResource Ui.SearchWindowsTip}">
                         <TextBox.InputBindings>
                             <KeyBinding Command="local:MainWindow.ScrollListUpCommand" Key="Up" />
                             <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Down" />
@@ -276,13 +289,13 @@
                     </TextBox>
                     <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" IsHitTestVisible="False"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                               FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="Search windows"/>
+                               FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="{DynamicResource Ui.SearchWindows}"/>
                     <Button x:Name="ClearSearchButton" Grid.Column="2" Margin="0,0,4,0" VerticalAlignment="Center"
                             Style="{StaticResource PaletteButton}" Content="×" FontSize="16" Visibility="Collapsed"
-                            ToolTip="Clear search" AutomationProperties.Name="Clear search" Click="ClearSearch_Click"/>
+                            ToolTip="{DynamicResource Ui.ClearSearch}" AutomationProperties.Name="{DynamicResource Ui.ClearSearch}" Click="ClearSearch_Click"/>
                     <Button x:Name="WindowActionsButton" Grid.Column="3" Margin="0,0,4,0" VerticalAlignment="Center"
                             Style="{StaticResource PaletteButton}" Content="⋯" FontSize="16" IsEnabled="False"
-                            ToolTip="Window actions (Shift+F10)" AutomationProperties.Name="Window actions" Click="WindowActions_Click"/>
+                            ToolTip="{DynamicResource Ui.WindowActionsTip}" AutomationProperties.Name="{DynamicResource Ui.WindowActions}" Click="WindowActions_Click"/>
                 </Grid>
             </Border>
 
@@ -416,19 +429,19 @@
                             <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
                         </ContextMenu.Resources>
 
-                        <MenuItem Header="Switch to window" Click="ContextMenu_Switch" FontWeight="SemiBold">
+                        <MenuItem Header="{DynamicResource Ui.SwitchToWindow}" Click="ContextMenu_Switch" FontWeight="SemiBold">
                             <MenuItem.Icon>
                                 <Path Data="M 0,4 H 8 M 4,0 L 8,4 L 4,8" Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5"/>
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Close window" Click="ContextMenu_Close" />
+                        <MenuItem Header="{DynamicResource Ui.CloseWindow}" Click="ContextMenu_Close" />
                         <Separator />
-                        <MenuItem Header="Pin" Click="ContextMenu_PinUnpin" Tag="PinUnpin">
+                        <MenuItem Header="{DynamicResource Ui.Pin}" Click="ContextMenu_PinUnpin" Tag="PinUnpin">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                             </MenuItem.Icon>
                         </MenuItem>
-                        <MenuItem Header="Set app shortcut" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
+                        <MenuItem Header="{DynamicResource Ui.SetAppShortcut}" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>
                             </MenuItem.Icon>
@@ -437,8 +450,8 @@
                                 <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator" BasedOn="{StaticResource CtxSeparatorStyle}"/>
                             </MenuItem.Resources>
                         </MenuItem>
-                        <MenuItem Header="Move to desktop" Tag="MoveDesktop" />
-                        <MenuItem Header="Expand app windows" Tag="ToggleAppGroup" Click="ContextMenu_ToggleAppGroup" />
+                        <MenuItem Header="{DynamicResource Ui.MoveToDesktop}" Tag="MoveDesktop" />
+                        <MenuItem Header="{DynamicResource Ui.ExpandAppWindows}" Tag="ToggleAppGroup" Click="ContextMenu_ToggleAppGroup" />
                         <Separator />
 
                         <!-- Color Row -->
@@ -446,38 +459,38 @@
                              <MenuItem.Template>
                                  <ControlTemplate TargetType="MenuItem">
                                      <StackPanel Margin="8,4" HorizontalAlignment="Left">
-                                         <TextBlock Text="App highlight" Style="{StaticResource PaletteCaption}" Margin="0,0,0,4"/>
+                                         <TextBlock Text="{DynamicResource Ui.AppHighlight}" Style="{StaticResource PaletteCaption}" Margin="0,0,0,4"/>
                                          <UniformGrid Columns="5" Rows="2"
                                                 DataContext="{Binding DataContext, RelativeSource={RelativeSource TemplatedParent}}">
 
-                                        <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="Highlight process with Red">
+                                        <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Red" ToolTip="{DynamicResource Ui.HighlightRed}">
                                             <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                         </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Orange" ToolTip="Highlight process with Orange">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Orange" ToolTip="{DynamicResource Ui.HighlightOrange}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Green" ToolTip="Highlight process with Green">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Green" ToolTip="{DynamicResource Ui.HighlightGreen}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Blue" ToolTip="Highlight process with Blue">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Blue" ToolTip="{DynamicResource Ui.HighlightBlue}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="Highlight process with Purple">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Purple" ToolTip="{DynamicResource Ui.HighlightPurple}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="Highlight process with Gold">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Gold" ToolTip="{DynamicResource Ui.HighlightGold}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="Highlight process with Cyan">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Cyan" ToolTip="{DynamicResource Ui.HighlightCyan}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="Highlight process with HotPink">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="HotPink" ToolTip="{DynamicResource Ui.HighlightHotPink}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="Highlight process with Teal">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Teal" ToolTip="{DynamicResource Ui.HighlightTeal}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
-                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="Highlight process with Silver">
+                                         <Button Style="{StaticResource CtxBtnStyle}" Click="ContextMenu_Highlight_Change" Tag="Silver" ToolTip="{DynamicResource Ui.HighlightSilver}">
                                              <Ellipse Style="{StaticResource HighlightSwatchStyle}"/>
                                          </Button>
                                          </UniformGrid>
@@ -506,11 +519,11 @@
                                 </ControlTemplate>
                             </MenuItem.Template>
                         </MenuItem>
-                        <MenuItem Header="Configure Highlights…" Click="ContextMenu_HighlightConfigure"/>
+                        <MenuItem Header="{DynamicResource Ui.ConfigureHighlights}" Click="ContextMenu_HighlightConfigure"/>
 
                         <Separator />
-                        <MenuItem Header="Copy Window Title" Click="ContextMenu_CopyWindowTitle" />
-                        <MenuItem Header="Open File Location" Click="ContextMenu_OpenFileLocation" />
+                        <MenuItem Header="{DynamicResource Ui.CopyWindowTitle}" Click="ContextMenu_CopyWindowTitle" />
+                        <MenuItem Header="{DynamicResource Ui.OpenFileLocation}" Click="ContextMenu_OpenFileLocation" />
                     </ContextMenu>
 
                     <!-- The container owns all interaction chrome; app highlights stay inside it. -->
@@ -661,7 +674,7 @@
                                     <Path x:Name="PinGlyph" Grid.Column="1" Width="13" Height="13"
                                           HorizontalAlignment="Center" VerticalAlignment="Center" Stretch="Uniform"
                                           Fill="{DynamicResource PrimaryTextBrush}" Visibility="Collapsed"
-                                          ToolTip="Pinned application" AutomationProperties.Name="Pinned application"
+                                          ToolTip="{DynamicResource Ui.PinnedApplication}" AutomationProperties.Name="{DynamicResource Ui.PinnedApplication}"
                                           Data="M 4,0 H 12 L 10.5,2 V 6 L 13,9 V 10 H 8.8 V 13 L 8,16 L 7.2,13 V 10 H 3 V 9 L 5.5,6 V 2 Z" />
                                     <Border Grid.Column="2" Height="20" VerticalAlignment="Center" CornerRadius="4"
                                             BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
@@ -714,8 +727,8 @@
                                         Content="{Binding AppGroupLabel}" Click="AppGroupToggle_Click" Focusable="False"
                                         VerticalAlignment="Center" Style="{StaticResource PaletteButton}"
                                         BorderBrush="{DynamicResource SubtleBorderBrush}"
-                                        AutomationProperties.Name="Expand or collapse app windows"
-                                        ToolTip="Expand or collapse windows from this app" />
+                                        AutomationProperties.Name="{DynamicResource Ui.ExpandCollapseAppWindows}"
+                                        ToolTip="{DynamicResource Ui.ExpandCollapseAppWindowsTip}" />
                                 <StackPanel VerticalAlignment="Center">
                                 <!-- Main Title -->
                                 <TextBlock local:FormattedTextAttribute.FormattedText="{Binding Path=FormattedTitle}"
@@ -784,11 +797,11 @@
                     BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}"
                     Background="{DynamicResource ControlBackgroundBrush}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <TextBlock Text="No matching windows" FontSize="18" FontWeight="SemiBold"
+                    <TextBlock Text="{DynamicResource Ui.NoMatchingWindows}" FontSize="18" FontWeight="SemiBold"
                                TextAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
-                    <TextBlock Text="Try another title or app, or remove a filter." Style="{StaticResource PaletteCaption}"
+                    <TextBlock Text="{DynamicResource Ui.NoMatchingWindowsHelp}" Style="{StaticResource PaletteCaption}"
                                TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,12"/>
-                    <Button Content="Clear search" HorizontalAlignment="Center" Click="ClearSearch_Click"
+                    <Button Content="{DynamicResource Ui.ClearSearch}" HorizontalAlignment="Center" Click="ClearSearch_Click"
                             Style="{DynamicResource PrimaryActionButtonStyle}"/>
                 </StackPanel>
             </Border>

@@ -25,6 +25,7 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe hook
 & $probe app-shortcuts
 & $probe window-actions --quick-toggles
+& $probe appearance-preview
 & $probe alt-tab-callback
 & $probe desktops --same-desktop
 & $probe desktops
@@ -88,6 +89,12 @@ visible grouping while keeping the panel and search open and selecting the
 representative if the chosen member is collapsed. It checks header bounds
 and labels at 760 and 240 DIPs. It also replays the production Alt-release
 callback before and after a click, without a switch target or global input.
+
+`appearance-preview` checks the Main header version against the application
+assembly, then uses the real QuickTheme button to apply and reload both themes.
+It changes the language in the open Options window and checks that both windows
+preview Traditional Chinese, Cancel restores English, and OK persists the
+language in isolated settings. It does not synthesize global input.
 
 `desktops --move-window` verifies invalid input handling and, with two existing
 virtual desktops, moves just an external test process's window through the

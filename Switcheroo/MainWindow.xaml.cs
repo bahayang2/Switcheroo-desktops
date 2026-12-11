@@ -97,13 +97,15 @@ namespace Switcheroo
 
         public MainWindow()
         {
+            UiStrings.Apply(Settings.Default.UiLanguage);
             InitializeComponent();
+            HeaderVersion.Text = "v" + typeof(MainWindow).Assembly.GetName().Version;
 
             // Initialize Highlight Service
             _highlightService = new HighlightService();
             _highlightService.SaveFailed += message =>
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-                    _notifyIcon?.ShowBalloonTip(6000, "Could not save highlight rules", message, ToolTipIcon.Warning)));
+                    _notifyIcon?.ShowBalloonTip(6000, UiStrings.Get("Could not save highlight rules"), message, ToolTipIcon.Warning)));
             _highlightService.RulesChanged += (s, e) =>
             {
                 if (this.IsVisible)
@@ -128,8 +130,8 @@ namespace Switcheroo
             var portable = Settings.Default.Properties[nameof(Settings.PinnedProcesses)].Provider as PortableSettingsProvider;
             if (portable?.RecoveryNotice is string recovery)
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
-                    _notifyIcon?.ShowBalloonTip(8000, "Switcheroo settings recovery",
-                        recovery + " Open Options for recovery actions.", ToolTipIcon.Warning)));
+                    _notifyIcon?.ShowBalloonTip(8000, UiStrings.Get("Switcheroo settings recovery"),
+                        recovery + " " + UiStrings.Get("Open Options for recovery actions."), ToolTipIcon.Warning)));
 
             Opacity = 0;
 
@@ -409,11 +411,11 @@ namespace Switcheroo
             }
             catch (HotkeyAlreadyInUseException)
             {
-                var boxText = "The current hotkey for activating Switcheroo is in use by another program." +
+                var boxText = UiStrings.Get("The current hotkey for activating Switcheroo is in use by another program.") +
                               Environment.NewLine +
                               Environment.NewLine +
-                              "You can change the hotkey by right-clicking the Switcheroo icon in the system tray and choosing 'Options'.";
-                MessageBox.Show(boxText, "Hotkey already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
+                              UiStrings.Get("You can change the hotkey by right-clicking the Switcheroo icon in the system tray and choosing 'Options'.");
+                MessageBox.Show(boxText, UiStrings.Get("Hotkey already in use"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -495,9 +497,8 @@ namespace Switcheroo
             };
             runOnStartupMenuItem.Click += (s, e) => RunOnStartup(runOnStartupMenuItem);
 
-            runOnStartupMenuItem.AccessibleDescription = "Start Switcheroo when you sign in to Windows.";
             var diagnostic = CreateAltTabDiagnosticMenuItem();
-            var menu = new ContextMenuStrip { AccessibleName = "Switcheroo notification area menu" };
+            var menu = new ContextMenuStrip();
             menu.Items.AddRange(new ToolStripItem[]
             {
                 new ToolStripMenuItem("&Options", null, (s, e) => Options()),
@@ -516,6 +517,19 @@ namespace Switcheroo
             });
 
             void UpdateTheme() => UpdateTrayMenuTheme(menu, diagnostic.DropDown);
+            void UpdateLanguage(object sender, EventArgs args)
+            {
+                RefreshSearchChrome();
+                menu.AccessibleName = UiStrings.Get("Switcheroo notification area menu");
+                menu.Items[0].Text = UiStrings.Get("&Options");
+                menu.Items[1].Text = UiStrings.Get("&Process highlights…");
+                runOnStartupMenuItem.Text = UiStrings.Get("Run on &Startup");
+                runOnStartupMenuItem.AccessibleDescription = UiStrings.Get("Start Switcheroo when you sign in to Windows.");
+                menu.Items[4].Text = UiStrings.Get("&About");
+                menu.Items[7].Text = UiStrings.Get("E&xit");
+            }
+            UiStrings.Changed += UpdateLanguage;
+            UpdateLanguage(null, EventArgs.Empty);
             EventHandler onThemeChanged = (_, _) => UpdateTheme();
             Theme.Changed += onThemeChanged;
             menu.Opening += (_, _) =>
@@ -536,6 +550,7 @@ namespace Switcheroo
             Closed += (s, e) =>
             {
                 Theme.Changed -= onThemeChanged;
+                UiStrings.Changed -= UpdateLanguage;
                 _notifyIcon.Dispose();
                 _notifyIcon = null;
                 menu.Dispose();
@@ -561,7 +576,7 @@ namespace Switcheroo
             }
             catch (AutoStartException e)
             {
-                MessageBox.Show(e.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(e.Message, UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally
             {
@@ -1888,7 +1903,7 @@ namespace Switcheroo
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to start Windows Explorer: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(string.Format(UiStrings.Get("Failed to start Windows Explorer: {0}"), ex.Message), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             e.Handled = true;
         }
@@ -1917,12 +1932,12 @@ namespace Switcheroo
                 }
                 else
                 {
-                    MessageBox.Show($"Unable to find executable path for {selectedWindow.ProcessTitle}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(string.Format(UiStrings.Get("Unable to find executable path for {0}"), selectedWindow.ProcessTitle), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Failed to start new instance of {selectedWindow.ProcessTitle}: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show(string.Format(UiStrings.Get("Failed to start new instance of {0}: {1}"), selectedWindow.ProcessTitle, ex.Message), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
             e.Handled = true;
         }
@@ -2094,7 +2109,7 @@ namespace Switcheroo
 
                     // Build the toast notification
                     var builder = new ToastContentBuilder()
-                        .AddText("Switcheroo++ Started")
+                        .AddText(UiStrings.Get("Switcheroo++ Started"))
                         .AddText(message)
                         .SetToastDuration(ToastDuration.Short);
 
@@ -2112,7 +2127,7 @@ namespace Switcheroo
                 {
                     // Fallback to balloon tip if toast notifications fail
                     Console.WriteLine($"Toast notification failed: {ex.Message}");
-                    _notifyIcon.BalloonTipTitle = "Switcheroo Started";
+                    _notifyIcon.BalloonTipTitle = UiStrings.Get("Switcheroo Started");
                     _notifyIcon.BalloonTipText = message;
                     _notifyIcon.BalloonTipIcon = System.Windows.Forms.ToolTipIcon.None;
                     _notifyIcon.ShowBalloonTip(1000);
@@ -2127,7 +2142,7 @@ namespace Switcheroo
 
             if (!hasCustomHotkey && !hasAltTab)
             {
-                return "No activation shortcuts configured. Use Options to configure.";
+                return UiStrings.Get("No activation shortcuts configured. Use Options to configure.");
             }
 
             var parts = new List<string>();
@@ -2150,14 +2165,7 @@ namespace Switcheroo
             {
                 return string.Empty;
             }
-            else if (parts.Count == 1)
-            {
-                return $"Press {parts[0]} to activate";
-            }
-            else
-            {
-                return $"Press {string.Join(" or ", parts)} to activate";
-            }
+            return string.Format(UiStrings.Get("Press {0} to activate"), string.Join(UiStrings.Get(" or "), parts));
         }
 
         private string FormatHotkey()
@@ -2294,7 +2302,7 @@ namespace Switcheroo
 
         private void ReportPinSaveFailure(string message)
         {
-            _notifyIcon?.ShowBalloonTip(6000, "Could not change pinned applications", message, ToolTipIcon.Warning);
+            _notifyIcon?.ShowBalloonTip(6000, UiStrings.Get("Could not change pinned applications"), message, ToolTipIcon.Warning);
         }
 
         private static void RebindDesktopRows(DesktopColumn column, AppWindowViewModel[] rows)
@@ -2353,7 +2361,7 @@ namespace Switcheroo
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Failed to copy to clipboard: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(string.Format(UiStrings.Get("Failed to copy to clipboard: {0}"), ex.Message), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
@@ -2372,12 +2380,12 @@ namespace Switcheroo
                     }
                     else
                     {
-                        MessageBox.Show("Unable to determine the executable path for this window.", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        MessageBox.Show(UiStrings.Get("Unable to determine the executable path for this window."), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Warning);
                     }
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show($"Failed to open file location: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(string.Format(UiStrings.Get("Failed to open file location: {0}"), ex.Message), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }

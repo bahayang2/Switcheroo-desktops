@@ -1,5 +1,9 @@
 # Switcheroo Desktops：建置、交付與驗證
 
+## 程式版本
+
+每次修改程式碼時，主動在同一組變更中遞增 `Switcheroo/Switcheroo.csproj` 的 `<Version>`；一般修改遞增最後一段。主視窗從組件讀取版本，不另維護顯示字串。
+
 ## 固定本機建置目錄
 
 本機建置一律使用專案工作樹以外的 `C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild`。每次重複使用同一個根目錄及固定子目錄：`portable\build` 放可攜版編譯產物、`portable\publish` 放可攜版發佈檔、`tests\build` 放測試編譯產物、`tests\probes` 放整合探針、`tests\results` 放測試結果、`tests\captures` 放測試截圖。使用 `--artifacts-path` 指定編譯產物目錄，避免在工作樹內產生 `bin`、`obj`；不依日期、時間戳、GUID 或執行次數建立目錄。

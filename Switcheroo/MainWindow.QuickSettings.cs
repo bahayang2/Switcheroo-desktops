@@ -2,6 +2,7 @@ using System;
 using System.Configuration;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Switcheroo.Properties;
@@ -12,8 +13,10 @@ namespace Switcheroo
     {
         private void Header_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            // Reserve room for the title and Help before showing the optional text labels.
-            var labels = e.NewSize.Width >= 460 ? Visibility.Visible : Visibility.Collapsed;
+            bool narrow = e.NewSize.Width < 320;
+            DockPanel.SetDock(HeaderActions, narrow ? Dock.Bottom : Dock.Right);
+            HeaderActions.Margin = narrow ? new Thickness(0, 4, 0, 0) : new Thickness();
+            var labels = e.NewSize.Width >= 525 ? Visibility.Visible : Visibility.Collapsed;
             AutoSwitchLabel.Visibility = GroupWindowsLabel.Visibility = labels;
         }
 
@@ -28,6 +31,36 @@ namespace Switcheroo
         {
             // Disarm on press, not Click: Alt may be released before the mouse button.
             DisarmQuickSettingGesture();
+        }
+
+        private void QuickTheme_Click(object sender, RoutedEventArgs e)
+        {
+            DisarmQuickSettingGesture();
+            var settings = Settings.Default;
+            var previous = settings.Theme;
+            var provider = ShortcutSettingsProvider;
+            string error = provider?.WriteBlockReason;
+            if (error == null)
+            {
+                settings.Theme = (Theme.IsUsingDarkTheme() ? Theme.Mode.Light : Theme.Mode.Dark).ToString();
+                try
+                {
+                    settings.Save();
+                    error = provider?.LastSaveError;
+                }
+                catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex) || ex is ConfigurationErrorsException)
+                {
+                    error = ex.Message;
+                }
+                if (error == null)
+                    Theme.Apply();
+                else
+                    settings.Theme = previous;
+            }
+            if (error != null)
+                NotifyWindowActionFailure(UiStrings.Get("Could not save theme"), error);
+            if (tb.IsEnabled && InputManager.Current.MostRecentInputDevice is MouseDevice)
+                Keyboard.Focus(tb);
         }
 
         private void DisarmQuickSettingGesture()
@@ -72,7 +105,7 @@ namespace Switcheroo
             if (error != null)
             {
                 RefreshQuickSettingsAccess();
-                NotifyWindowActionFailure("Could not save quick setting", error);
+                NotifyWindowActionFailure(UiStrings.Get("Could not save quick setting"), error);
             }
             if (tb.IsEnabled && InputManager.Current.MostRecentInputDevice is MouseDevice)
                 Keyboard.Focus(tb);

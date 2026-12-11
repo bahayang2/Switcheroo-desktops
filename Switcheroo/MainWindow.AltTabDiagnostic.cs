@@ -54,15 +54,23 @@ namespace Switcheroo
 
         private Forms.ToolStripMenuItem CreateAltTabDiagnosticMenuItem()
         {
-            var item = new Forms.ToolStripMenuItem("Alt+Tab &diagnostic");
-            var capture = new Forms.ToolStripMenuItem("Capture next Alt+Tab", null, AltTabDiagnosticClicked);
-            var copy = new Forms.ToolStripMenuItem("Copy diagnostic report", null, (_, _) => CopyAltTabDiagnostic());
+            var item = new Forms.ToolStripMenuItem();
+            var capture = new Forms.ToolStripMenuItem();
+            capture.Click += AltTabDiagnosticClicked;
+            var copy = new Forms.ToolStripMenuItem();
+            copy.Click += (_, _) => CopyAltTabDiagnostic();
             item.DropDownItems.AddRange(new Forms.ToolStripItem[] { capture, copy });
-            item.DropDownOpening += (_, _) =>
+            void UpdateDiagnosticMenu(object sender, EventArgs args)
             {
-                capture.Text = _altTabDiagnostic == null ? "Capture next Alt+Tab" : "Stop capture";
+                item.Text = UiStrings.Get("Alt+Tab &diagnostic");
+                capture.Text = UiStrings.Get(_altTabDiagnostic == null ? "Capture next Alt+Tab" : "Stop capture");
+                copy.Text = UiStrings.Get("Copy diagnostic report");
                 copy.Enabled = _altTabDiagnosticReport != null;
-            };
+            }
+            UpdateDiagnosticMenu(null, EventArgs.Empty);
+            item.DropDownOpening += UpdateDiagnosticMenu;
+            UiStrings.Changed += UpdateDiagnosticMenu;
+            item.Disposed += (_, _) => UiStrings.Changed -= UpdateDiagnosticMenu;
             Closed += (_, _) =>
             {
                 FinishAltTabDiagnostic(null);
@@ -268,7 +276,8 @@ namespace Switcheroo
             }
             catch (ExternalException)
             {
-                _notifyIcon?.ShowBalloonTip(6000, "Could not copy diagnostic report", "The clipboard is busy. Try again from the tray menu.", Forms.ToolTipIcon.Warning);
+                _notifyIcon?.ShowBalloonTip(6000, UiStrings.Get("Could not copy diagnostic report"),
+                    UiStrings.Get("The clipboard is busy. Try again from the tray menu."), Forms.ToolTipIcon.Warning);
             }
         }
 

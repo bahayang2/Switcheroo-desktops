@@ -18,6 +18,7 @@ namespace Switcheroo.Highlighting
         private readonly HighlightService _service;
         private HighlightRule _currentRule;
         private ConfiguredColor _loadedColorChoice;
+        private string _ruleStatus = ImmediateActionsHint;
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -34,12 +35,36 @@ namespace Switcheroo.Highlighting
             }
             _service = service;
 
-            CmbColor.ItemsSource = HighlightPalette.Colors;
-
             RefreshList();
+            UpdateLanguage(null, EventArgs.Empty);
 
             Theme.Changed += Theme_Changed;
-            Closed += (s, e) => Theme.Changed -= Theme_Changed;
+            UiStrings.Changed += UpdateLanguage;
+            Closed += (s, e) =>
+            {
+                Theme.Changed -= Theme_Changed;
+                UiStrings.Changed -= UpdateLanguage;
+            };
+        }
+
+        private void UpdateLanguage(object sender, EventArgs e)
+        {
+            RefreshRuleText();
+            EmojiPanel.ItemsSource = HighlightPalette.Markers.Select(preset =>
+                preset with { Name = UiStrings.Get(preset.Name) }).ToArray();
+
+            var selected = (CmbColor.SelectedItem as ConfiguredColor)?.Hex;
+            LoadRuleColor(_currentRule?.ColorHex);
+            if (selected != null)
+                CmbColor.SelectedValue = selected;
+        }
+
+        private void RefreshRuleText()
+        {
+            RuleStatus.Text = UiStrings.Get(_ruleStatus);
+            LegacyRuleHint.Text = _currentRule == null || _currentRule.MatchType == MatchType.ProcessName ? string.Empty : string.Format(
+                UiStrings.Get("Inactive legacy rule ({0}): {1}\nEnter a process name to reassign it."),
+                UiStrings.Get(_currentRule.MatchType.ToString()), _currentRule.Argument);
         }
 
         private void Theme_Changed(object sender, EventArgs e)
@@ -143,13 +168,11 @@ namespace Switcheroo.Highlighting
             EditorPanel.IsEnabled = rule != null;
             EditorPanel.Visibility = rule != null ? Visibility.Visible : Visibility.Collapsed;
             EmptyEditor.Visibility = rule == null ? Visibility.Visible : Visibility.Collapsed;
-            RuleStatus.Text = ImmediateActionsHint;
+            _ruleStatus = ImmediateActionsHint;
             UpdateRuleActions();
             var legacy = rule != null && rule.MatchType != MatchType.ProcessName;
             LegacyRuleNotice.Visibility = legacy ? Visibility.Visible : Visibility.Collapsed;
-            LegacyRuleHint.Text = legacy
-                ? $"Inactive legacy rule ({rule.MatchType}): {rule.Argument}\nEnter a process name to reassign it."
-                : string.Empty;
+            RefreshRuleText();
 
             if (_currentRule != null)
             {
@@ -164,7 +187,8 @@ namespace Switcheroo.Highlighting
 
         private void LoadRuleColor(string colorHex)
         {
-            var palette = HighlightPalette.Colors;
+            var palette = HighlightPalette.Colors.Select(color =>
+                new ConfiguredColor(UiStrings.Get(color.Name), color.Color)).ToArray();
             CmbColor.ItemsSource = palette;
             _loadedColorChoice = palette[0]; // None
 
@@ -174,7 +198,7 @@ namespace Switcheroo.Highlighting
                 _loadedColorChoice = palette.FirstOrDefault(item => item.Color == color);
                 if (_loadedColorChoice == null)
                 {
-                    _loadedColorChoice = new ConfiguredColor($"Custom ({color})", color);
+                    _loadedColorChoice = new ConfiguredColor(string.Format(UiStrings.Get("Custom ({0})"), color), color);
                     CmbColor.ItemsSource = palette.Append(_loadedColorChoice).ToArray();
                 }
             }
@@ -184,7 +208,8 @@ namespace Switcheroo.Highlighting
 
         private void AnnounceRuleChange(string message)
         {
-            RuleStatus.Text = message;
+            _ruleStatus = message;
+            RefreshRuleText();
             UIElementAutomationPeer.CreatePeerForElement(RuleStatus)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
         }
 
@@ -245,7 +270,7 @@ namespace Switcheroo.Highlighting
             var processName = TxtPattern.Text.Trim();
             if (processName.Length == 0)
             {
-                MessageBox.Show(this, "Enter the executable's process name (without .exe).", Title,
+                MessageBox.Show(this, UiStrings.Get("Enter the executable's process name (without .exe)."), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 TxtPattern.Focus();
                 return;
@@ -254,7 +279,7 @@ namespace Switcheroo.Highlighting
             var existing = _service.FindMatch(processName);
             if (existing != null && existing != _currentRule && !HighlightMatcher.IsMatch(_currentRule, processName))
             {
-                MessageBox.Show(this, "A highlight rule already exists for this process. Select it to make changes.", Title,
+                MessageBox.Show(this, UiStrings.Get("A highlight rule already exists for this process. Select it to make changes."), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 TxtPattern.Focus();
                 return;

@@ -197,13 +197,14 @@ internal static class QuickToggleProbe
     private static void VerifyHeaderLayout(MainWindow panel, ToggleButton auto, ToggleButton group)
     {
         var help = Named<Button>(panel, "ShowHelpTextBlock");
-        var title = Visuals<TextBlock>(panel).Single(text => text.Text == "Switch windows");
+        var theme = Named<Button>(panel, "QuickTheme");
+        var title = Named<Grid>(panel, "HeaderTitle");
         foreach (int width in new[] { 760, 240 })
         {
             panel.Width = width;
             Drain(panel);
             Require(Math.Abs(panel.ActualWidth - width) <= 1, $"the panel is laid out at {width} DIPs");
-            var buttons = new FrameworkElement[] { auto, group, help };
+            var buttons = new FrameworkElement[] { auto, group, help, theme };
             var surface = Bounds(Named<Border>(panel, "Border"));
             var items = buttons.Append(title).ToArray();
             for (int i = 0; i < items.Length; i++)
@@ -217,7 +218,7 @@ internal static class QuickToggleProbe
                 {
                     var intersection = Rect.Intersect(Bounds(previous), current);
                     Require(intersection.IsEmpty || intersection.Width <= 1 || intersection.Height <= 1,
-                        $"{width} DIPs: {items[i].Name} does not overlap {previous.Name}");
+                        $"{width} DIPs: {items[i].Name} {current} does not overlap {previous.Name} {Bounds(previous)}");
                 }
             }
             foreach (var toggle in new[] { auto, group })

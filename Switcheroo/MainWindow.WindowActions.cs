@@ -42,8 +42,8 @@ namespace Switcheroo
 
         private void RefreshSearchChrome()
         {
-            SearchPlaceholder.Text = tb.IsEnabled ? "Search windows"
-                : HasAltSearchAssignment ? "Press F3 to search" : "Press Alt+S to search";
+            SearchPlaceholder.Text = UiStrings.Get(tb.IsEnabled ? "Search windows"
+                : HasAltSearchAssignment ? "Press F3 to search" : "Press Alt+S to search");
             SearchPlaceholder.Visibility = tb.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             ClearSearchButton.Visibility = tb.IsEnabled && tb.Text.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
         }
@@ -196,14 +196,14 @@ namespace Switcheroo
                 switch (item.Tag as string)
                 {
                     case "PinUnpin":
-                        item.Header = row.IsPinned ? "Unpin" : "Pin";
+                        item.Header = UiStrings.Get(row.IsPinned ? "Unpin" : "Pin");
                         item.IsEnabled = !string.IsNullOrWhiteSpace(row.ProcessTitle);
                         break;
                     case "AppShortcuts": PopulateShortcutSlots(item, row); break;
                     case "MoveDesktop": PopulateMoveDestinations(item, row); break;
                     case "ToggleAppGroup":
                         item.Visibility = row.AppGroupLabel == null ? Visibility.Collapsed : Visibility.Visible;
-                        item.Header = row.AppGroupLabel?.StartsWith('▾') == true ? "Collapse app windows" : "Expand app windows";
+                        item.Header = UiStrings.Get(row.AppGroupLabel?.StartsWith('▾') == true ? "Collapse app windows" : "Expand app windows");
                         break;
                 }
             }
@@ -227,18 +227,18 @@ namespace Switcheroo
                 string label = AppShortcuts.GetLabel(slot);
                 var item = new MenuItem
                 {
-                    Header = $"{label} — {slots[slot] ?? "Available"}",
+                    Header = string.Format(UiStrings.Get("{0} — {1}"), label, slots[slot] ?? UiStrings.Get("Available")),
                     IsCheckable = slot == bound,
                     IsChecked = slot == bound,
                     IsEnabled = slot != bound,
                     ToolTip = slot == AppShortcuts.GetSlot(Key.S)
-                        ? "Assigning Alt+S makes it an app shortcut in Alt+Tab. F3 always opens search."
+                        ? UiStrings.Get("Assigning Alt+S makes it an app shortcut in Alt+Tab. F3 always opens search.")
                         : null
                 };
                 item.Click += (_, _) => AfterRowMenu(() => SetAppShortcut(key, slot, ConfirmShortcutReplacement));
                 parent.Items.Add(item);
             }
-            var clear = new MenuItem { Header = "Clear this app's shortcut", IsEnabled = bound >= 0 };
+            var clear = new MenuItem { Header = UiStrings.Get("Clear this app's shortcut"), IsEnabled = bound >= 0 };
             clear.Click += (_, _) => AfterRowMenu(() => SetAppShortcut(key, null));
             parent.Items.Add(new Separator());
             parent.Items.Add(clear);
@@ -249,8 +249,9 @@ namespace Switcheroo
             _confirmingShortcutReplacement = true;
             try
             {
-                return MessageBox.Show(this, $"{AppShortcuts.GetLabel(digit)} is assigned to {occupant}. Replace it with {key}?",
-                    "Replace app shortcut?", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+                return MessageBox.Show(this, string.Format(UiStrings.Get("{0} is assigned to {1}. Replace it with {2}?"),
+                    AppShortcuts.GetLabel(digit), occupant, key),
+                    UiStrings.Get("Replace app shortcut?"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
             }
             finally { _confirmingShortcutReplacement = false; }
         }
@@ -344,13 +345,14 @@ namespace Switcheroo
             if (IsVisible)
                 LoadData(InitialFocus.NextItem); // Re-read the assignment even if Windows did not confirm it immediately.
             if (moved)
-                _notifyIcon?.ShowBalloonTip(2800, "Window moved", $"Moved to {destination.Name} without switching desktops.", ToolTipIcon.Info);
+                _notifyIcon?.ShowBalloonTip(2800, UiStrings.Get("Window moved"),
+                    string.Format(UiStrings.Get("Moved to {0} without switching desktops."), destination.Name), ToolTipIcon.Info);
             else
                 NotifyWindowActionFailure("Could not move the window", reason);
         }
 
         private void NotifyWindowActionFailure(string title, string detail) =>
-            _notifyIcon?.ShowBalloonTip(6000, title, detail, ToolTipIcon.Warning);
+            _notifyIcon?.ShowBalloonTip(6000, UiStrings.Get(title), detail == null ? null : UiStrings.Get(detail), ToolTipIcon.Warning);
 
         private VirtualDesktop GetSearchDesktop(AppWindowViewModel row, out int number)
         {

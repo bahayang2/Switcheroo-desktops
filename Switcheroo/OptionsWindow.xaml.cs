@@ -56,7 +56,7 @@ namespace Switcheroo
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
             nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme),
-            nameof(Settings.AppShortcutProcesses), nameof(Settings.GroupAppWindows)
+            nameof(Settings.AppShortcutProcesses), nameof(Settings.GroupAppWindows), nameof(Settings.UiLanguage)
         };
 
         [DllImport("dwmapi.dll")]
@@ -120,8 +120,6 @@ namespace Switcheroo
             int gap = Settings.Default.MarkerIconGap;
             MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
                 ? gap : MarkerGapToMarginConverter.DefaultGap).ToString();
-            MarkerIconGapHelp.Text = $"0–{MarkerGapToMarginConverter.MaximumGap} px (default: {MarkerGapToMarginConverter.DefaultGap}). " +
-                                     "Applies only when markers come before the icon.";
 
             // Set the theme combobox based on current setting
             var currentTheme = Settings.Default.Theme;
@@ -133,7 +131,31 @@ namespace Switcheroo
                     break;
                 }
             }
+            LanguageComboBox.SelectedValue = Settings.Default.UiLanguage == "zh-TW" ? "zh-TW" : "en";
+            UiStrings.Changed += UpdateLanguage;
+            Closed += (_, _) =>
+            {
+                UiStrings.Changed -= UpdateLanguage;
+                UiStrings.Apply(Settings.Default.UiLanguage);
+            };
             RefreshPortableSettingsControls();
+            UpdateLanguage(null, EventArgs.Empty);
+        }
+
+        private void Language_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (LanguageComboBox.SelectedValue is string language)
+                UiStrings.Apply(language);
+        }
+
+        private void UpdateLanguage(object sender, EventArgs e)
+        {
+            MarkerIconGapHelp.Text = string.Format(
+                UiStrings.Get("0–{0} px (default: {1}). Applies only when markers come before the icon."),
+                MarkerGapToMarginConverter.MaximumGap, MarkerGapToMarginConverter.DefaultGap);
+            RefreshPortableSettingsText();
+            foreach (var app in AppShortcutRows.Items.OfType<ShortcutRow>().FirstOrDefault()?.Apps ?? Array.Empty<ShortcutApp>())
+                app.RefreshName();
         }
 
         private void RefreshPortableSettingsControls()
@@ -143,8 +165,6 @@ namespace Switcheroo
             BackupTab.Visibility = Visibility.Visible;
             var recovery = _portableSettings.RecoveryNotice;
             var blocked = _portableSettings.WriteBlockReason;
-            var status = string.Join(" ", new[] { recovery, blocked }.Where(text => !string.IsNullOrEmpty(text)));
-            bool statusChanged = PortableSettingsStatus.Text != status;
             Ok.IsEnabled = ControlOptions.IsEnabled = AppearanceOptions.IsEnabled = AdvancedOptions.IsEnabled =
                 AppShortcutOptions.IsEnabled = blocked == null;
             if (blocked != null)
@@ -154,6 +174,16 @@ namespace Switcheroo
             RestoreSettingsUnavailable.Visibility = RestoreSettingsButton.IsEnabled || (blocked != null && recovery == null)
                 ? Visibility.Collapsed : Visibility.Visible;
             SettingsReadOnly.Visibility = blocked == null ? Visibility.Collapsed : Visibility.Visible;
+            RefreshPortableSettingsText();
+        }
+
+        private void RefreshPortableSettingsText()
+        {
+            if (_portableSettings == null)
+                return;
+            var status = string.Join(" ", new[] { _portableSettings.RecoveryNotice, _portableSettings.WriteBlockReason }
+                .Where(text => !string.IsNullOrEmpty(text)).Select(UiStrings.Get));
+            bool statusChanged = PortableSettingsStatus.Text != status;
             PortableSettingsStatus.Text = status;
             PortableSettingsStatus.Visibility = status.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             if (statusChanged && PortableSettingsStatus.IsVisible && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
@@ -165,7 +195,7 @@ namespace Switcheroo
             var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 FileName = "Switcheroo-export.settings",
-                Filter = "Switcheroo settings (*.settings)|*.settings",
+                Filter = UiStrings.Get("Switcheroo settings (*.settings)|*.settings"),
                 DefaultExt = ".settings",
                 OverwritePrompt = false
             };
@@ -178,7 +208,7 @@ namespace Switcheroo
         {
             var dialog = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Switcheroo settings (*.settings)|*.settings|All files (*.*)|*.*",
+                Filter = UiStrings.Get("Switcheroo settings (*.settings)|*.settings|All files (*.*)|*.*"),
                 CheckFileExists = true
             };
             if (dialog.ShowDialog(this) == true &&
@@ -196,9 +226,9 @@ namespace Switcheroo
 
         private bool ConfirmSettingsReplacement(string title, string question)
         {
-            return MessageBox.Show(this, question + "\n\nUnsaved Options changes are not included. " +
-                "The current Run as Administrator setting is kept. Restart Switcheroo to apply the replacement.",
-                title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+            return MessageBox.Show(this, UiStrings.Get(question) + "\n\n" + UiStrings.Get(
+                "Unsaved Options changes are not included. The current Run as Administrator setting is kept. Restart Switcheroo to apply the replacement."),
+                UiStrings.Get(title), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
         private void RunSettingsAction(string title, Action action, string success)
@@ -207,11 +237,11 @@ namespace Switcheroo
             {
                 action();
                 RefreshPortableSettingsControls();
-                MessageBox.Show(this, success, title, MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, UiStrings.Get(success), UiStrings.Get(title), MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex))
             {
-                MessageBox.Show(this, ex.Message, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, UiStrings.Get(ex.Message), UiStrings.Get(title), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -259,16 +289,16 @@ namespace Switcheroo
             var selectedSlot = ShortcutKeyPicker.SelectedValue as int?;
             var slots = GetShortcutDraft();
             var apps = new Dictionary<string, ShortcutApp>(AppShortcuts.AppComparer);
-            var unassigned = new ShortcutApp(string.Empty, "Not assigned", IntPtr.Zero);
+            var unassigned = new ShortcutApp(string.Empty, null, isOpen: false);
             foreach (var window in new WindowFinder().GetWindows())
             {
                 if (AppShortcuts.GetAppKey(window) is not { } key || apps.ContainsKey(key) ||
                     window.ProcessId == Environment.ProcessId)
                     continue;
-                apps.Add(key, new ShortcutApp(key, GetShortcutAppName(window, key), window.HWnd));
+                apps.Add(key, new ShortcutApp(key, GetShortcutAppName(window, key), isOpen: true));
             }
             foreach (var key in slots.Where(key => !string.IsNullOrEmpty(key)))
-                apps.TryAdd(key, new ShortcutApp(key, $"{key} (not open)", IntPtr.Zero));
+                apps.TryAdd(key, new ShortcutApp(key, null, isOpen: false));
 
             var choices = apps.Values.OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Prepend(unassigned).ToArray();
@@ -349,7 +379,15 @@ namespace Switcheroo
             return key;
         }
 
-        private sealed record ShortcutApp(string Key, string Name, IntPtr Handle);
+        private sealed class ShortcutApp(string key, string name, bool isOpen) : INotifyPropertyChanged
+        {
+            public string Key { get; } = key;
+            public string Name => Key.Length == 0 ? UiStrings.Get("Not assigned")
+                : isOpen ? name : string.Format(UiStrings.Get("{0} (not open)"), Key);
+
+            public void RefreshName() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
+            public event PropertyChangedEventHandler PropertyChanged;
+        }
 
         private sealed class ShortcutRow(int digit, ShortcutApp[] apps, ShortcutApp selected) : INotifyPropertyChanged
         {
@@ -391,8 +429,8 @@ namespace Switcheroo
             if (!double.TryParse(MaxPanelWidthBox.Text, NumberStyles.Float, CultureInfo.CurrentCulture,
                     out widthPercent) || !Settings.IsPanelWidthPercentValid(widthPercent))
             {
-                MessageBox.Show(this, "Enter a panel width between 20 and 100 percent, or 0 for automatic width.",
-                    "Invalid panel width", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, UiStrings.Get("Enter a panel width between 20 and 100 percent, or 0 for automatic width."),
+                    UiStrings.Get("Invalid panel width"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 FocusAppearanceField(MaxPanelWidthBox);
                 return;
             }
@@ -406,8 +444,9 @@ namespace Switcheroo
                             MarkerGapToMarginConverter.IsValidGap(gap);
             if (markersOnLeft && !validGap)
             {
-                MessageBox.Show(this, $"Enter a marker-to-icon gap from 0 to {MarkerGapToMarginConverter.MaximumGap} px.",
-                    "Invalid marker-to-icon gap", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, string.Format(UiStrings.Get("Enter a marker-to-icon gap from 0 to {0} px."),
+                    MarkerGapToMarginConverter.MaximumGap),
+                    UiStrings.Get("Invalid marker-to-icon gap"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 FocusAppearanceField(MarkerIconGapBox);
                 return;
             }
@@ -416,8 +455,8 @@ namespace Switcheroo
             if (enableHotkey && _hotkeyViewModel.KeyCode == Key.None)
             {
                 ControlsTab.IsSelected = true;
-                MessageBox.Show(this, "No shortcut key has been selected. Please select a key or disable the shortcut.",
-                    "Invalid shortcut", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, UiStrings.Get("No shortcut key has been selected. Please select a key or disable the shortcut."),
+                    UiStrings.Get("Invalid shortcut"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -448,16 +487,15 @@ namespace Switcheroo
             {
                 RestoreHotkey();
                 ControlsTab.IsSelected = true;
-                var boxText = "Sorry! The selected shortcut for activating Switcheroo is in use by another program. " +
-                              "Please choose another.";
-                MessageBox.Show(boxText, "Shortcut already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
+                var boxText = UiStrings.Get("Sorry! The selected shortcut for activating Switcheroo is in use by another program. Please choose another.");
+                MessageBox.Show(boxText, UiStrings.Get("Shortcut already in use"), MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
             if (!AltTabCheckBox.IsChecked.GetValueOrDefault() && !HotKeyCheckBox.IsChecked.GetValueOrDefault())
             {
-                MessageBox.Show("Both activation methods for Switcheroo have been disabled. Switcheroo won't open.",
-                    "No activation method selected", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(UiStrings.Get("Both activation methods for Switcheroo have been disabled. Switcheroo won't open."),
+                    UiStrings.Get("No activation method selected"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
 
             Settings.Default.EnableHotKey = HotKeyCheckBox.IsChecked.GetValueOrDefault();
@@ -482,6 +520,7 @@ namespace Switcheroo
             Settings.Default.TwoColumnLayout = TwoColumnLayoutCheckBox.IsChecked == true;
             Settings.Default.GroupAppWindows = GroupAppWindowsCheckBox.IsChecked == true;
             Settings.Default.MarkersOnLeft = markersOnLeft;
+            Settings.Default.UiLanguage = (string)LanguageComboBox.SelectedValue ?? "en";
             // Switching sides does not reset a valid custom gap.
             if (validGap)
                 Settings.Default.MarkerIconGap = gap;
@@ -516,7 +555,7 @@ namespace Switcheroo
                 foreach (var setting in previous)
                     Settings.Default[setting.Key] = setting.Value;
                 RestoreHotkey();
-                MessageBox.Show(this, saveError, "Could not save settings",
+                MessageBox.Show(this, UiStrings.Get(saveError), UiStrings.Get("Could not save settings"),
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 RefreshPortableSettingsControls();
                 return;
@@ -537,8 +576,8 @@ namespace Switcheroo
             }
             catch (HotkeyAlreadyInUseException)
             {
-                MessageBox.Show(this, "The previous shortcut could not be registered again because another program is using it.",
-                    "Shortcut already in use", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, UiStrings.Get("The previous shortcut could not be registered again because another program is using it."),
+                    UiStrings.Get("Shortcut already in use"), MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 

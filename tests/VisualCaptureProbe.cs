@@ -341,7 +341,8 @@ internal static class VisualCaptureProbe
         var choices = Array.CreateInstance(appType, 4);
         string[] names = ["Not assigned", "Atlas Notes", "Orbit Studio", "Vela Calendar"];
         for (int i = 0; i < names.Length; i++)
-            choices.SetValue(Activator.CreateInstance(appType, i == 0 ? "" : names[i], names[i], IntPtr.Zero), i);
+            choices.SetValue(Activator.CreateInstance(appType, i == 0 ? "" : names[i],
+                i == 0 ? null : names[i], i != 0), i);
         var fixture = slots.Select(slot => Activator.CreateInstance(rowType, slot, choices,
             choices.GetValue(slot switch { 0 => 1, 2 => 2, 4 => 3, _ => 0 }))).ToArray();
         host.ItemsSource = fixture; // Before dispatcher Loaded/auto-discovery; no chooser records from the real desktop.
