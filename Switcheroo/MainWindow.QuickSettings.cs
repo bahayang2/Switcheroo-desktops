@@ -1,0 +1,100 @@
+using System;
+using System.Configuration;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Switcheroo.Properties;
+
+namespace Switcheroo
+{
+    public partial class MainWindow
+    {
+        private void Header_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            // Reserve room for the title and Help before showing the optional text labels.
+            var labels = e.NewSize.Width >= 460 ? Visibility.Visible : Visibility.Collapsed;
+            AutoSwitchLabel.Visibility = GroupWindowsLabel.Visibility = labels;
+        }
+
+        private void RefreshQuickSettingsAccess()
+        {
+            string blocked = ShortcutSettingsProvider?.WriteBlockReason;
+            QuickSettings.IsEnabled = blocked == null;
+            QuickSettings.ToolTip = blocked;
+        }
+
+        private void QuickSetting_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            // Disarm on press, not Click: Alt may be released before the mouse button.
+            DisarmQuickSettingGesture();
+        }
+
+        private void DisarmQuickSettingGesture()
+        {
+            if (_altTabAutoSwitch || _shortcutAttempted || Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            {
+                FocusSearch();
+                _suppressAltRelease = true;
+            }
+        }
+
+        private void QuickSetting_Click(object sender, RoutedEventArgs e)
+        {
+            var button = (ToggleButton)sender;
+            DisarmQuickSettingGesture();
+
+            var settings = Settings.Default;
+            bool release = button == QuickAutoSwitch;
+            string name = release ? nameof(Settings.AutoSwitch) : nameof(Settings.GroupAppWindows);
+            bool previous = (bool)settings[name];
+            var provider = ShortcutSettingsProvider;
+            string error = provider?.WriteBlockReason;
+            if (error == null && (!release || settings.AltTabHook))
+            {
+                settings[name] = !previous;
+                try
+                {
+                    settings.Save();
+                    error = provider?.LastSaveError;
+                }
+                catch (Exception ex) when (PortableSettingsProvider.IsSettingsError(ex) || ex is ConfigurationErrorsException)
+                {
+                    error = ex.Message;
+                }
+                if (error != null)
+                    settings[name] = previous;
+                else if (!release)
+                    ApplyQuickGrouping();
+            }
+            // Restore the displayed value even if the toggle was rejected before the setting changed.
+            button.GetBindingExpression(ToggleButton.IsCheckedProperty)?.UpdateTarget();
+            if (error != null)
+            {
+                RefreshQuickSettingsAccess();
+                NotifyWindowActionFailure("Could not save quick setting", error);
+            }
+            if (tb.IsEnabled && InputManager.Current.MostRecentInputDevice is MouseDevice)
+                Keyboard.Focus(tb);
+        }
+
+        private void ApplyQuickGrouping()
+        {
+            _expandedAppGroups.Clear();
+            if (HasSearchQuery)
+                return; // Search results stay flat; clearing the query applies the new preference.
+
+            ClearAppShortcut();
+            foreach (var column in _desktopColumns)
+            {
+                var selected = column.ListBox.SelectedItem as AppWindowViewModel;
+                RebindDesktopRows(column, PresentDesktopRows(column, searching: false));
+                // The selected member may now be hidden behind its app's representative.
+                if (selected != null && column.ListBox.SelectedItem == null)
+                    column.ListBox.SelectedItem = column.Windows.FirstOrDefault(row =>
+                        selected.AppKey != null && AppShortcuts.AppComparer.Equals(row.AppKey, selected.AppKey));
+            }
+            ScrollSelectedItemIntoView();
+        }
+    }
+}

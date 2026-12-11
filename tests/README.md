@@ -24,6 +24,7 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe startup-link
 & $probe hook
 & $probe app-shortcuts
+& $probe window-actions --quick-toggles
 & $probe alt-tab-callback
 & $probe desktops --same-desktop
 & $probe desktops
@@ -79,6 +80,14 @@ report describes a native fallback without recording fixture titles.
 row-menu shortcut assignments, immediate marker updates and persistence,
 opt-in app grouping, structured filters, and selecting a hidden group member
 with a repeated digit. It does not synthesize keyboard or mouse input.
+
+`window-actions --quick-toggles` clicks the real WPF header controls and checks
+the temporary settings after reload, including two-way Options synchronization
+and Cancel, the disabled AutoSwitch action without the Alt+Tab hook, and
+visible grouping while keeping the panel and search open and selecting the
+representative if the chosen member is collapsed. It checks header bounds
+and labels at 760 and 240 DIPs. It also replays the production Alt-release
+callback before and after a click, without a switch target or global input.
 
 `desktops --move-window` verifies invalid input handling and, with two existing
 virtual desktops, moves just an external test process's window through the

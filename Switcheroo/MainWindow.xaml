@@ -105,6 +105,44 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="HeaderToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource ControlBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="Padding" Value="7,3"/>
+            <Setter Property="MinHeight" Value="26"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Surface" CornerRadius="4" BorderThickness="1" Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource WindowItemSelectedBackgroundBrush}"/>
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource WindowItemHoverBorderBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource ControlPressedBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource FocusBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.6"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         <Style x:Key="PaletteSearchInput" TargetType="TextBox">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
@@ -132,10 +170,51 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
-            <DockPanel Margin="0,0,0,8" LastChildFill="True">
-                <Button x:Name="ShowHelpTextBlock" DockPanel.Dock="Right" Content="Help"
+            <DockPanel Margin="0,0,0,8" LastChildFill="True" SizeChanged="Header_SizeChanged">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel x:Name="QuickSettings" Orientation="Horizontal" ToolTipService.ShowOnDisabled="True">
+                    <ToggleButton x:Name="QuickAutoSwitch" Style="{StaticResource HeaderToggle}"
+                                  IsChecked="{Binding AutoSwitch, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
+                                  IsEnabled="{Binding AltTabHook, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
+                                  AutomationProperties.Name="Switch on Alt release"
+                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
+                        <ToggleButton.ToolTip>
+                            <TextBlock>
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="Switch to the selected window when you release Alt after Alt+Tab."/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AltTabHook, Source={x:Static settings:Settings.Default}}" Value="False">
+                                                <Setter Property="Text" Value="Enable the Alt+Tab replacement in Options → Controls to use this setting."/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </ToggleButton.ToolTip>
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                                  Stroke="{Binding Foreground, ElementName=QuickAutoSwitch}" StrokeThickness="1.5"
+                                  StrokeLineJoin="Round" Data="M1,8 L7,2 L13,8 Z M2,11 H12"/>
+                            <TextBlock x:Name="AutoSwitchLabel" Margin="5,0,0,0" Text="Switch on Alt release"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="QuickGroupWindows" Style="{StaticResource HeaderToggle}"
+                                  IsChecked="{Binding GroupAppWindows, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
+                                  AutomationProperties.Name="Group windows" ToolTip="Group windows from the same app on each desktop."
+                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                                  Stroke="{Binding Foreground, ElementName=QuickGroupWindows}" StrokeThickness="1.5"
+                                  StrokeLineJoin="Round" Data="M1,9 V1 H10 V3 M4,5 H14 V13 H4 Z"/>
+                            <TextBlock x:Name="GroupWindowsLabel" Margin="5,0,0,0" Text="Group windows"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    </StackPanel>
+                    <Button x:Name="ShowHelpTextBlock" Content="Help"
                         Style="{StaticResource PaletteButton}" Click="ShowHelp_Click"
                         ToolTip="Keyboard and search help (F1)" AutomationProperties.Name="Keyboard and search help"/>
+                </StackPanel>
                 <TextBlock Text="Switch windows" FontSize="18" FontWeight="SemiBold"
                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
             </DockPanel>

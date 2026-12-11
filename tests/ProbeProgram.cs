@@ -83,6 +83,8 @@ internal static class ProbeProgram
                     return AppShortcutProbe.RunFixture();
                 case ["window-actions"]:
                     return RunDesktop((_, _) => WindowActionsProbe.Run());
+                case ["window-actions", "--quick-toggles"]:
+                    return RunDesktop((_, _) => QuickToggleProbe.Run());
                 case ["desktops", "--move-window"]:
                     return RunDesktop((_, _) => DesktopParityProbe.RunMove());
                 case ["alt-tab-callback"]:
@@ -101,7 +103,7 @@ internal static class ProbeProgram
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --capture <directory>] | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --capture <directory>] | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions [--quick-toggles] | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
                     return 1;
             }
         }

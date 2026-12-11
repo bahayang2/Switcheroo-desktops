@@ -671,6 +671,7 @@ namespace Switcheroo
 
         private void LoadData(InitialFocus focus, MonitorInfo monitor)
         {
+            RefreshQuickSettingsAccess();
             bool isReload = this.IsVisible;
             if (!isReload)
                 _expandedAppGroups.Clear();

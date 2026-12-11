@@ -48,6 +48,14 @@ Launch Explorer                | `Alt + E`         | Opens a new File Explorer w
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
 Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
 
+### Quick settings
+
+The switcher header has two quick settings next to **Help**: **Switch on Alt release**
+(available when the Alt+Tab replacement is enabled) and **Group windows**.
+They save the same preferences as Options. Grouping updates the open list;
+search results still show individual windows. Adjusting a setting while holding
+Alt keeps the panel open instead of committing the current selection.
+
 ### App shortcuts
 
 Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
