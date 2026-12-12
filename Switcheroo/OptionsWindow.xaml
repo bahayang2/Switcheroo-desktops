@@ -175,7 +175,7 @@
                                        Foreground="{DynamicResource PrimaryTextBrush}"/>
                                 <WrapPanel>
                                     <ComboBox x:Name="ShortcutKeyPicker" MinWidth="80" MinHeight="28" Margin="0,0,8,8"
-                                              DisplayMemberPath="Label" SelectedValuePath="Digit" TextSearch.TextPath="SearchKey" MaxDropDownHeight="240"
+                                              DisplayMemberPath="Label" SelectedValuePath="Digit" InputMethod.IsInputMethodEnabled="False" MaxDropDownHeight="240"
                                               AutomationProperties.LabeledBy="{Binding ElementName=ShortcutKeyLabel}"
                                               AutomationProperties.HelpText="{DynamicResource Ui.ShortcutKeyHelp}"
                                               FocusVisualStyle="{StaticResource OptionsFocusVisual}"
@@ -249,7 +249,7 @@
             <TabItem x:Name="AppearanceTab" Header="{DynamicResource Ui.AppearanceTab}">
                 <ScrollViewer Style="{StaticResource OptionsPage}">
                     <StackPanel x:Name="AppearanceOptions" Margin="4,8,4,0">
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.WindowLayout}"/>
                                 <CheckBox x:Name="TwoColumnLayoutCheckBox" Content="{DynamicResource Ui.TwoColumnLayout}" ContentTemplate="{StaticResource OptionsWrappingLabel}"
@@ -275,7 +275,7 @@
                                            Text="{DynamicResource Ui.PanelWidthHelp}"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.WindowMarkers}"/>
                                 <CheckBox x:Name="MarkersOnLeftCheckBox" Content="{DynamicResource Ui.ShowMarkersBeforeIcon}" ContentTemplate="{StaticResource OptionsWrappingLabel}"
@@ -294,7 +294,8 @@
                                 </StackPanel>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
+                            <StackPanel>
                             <WrapPanel>
                                 <TextBlock x:Name="LanguageLabel" Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.Language}"
                                            VerticalAlignment="Center" Margin="0,0,16,0"/>
@@ -305,13 +306,8 @@
                                     <ComboBoxItem Content="{DynamicResource Ui.English}" Tag="en"/>
                                     <ComboBoxItem Content="{DynamicResource Ui.TraditionalChinese}" Tag="zh-TW"/>
                                 </ComboBox>
-                            </WrapPanel>
-                        </Border>
-                        <Border Style="{StaticResource OptionsCard}">
-                            <StackPanel>
-                                <WrapPanel>
                                     <TextBlock x:Name="ThemeLabel" Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.Theme}"
-                                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                               VerticalAlignment="Center" Margin="20,0,12,0"/>
                                     <ComboBox x:Name="ThemeComboBox" Width="120" MinHeight="28"
                                               AutomationProperties.LabeledBy="{Binding ElementName=ThemeLabel}"
                                               FocusVisualStyle="{StaticResource OptionsFocusVisual}">
@@ -330,7 +326,26 @@
             <TabItem Header="{DynamicResource Ui.AdvancedTab}">
                 <ScrollViewer Style="{StaticResource OptionsPage}">
                     <StackPanel x:Name="AdvancedOptions" Margin="4,8,4,0">
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
+                            <StackPanel>
+                                <CheckBox x:Name="WindowPreviewCheckBox" Content="{DynamicResource Ui.WindowPreview}"
+                                          ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                          FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                <WrapPanel IsEnabled="{Binding IsChecked, ElementName=WindowPreviewCheckBox}" Margin="0,6,0,0">
+                                    <TextBlock x:Name="PreviewDelayLabel" Style="{StaticResource OptionsFieldLabel}"
+                                               Text="{DynamicResource Ui.PreviewDelay}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="PreviewDelayBox" Width="80" MinHeight="28" Margin="0,0,16,0"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=PreviewDelayLabel}"
+                                              FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                    <TextBlock x:Name="PreviewWidthLabel" Style="{StaticResource OptionsFieldLabel}"
+                                               Text="{DynamicResource Ui.PreviewWidth}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <ComboBox x:Name="PreviewWidthBox" Width="80" MinHeight="28"
+                                              AutomationProperties.LabeledBy="{Binding ElementName=PreviewWidthLabel}"
+                                              FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.SearchAndRanking}"/>
                                 <WrapPanel>
@@ -344,7 +359,9 @@
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,4,0,8"
                                            Text="{DynamicResource Ui.LimitSearchResultsHelp}"/>
-                                <TextBlock x:Name="NumberOfAppColumnsLabel" Style="{StaticResource OptionsFieldLabel}" Text="{DynamicResource Ui.FrequentAppColumns}"/>
+                                <WrapPanel>
+                                <TextBlock x:Name="NumberOfAppColumnsLabel" Style="{StaticResource OptionsFieldLabel}" Text="{DynamicResource Ui.FrequentAppColumns}"
+                                           Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <ComboBox x:Name="NumberOfAppColumnsComboBox" Width="64" MinHeight="28" HorizontalAlignment="Left"
                                           AutomationProperties.LabeledBy="{Binding ElementName=NumberOfAppColumnsLabel}"
                                           FocusVisualStyle="{StaticResource OptionsFocusVisual}">
@@ -353,9 +370,10 @@
                                     <ComboBoxItem Content="2" Tag="2"/>
                                     <ComboBoxItem Content="3" Tag="3"/>
                                 </ComboBox>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.Permissions}"/>
                                 <CheckBox x:Name="RunAsAdministrator" Content="{DynamicResource Ui.RunAsAdministrator}" ContentTemplate="{StaticResource OptionsWrappingLabel}"
@@ -364,7 +382,7 @@
                                            Text="{DynamicResource Ui.RunAsAdministratorHelp}"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource OptionsCard}">
+                        <Border Style="{StaticResource OptionsCard}" Padding="12,6">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.Updates}"/>
                                 <TextBlock Style="{StaticResource OptionsHelp}" Text="{DynamicResource Ui.UpdatesHelp}"/>

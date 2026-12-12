@@ -55,6 +55,10 @@ internal static class ProcessHighlightsProbe
                 .Single(button => AutomationProperties.GetName(button) == name);
 
             settings["Theme"] = "Light";
+            // This probe opens the editor without MainWindow, which normally installs the UI resources.
+            ProbeProgram.AppAssembly.GetType("Switcheroo.UiStrings", true)
+                .GetMethod("Apply", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(null, new object[] { "en" });
             Theme.Apply();
             var editor = new HighlightConfigWindow(service) { ShowActivated = false };
             editor.SelectRule(service.Rules[0]);

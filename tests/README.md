@@ -17,6 +17,11 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 # Run only the relevant checks below.
 & $probe settings
 & $probe panel
+& $probe panel-regressions
+& $probe search-ux --capture (Join-Path $root 'tests\captures\after')
+& $probe batch-actions
+& $probe filter-controls
+& $probe window-preview
 & $probe process-highlights
 & $probe marker-layout
 & $probe alt-held-pin
@@ -30,6 +35,12 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe desktops --same-desktop
 & $probe desktops
 ```
+
+`search-ux` uses fixture titles and in-memory desktop assignments to test
+global ranking and window preferences. `batch-actions` injects a simulated
+move function, including failures and undo. `filter-controls` exercises the
+WPF picker and tags. `window-preview` requires an interactive desktop with
+DWM and checks thumbnail registration, cancellation and privacy mode.
 
 The project references the production `switcheroo.dll`. It does not start
 `switcheroo.exe` or use an installed app's settings. Each desktop run creates
@@ -76,6 +87,14 @@ where dismissing a non-foreground panel restores the original foreground. In the
 last case, the selected window must still be foreground after dismissal settles.
 This mode only allows committing owned fixtures and checks that the opt-in tray
 report describes a native fallback without recording fixture titles.
+
+`panel-regressions` closes only its own windows. It simulates a changed owner PID,
+rejects close requests to check timeout and retry behavior, reloads search during
+close, and checks selection changes within and across desktops. It also checks
+batch cancellation, limited search refill, and dot-search after a repeated Tab.
+It uses in-memory desktop assignments for mixed wheel navigation and supplies
+two hosted process names for a single PID to exercise the process-name cache.
+It does not send global input or change virtual desktops.
 
 `window-actions` opens its own two windows without activating them and checks
 row-menu shortcut assignments, immediate marker updates and persistence,

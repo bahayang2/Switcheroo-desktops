@@ -169,6 +169,7 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             <DockPanel Margin="0,0,0,8" LastChildFill="True" SizeChanged="Header_SizeChanged">
                 <StackPanel x:Name="HeaderActions" DockPanel.Dock="Right" Orientation="Horizontal"
@@ -252,7 +253,12 @@
                 </Border>
             </Popup>
 
-            <Border Grid.Row="1" Margin="0,0,0,8" Height="40" CornerRadius="4" BorderThickness="1"
+            <StackPanel Grid.Row="1" Margin="0,0,0,8">
+              <DockPanel>
+                <Button x:Name="AddFilterButton" DockPanel.Dock="Right" Margin="6,0,0,0"
+                        Style="{StaticResource PaletteButton}" Content="{DynamicResource Ui.AddFilter}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}" Click="AddFilter_Click"/>
+            <Border Height="40" CornerRadius="4" BorderThickness="1"
                     Background="{DynamicResource InputBackgroundBrush}" PreviewMouseDown="SearchBoxContainer_PreviewMouseDown">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -278,6 +284,7 @@
                           Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                           IsHitTestVisible="False" Data="M 10,6 A 4,4 0 1 1 2,6 A 4,4 0 1 1 10,6 M 9,9 L 14,14"/>
                     <TextBox Name="tb" Grid.Column="1" TextChanged="TextChanged" FontSize="16"
+                             SelectionChanged="FilterCaretChanged" LostKeyboardFocus="FilterFocusLost"
                              Style="{StaticResource PaletteSearchInput}" AutomationProperties.Name="{DynamicResource Ui.SearchWindows}"
                              ToolTip="{DynamicResource Ui.SearchWindowsTip}">
                         <TextBox.InputBindings>
@@ -287,6 +294,9 @@
                             <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Tab" />
                         </TextBox.InputBindings>
                     </TextBox>
+                    <TextBlock x:Name="SearchRank" Grid.Column="1" IsHitTestVisible="False" Margin="4,0"
+                               HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                               Foreground="{DynamicResource SecondaryTextBrush}"/>
                     <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" IsHitTestVisible="False"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="{DynamicResource Ui.SearchWindows}"/>
@@ -298,6 +308,49 @@
                             ToolTip="{DynamicResource Ui.WindowActionsTip}" AutomationProperties.Name="{DynamicResource Ui.WindowActions}" Click="WindowActions_Click"/>
                 </Grid>
             </Border>
+              </DockPanel>
+              <ScrollViewer MaxHeight="64" VerticalScrollBarVisibility="Auto" Focusable="False">
+                  <WrapPanel x:Name="FilterTags"/>
+              </ScrollViewer>
+              <Popup x:Name="FilterPopup" PlacementTarget="{Binding ElementName=tb}" Placement="Bottom"
+                     StaysOpen="False" AllowsTransparency="True" VerticalOffset="6">
+                  <Border Background="{DynamicResource WindowBackgroundBrush}" CornerRadius="4"
+                          BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" Padding="4">
+                      <ListBox x:Name="FilterChoices" Width="288" MaxHeight="216" Focusable="False"
+                               BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                               AutomationProperties.Name="{DynamicResource Ui.FilterChoices}">
+                          <ListBox.ItemContainerStyle>
+                              <Style TargetType="ListBoxItem">
+                                  <Setter Property="Focusable" Value="False"/>
+                                  <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+                                  <EventSetter Event="MouseLeftButtonUp" Handler="FilterChoice_MouseUp"/>
+                                  <Setter Property="Template">
+                                      <Setter.Value>
+                                          <ControlTemplate TargetType="ListBoxItem">
+                                              <Border Background="{TemplateBinding Background}" CornerRadius="3" Padding="8,5">
+                                                  <DockPanel>
+                                                      <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Margin="8,0,0,0"/>
+                                                      <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/>
+                                                  </DockPanel>
+                                              </Border>
+                                          </ControlTemplate>
+                                      </Setter.Value>
+                                  </Setter>
+                                  <Setter Property="Background" Value="Transparent"/>
+                                  <Style.Triggers>
+                                      <Trigger Property="IsSelected" Value="True">
+                                          <Setter Property="Background" Value="{DynamicResource WindowItemSelectedBackgroundBrush}"/>
+                                      </Trigger>
+                                      <Trigger Property="IsMouseOver" Value="True">
+                                          <Setter Property="Background" Value="{DynamicResource ControlMouseOverBrush}"/>
+                                      </Trigger>
+                                  </Style.Triggers>
+                              </Style>
+                          </ListBox.ItemContainerStyle>
+                      </ListBox>
+                  </Border>
+              </Popup>
+            </StackPanel>
 
             <Grid Name="ColumnsGrid" Grid.Row="2">
                 <Grid.Resources>
@@ -435,11 +488,20 @@
                             </MenuItem.Icon>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Ui.CloseWindow}" Click="ContextMenu_Close" />
+                        <MenuItem Tag="BatchClose" Visibility="Collapsed"/>
+                        <MenuItem Tag="ClearSelection" Visibility="Collapsed"/>
                         <Separator />
                         <MenuItem Header="{DynamicResource Ui.Pin}" Click="ContextMenu_PinUnpin" Tag="PinUnpin">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE718;" FontFamily="Segoe MDL2 Assets" FontSize="14" />
                             </MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem Tag="PinWindow" Click="PinWindow_Click"/>
+                        <MenuItem Tag="Alias" Header="{DynamicResource Ui.WindowAlias}" Click="WindowAlias_Click"/>
+                        <MenuItem Tag="WindowShortcut" Header="{DynamicResource Ui.WindowShortcut}" Style="{StaticResource CtxShortcutMenuItemStyle}">
+                            <MenuItem.Resources>
+                                <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
+                            </MenuItem.Resources>
                         </MenuItem>
                         <MenuItem Header="{DynamicResource Ui.SetAppShortcut}" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
                             <MenuItem.Icon>
@@ -694,7 +756,11 @@
                                 </Grid>
 
                                 <!-- Icon -->
-                                <Image x:Name="AppIcon" Grid.Column="1" Height="24" Width="24" Margin="0,0,8,0">
+                                <Button x:Name="AppFilterButton" Grid.Column="1" Margin="0,0,8,0" Padding="0"
+                                        Focusable="False" Style="{StaticResource PaletteButton}" BorderThickness="0"
+                                        VerticalAlignment="Center" Cursor="Hand" Click="AppFilter_Click"
+                                        ToolTip="{DynamicResource Ui.FilterByApp}" AutomationProperties.Name="{DynamicResource Ui.FilterByApp}">
+                                <Image x:Name="AppIcon" Height="24" Width="24">
                                 <Image.Source>
                                     <PriorityBinding>
                                         <Binding Path="HWnd" Converter="{StaticResource WindowHandleToIconConverter}" IsAsync="True" />
@@ -721,6 +787,7 @@
                                     </Style>
                                 </Image.Style>
                             </Image>
+                                </Button>
 
                             <DockPanel Grid.Column="2" VerticalAlignment="Center">
                                 <Button x:Name="AppGroupToggle" DockPanel.Dock="Right" Margin="4,0,0,0" Padding="4,0"
@@ -793,6 +860,12 @@
                 </Grid.Resources>
 
             </Grid>
+            <DockPanel Grid.Row="3">
+                <Button x:Name="UndoMoveButton" DockPanel.Dock="Right" Click="UndoMove_Click"
+                        Visibility="Collapsed" Margin="8,4,0,0" Style="{StaticResource PaletteButton}"/>
+                <TextBlock x:Name="BatchStatus" Visibility="Collapsed" Margin="0,4,0,0" VerticalAlignment="Center"
+                           TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+            </DockPanel>
             <Border x:Name="EmptySearchState" Grid.Row="2" Visibility="Collapsed" CornerRadius="4" Padding="16"
                     BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}"
                     Background="{DynamicResource ControlBackgroundBrush}">

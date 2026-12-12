@@ -25,8 +25,8 @@ namespace Switcheroo
         private bool _helpEscape;
 
         private bool HasSearchQuery => tb.IsEnabled && !string.IsNullOrWhiteSpace(tb.Text);
-        private static bool HasAltSearchAssignment =>
-            AppShortcuts.GetSlot(Key.S) is int slot && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot] != null;
+        private bool HasAltSearchAssignment =>
+            AppShortcuts.GetSlot(Key.S) is int slot && (HasWindowShortcut(slot) || AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot] != null);
 
         private void FocusSearch()
         {
@@ -51,6 +51,7 @@ namespace Switcheroo
         private void UpdateSearchPresentation()
         {
             RefreshSearchChrome();
+            UpdateFilterControls();
             bool emptySearch = HasSearchQuery && !_visibleListBoxes.Any(list => list.HasItems);
             EmptySearchState.Visibility = emptySearch ? Visibility.Visible : Visibility.Collapsed;
             ColumnsGrid.Visibility = emptySearch ? Visibility.Hidden : Visibility.Visible;
@@ -73,8 +74,12 @@ namespace Switcheroo
 
         private void ShowHelp_Click(object sender, RoutedEventArgs e) => ToggleHelp();
 
-        private void UpdateWindowActionsButton() =>
+        private void UpdateWindowActionsButton()
+        {
             WindowActionsButton.IsEnabled = GetSelectedWindowHandle() != IntPtr.Zero;
+            UpdateSearchRank();
+            UpdateWindowPreview();
+        }
 
         private void WindowActions_Click(object sender, RoutedEventArgs e) => OpenSelectedWindowActions();
 
@@ -106,20 +111,21 @@ namespace Switcheroo
 
         private AppWindowViewModel[] PresentDesktopRows(DesktopColumn column, bool searching)
         {
-            var rows = column.DisplayOrder.OrderByDescending(row => row.IsPinned).ToArray();
+            var rows = searching ? column.DisplayOrder.ToArray()
+                : column.DisplayOrder.OrderByDescending(row => row.IsPinned).ToArray();
             foreach (var row in rows)
                 row.AppGroupLabel = null;
             if (!Settings.Default.GroupAppWindows || searching)
                 return rows;
 
-            var groups = rows.Where(row => row.AppKey != null).ToLookup(row => row.AppKey, AppShortcuts.AppComparer);
+            var groups = rows.Where(row => !row.WindowPinned && row.AppKey != null).ToLookup(row => row.AppKey, AppShortcuts.AppComparer);
             var emitted = new HashSet<string>(AppShortcuts.AppComparer);
             var ranks = _recentForegroundWindows.Select((window, index) => (window, index))
                 .ToDictionary(entry => entry.window, entry => entry.index);
             var result = new List<AppWindowViewModel>(rows.Length);
             foreach (var row in rows)
             {
-                if (row.AppKey == null)
+                if (row.WindowPinned || row.AppKey == null)
                 {
                     result.Add(row);
                     continue;
@@ -184,21 +190,29 @@ namespace Switcheroo
             for (var current = eventSource as DependencyObject; current != null && current is not ListBoxItem;
                 current = current is FrameworkContentElement content ? content.Parent :
                     current is Visual ? VisualTreeHelper.GetParent(current) : null)
-                if (current is Button { Name: "AppGroupToggle" })
+                if (current is Button { Name: "AppGroupToggle" or "AppFilterButton" })
                     return true;
             return false;
         }
 
         private void PopulateWindowActions(ContextMenu menu, AppWindowViewModel row)
         {
+            PopulateBatchActions(menu, row);
             foreach (var item in menu.Items.OfType<MenuItem>())
             {
                 switch (item.Tag as string)
                 {
                     case "PinUnpin":
-                        item.Header = UiStrings.Get(row.IsPinned ? "Unpin" : "Pin");
+                        item.Header = UiStrings.Get(row.AppPinned ? "Unpin application" : "Pin application");
                         item.IsEnabled = !string.IsNullOrWhiteSpace(row.ProcessTitle);
                         break;
+                    case "PinWindow":
+                        item.Header = UiStrings.Get(row.WindowPinned ? "Unpin this window" : "Pin this window");
+                        break;
+                    case "Alias":
+                        item.IsEnabled = !TitleFormatter.Anonymize;
+                        break;
+                    case "WindowShortcut": PopulateWindowShortcuts(item, row); break;
                     case "AppShortcuts": PopulateShortcutSlots(item, row); break;
                     case "MoveDesktop": PopulateMoveDestinations(item, row); break;
                     case "ToggleAppGroup":
@@ -227,10 +241,11 @@ namespace Switcheroo
                 string label = AppShortcuts.GetLabel(slot);
                 var item = new MenuItem
                 {
-                    Header = string.Format(UiStrings.Get("{0} — {1}"), label, slots[slot] ?? UiStrings.Get("Available")),
+                    Header = string.Format(UiStrings.Get("{0} — {1}"), label, slots[slot] ??
+                        UiStrings.Get(HasWindowShortcut(slot) ? "Assigned to a window" : "Available")),
                     IsCheckable = slot == bound,
                     IsChecked = slot == bound,
-                    IsEnabled = slot != bound,
+                    IsEnabled = slot != bound && !HasWindowShortcut(slot),
                     ToolTip = slot == AppShortcuts.GetSlot(Key.S)
                         ? UiStrings.Get("Assigning Alt+S makes it an app shortcut in Alt+Tab. F3 always opens search.")
                         : null
@@ -302,8 +317,8 @@ namespace Switcheroo
             foreach (var row in _unfilteredWindowList)
             {
                 int assigned = Array.FindIndex(slots, app => app != null && AppShortcuts.AppComparer.Equals(row.AppKey, app));
-                row.ShortcutDigit = assigned >= 0 ? assigned : null;
-                row.ShortcutProcessId = assigned >= 0 ? row.AppWindow.ProcessId : 0;
+                row.AppShortcut = assigned >= 0 ? assigned : null;
+                row.ShortcutDigit = row.WindowShortcut ?? row.AppShortcut;
             }
             RefreshSearchChrome();
         }
@@ -311,10 +326,14 @@ namespace Switcheroo
         private void PopulateMoveDestinations(MenuItem parent, AppWindowViewModel row)
         {
             parent.Items.Clear();
+            var rows = ActionRows(row);
+            if (rows.Length > 1)
+                parent.Header = string.Format(UiStrings.Get("Move {0} windows"), rows.Length);
+            else
+                parent.SetResourceReference(HeaderedItemsControl.HeaderProperty, "Ui.MoveToDesktop");
             var desktops = _virtualDesktopManager.GetDesktops().Where(desktop => desktop.Id != Guid.Empty).ToArray();
             var current = _virtualDesktopManager.GetWindowDesktopId(row.HWnd);
-            int processId = row.AppWindow.ProcessId;
-            parent.IsEnabled = desktops.Length > 1 && current.HasValue && processId != 0;
+            parent.IsEnabled = desktops.Length > 1 && current.HasValue && row.OriginalProcessId != 0;
             if (!parent.IsEnabled)
                 return;
 
@@ -329,22 +348,19 @@ namespace Switcheroo
                     IsCheckable = assigned,
                     IsChecked = assigned
                 };
-                destination.Click += (_, _) => AfterRowMenu(() => MoveWindowToDesktop(row, processId, desktop));
+                destination.Click += (_, _) => AfterRowMenu(() => MoveWindowsToDesktop(rows, current.Value, desktop));
                 parent.Items.Add(destination);
             }
         }
 
-        private void MoveWindowToDesktop(AppWindowViewModel row, int processId, VirtualDesktop destination)
+        private void MoveWindowsToDesktop(AppWindowViewModel[] rows, Guid origin, VirtualDesktop destination)
         {
-            if (processId == 0 || row.AppWindow.ProcessId != processId)
-            {
-                NotifyWindowActionFailure("Could not move the window", "The selected window has closed.");
+            string reason = "The selected window has closed.";
+            int moved = MoveBatch(rows, origin, destination.Id, GetWindowDesktopId,
+                (handle, id) => _virtualDesktopManager.TryMoveWindowToDesktop(handle, id, out reason));
+            if (rows.Length != 1)
                 return;
-            }
-            bool moved = _virtualDesktopManager.TryMoveWindowToDesktop(row.HWnd, destination.Id, out var reason);
-            if (IsVisible)
-                LoadData(InitialFocus.NextItem); // Re-read the assignment even if Windows did not confirm it immediately.
-            if (moved)
+            if (moved == 1)
                 _notifyIcon?.ShowBalloonTip(2800, UiStrings.Get("Window moved"),
                     string.Format(UiStrings.Get("Moved to {0} without switching desktops."), destination.Name), ToolTipIcon.Info);
             else

@@ -82,6 +82,24 @@ and combine with each other. Desktop numbers follow the left-to-right desktop
 order; use `desktop:"Work projects"` to match a desktop name instead. Existing
 `process.title` search syntax is still supported.
 
+Editing the query selects the best match across desktops. Exact matches
+come before prefixes, substrings and fuzzy matches; recent windows win ties.
+Use **Tab** or **Shift+Tab** to cycle through the displayed results in rank
+order. The counter shows the selection's rank and the total before any
+result limit. Click **+ Filter**, a desktop heading or an app icon to filter.
+For `app:` and `desktop:`, choose a suggestion with the arrow keys and Enter.
+Click a filter tag to remove it.
+
+The row menu can pin an entire application or just one window. A window
+can also have a searchable alias and a shortcut in a free Alt slot. These
+per-window choices last until the window or Switcheroo closes. A pinned
+window stays visible outside a collapsed group.
+
+After a 250 ms pause, hovering over or selecting a row previews that window.
+Adjust the delay and width or turn off previews in **Options → Advanced**.
+Minimized windows show their title and application instead. Anonymizing
+the panel disables previews and hides aliases.
+
 Under **Options → Appearance**, enable **Group windows from the same app** to
 collapse windows of that app on each desktop to one row. The row represents the
 most recently used window observed by Switcheroo. Click the count on the row or
@@ -101,6 +119,12 @@ Cross-app moves are available on supported Windows 11 builds (26100.2605 or
 later in the 26100 series, 26200 and 26300). If Windows rejects a window or this
 build is unsupported, Switcheroo reports the reason and directs you to Task View
 (**Win+Tab**).
+
+Use **Ctrl+click** or **Shift+click** within one desktop column to select
+multiple windows. Right-click to move, close or clear the selection.
+**Ctrl+Shift+Left/Right** moves the selection to an adjacent desktop.
+Check the result counts and retry failed windows, or choose **Undo move**
+within eight seconds while the panel remains open.
 
 ### Alt+Tab diagnostic
 

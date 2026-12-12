@@ -6,6 +6,14 @@ namespace Switcheroo
     {
         private static readonly Dictionary<string, string> MainChinese = new()
         {
+            ["Move {0} windows"] = "移動 {0} 個視窗",
+            ["Close {0} windows"] = "關閉 {0} 個視窗",
+            ["Clear selection"] = "清除選取",
+            ["Undo move"] = "復原移動",
+            ["Moved: {0} · Failed: {1}"] = "已移動：{0} · 失敗：{1}",
+            ["Restored: {0} · Failed: {1}"] = "已復原：{0} · 失敗：{1}",
+            ["Closed: {0} · Failed: {1}"] = "已關閉：{0} · 失敗：{1}",
+            ["No adjacent desktop. Moved: {0} · Failed: {1}"] = "沒有相鄰的桌面。已移動：{0} · 失敗：{1}",
             ["Could not save highlight rules"] = "無法儲存醒目提示規則",
             ["Switcheroo settings recovery"] = "Switcheroo 設定復原",
             ["Open Options for recovery actions."] = "請開啟「選項」進行復原。",

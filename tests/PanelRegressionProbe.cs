@@ -1,0 +1,304 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using ManagedWinapi.Windows;
+using Switcheroo;
+using Switcheroo.Core;
+
+internal static class PanelRegressionProbe
+{
+    private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+
+    internal static int Run()
+    {
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        try
+        {
+            Theme.Apply();
+            var panel = new MainWindow { ShowActivated = false };
+            app.MainWindow = panel;
+            var search = (TextBox)panel.FindName("tb");
+            var settings = ProbeProgram.Settings;
+            var token = "Refill" + Guid.NewGuid().ToString("N");
+            var windows = Enumerable.Range(0, 9).Select(i =>
+            {
+                var window = new Window { Title = token + i, Width = 240, Height = 100, ShowActivated = false };
+                window.Show();
+                return window;
+            }).ToArray();
+            var fixtures = windows.Select(window => new WindowInteropHelper(window).Handle).ToArray();
+            ProbeProgram.ShowPanel(panel, activate: false);
+            var failures = 0;
+            Check("repeat Tab keeps the original process for dot-search", RepeatTab);
+            Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
+            Check("a reloaded search removes the closed window by identity", Reload);
+            Check("a later selection survives completion of an earlier close", Reselect);
+            Check("column wheel input cannot advance the window selection", MixedWheel);
+            Check("limited search selects the next match after closing the first", Refill);
+            Check("dismissing a batch leaves its second window open", CancelBatch);
+            Check("reopening the panel does not resume a dismissed batch", ReopenBatch);
+            Check("refusal restores the row and respects both failure policies", Refusal);
+            Check("column wheel skips empty desktops in both directions", Wheel);
+            Check("changing desktops while closing keeps the new active window", ChangeDesktop);
+            Check("two app frames sharing a host keep separate process names", SharedHost);
+            return failures == 0 ? 0 : 2;
+
+            object Field(string name) => typeof(MainWindow).GetField(name, Hidden).GetValue(panel);
+            object Invoke(string name, params object[] args) =>
+                typeof(MainWindow).GetMethod(name, Hidden).Invoke(panel, args);
+            IEnumerable<AppWindowViewModel> Rows() => ((IList)Field("_visibleListBoxes"))
+                .Cast<ListBox>().SelectMany(list => list.Items.OfType<AppWindowViewModel>());
+
+            AppWindowViewModel[] SearchFixtures()
+            {
+                search.Clear();
+                search.Text = token;
+                return Rows().Where(row => fixtures.Contains(row.HWnd)).ToArray();
+            }
+
+            ListBox ListFor(AppWindowViewModel row) =>
+                ((IList)Field("_visibleListBoxes")).Cast<ListBox>().Single(list => list.Items.Contains(row));
+
+            void ChangedOwner()
+            {
+                var stale = new AppWindowViewModel(new AppWindow(fixtures[0]));
+                // Simulate reuse without redirecting any message to a non-probe window.
+                typeof(AppWindowViewModel).GetField("<OriginalProcessId>k__BackingField", Hidden)
+                    .SetValue(stale, Environment.ProcessId + 1);
+                Close(new[] { stale });
+                if (!windows[0].IsVisible || Rows().All(row => row.HWnd != fixtures[0]))
+                    throw new InvalidOperationException("The replacement window was closed or removed.");
+            }
+
+            void Reload()
+            {
+                var first = SearchFixtures().First();
+                var fixture = windows[Array.IndexOf(fixtures, first.HWnd)];
+                int requests = 0;
+                AppWindowViewModel replacement = null;
+                fixture.Closing += (_, _) =>
+                {
+                    requests++;
+                    search.Clear();
+                    replacement = Rows().SingleOrDefault(row => row.HWnd == first.HWnd);
+                };
+                Close(new[] { first });
+                if (requests != 1 || replacement == null || replacement == first ||
+                    !first.AppWindow.IsClosedOrHidden || Rows().Any(row => row.HWnd == first.HWnd))
+                    throw new InvalidOperationException($"Reload: requests={requests}, visible={fixture.IsVisible}, " +
+                        $"panel={panel.IsVisible}, listed={Rows().Count(row => row.HWnd == first.HWnd)}, " +
+                        $"cached={((List<AppWindowViewModel>)Field("_unfilteredWindowList")).Count(row => row.HWnd == first.HWnd)}");
+                search.Text = token;
+                if (Rows().Any(row => row.HWnd == first.HWnd))
+                    throw new InvalidOperationException("Searching resurrected a closed window.");
+            }
+
+            void Reselect()
+            {
+                var rows = SearchFixtures();
+                var list = ListFor(rows[0]);
+                list.SelectedItem = rows[0];
+                Close(new[] { rows[0] }, () => list.SelectedItem = rows.Last());
+                if ((IntPtr)Invoke("GetSelectedWindowHandle") != rows.Last().HWnd)
+                    throw new InvalidOperationException("Close restored an obsolete selection.");
+            }
+
+            void MixedWheel()
+            {
+                var rows = SearchFixtures();
+                var list = ListFor(rows[0]);
+                list.SelectedItem = rows[0];
+                Invoke("NavigateWheel", -240, ModifierKeys.Alt | ModifierKeys.Shift);
+                Invoke("NavigateWheel", -120, ModifierKeys.None);
+                if (list.SelectedItem != rows[0]) throw new InvalidOperationException("Column input moved a row.");
+                Invoke("NavigateWheel", -60, ModifierKeys.None);
+                if (list.SelectedItem != rows[1]) throw new InvalidOperationException("Vertical input lost its remainder.");
+            }
+
+            void Refusal()
+            {
+                // Keep the real rows and dispatcher, without desktop deactivation cancelling
+                // either timeout. Explicit dismissal is covered separately above.
+                ProbeProgram.LoadPanel(panel);
+                var batch = SearchFixtures().Take(2).ToArray();
+                var refusing = windows[Array.IndexOf(fixtures, batch[0].HWnd)];
+                bool refuse = true;
+                int attempts = 0;
+                refusing.Closing += (_, e) =>
+                {
+                    if (refuse) { attempts++; e.Cancel = true; }
+                };
+                try
+                {
+                    Close(batch, abortOnFailure: true);
+                    if (attempts != 1 || batch.Any(row => row.IsBeingClosed || row.AppWindow.IsClosedOrHidden))
+                        throw new InvalidOperationException($"Abort: attempts={attempts}, pending={batch[0].IsBeingClosed}, remaining={batch[1].AppWindow.Visible}");
+                    Close(batch);
+                    if (attempts != 2 || batch[0].IsBeingClosed || !batch[1].AppWindow.IsClosedOrHidden)
+                        throw new InvalidOperationException($"Retry: attempts={attempts}, pending={batch[0].IsBeingClosed}, remaining={batch[1].AppWindow.Visible}");
+                }
+                finally
+                {
+                    refuse = false;
+                    Dismiss();
+                }
+            }
+
+            void SharedHost()
+            {
+                var resolve = typeof(AppWindow).GetMethod("ResolveProcessTitle", BindingFlags.Static | BindingFlags.NonPublic)
+                    .CreateDelegate<Func<int, string, string>>();
+                int host = Environment.ProcessId;
+                using var process = System.Diagnostics.Process.GetCurrentProcess();
+                var normal = process.ProcessName;
+                if (resolve(host, "AppOne") != "AppOne" || resolve(host, "AppTwo") != "AppTwo" ||
+                    resolve(host, string.Empty) != string.Empty || resolve(host, null) != normal)
+                    throw new InvalidOperationException("A frame inherited the name of its host or sibling.");
+            }
+
+            void Wheel()
+            {
+                settings["TwoColumnLayout"] = true;
+                var desktops = Enumerable.Range(1, 4).Select(i => new VirtualDesktop(Guid.NewGuid(), $"Desk {i}")).ToArray();
+                Invoke("RebuildDesktopColumns", (object)desktops);
+                var ids = (Dictionary<IntPtr, Guid?>)Field("_searchDesktopIds");
+                ids.Clear();
+                ids[fixtures[0]] = desktops[0].Id;
+                ids[fixtures[1]] = desktops[2].Id;
+                ids[fixtures[2]] = desktops[3].Id;
+                Invoke("ConfigureColumnLayout");
+                Invoke("SetActiveColumn", 0, Type.Missing, false);
+                foreach (var (delta, target) in new[] { (-360, 2), (360, 0), (360, 3), (-360, 0) })
+                {
+                    Invoke("NavigateWheel", delta, ModifierKeys.Alt | ModifierKeys.Shift);
+                    if ((Guid?)Invoke("GetActiveDesktopId") != desktops[target].Id)
+                        throw new InvalidOperationException($"Wheel failed to select desktop {target + 1}.");
+                }
+            }
+
+            void ChangeDesktop()
+            {
+                ProbeProgram.LoadPanel(panel);
+                var rows = SearchFixtures().Take(3).ToArray();
+                var desktops = new[] { new VirtualDesktop(Guid.NewGuid(), "Source"), new VirtualDesktop(Guid.NewGuid(), "Destination") };
+                Invoke("RebuildDesktopColumns", (object)desktops);
+                var ids = (Dictionary<IntPtr, Guid?>)Field("_searchDesktopIds");
+                ids.Clear();
+                ids[rows[0].HWnd] = ids[rows[1].HWnd] = desktops[0].Id;
+                ids[rows[2].HWnd] = desktops[1].Id;
+                Invoke("ConfigureColumnLayout");
+                Invoke("FilterList", token);
+                Invoke("SetActiveColumn", 0, Type.Missing, false);
+                ListFor(rows[0]).SelectedItem = rows[0];
+                Close(new[] { rows[0] }, () => Invoke("SetActiveColumn", 1, Type.Missing, false));
+                if (!rows[0].AppWindow.IsClosedOrHidden || !ListFor(rows[1]).HasItems ||
+                    (Guid?)Invoke("GetActiveDesktopId") != desktops[1].Id ||
+                    (IntPtr)Invoke("GetSelectedWindowHandle") != rows[2].HWnd)
+                    throw new InvalidOperationException("The source column reclaimed focus.");
+                Dismiss();
+            }
+
+            void RepeatTab()
+            {
+                typeof(MainWindow).GetField("_foregroundWindow", Hidden).SetValue(panel, new SystemWindow(fixtures[0]));
+                settings["AltTabHook"] = true;
+                try
+                {
+                    var args = new AltTabHookEventArgs();
+                    Invoke("AltTabPressed", null, args);
+                    if (!args.Handled) throw new InvalidOperationException("Tab was not routed to the panel.");
+                }
+                finally { settings["AltTabHook"] = false; }
+                search.Text = "." + token;
+                if (!Rows().Select(row => row.HWnd).ToHashSet().SetEquals(fixtures))
+                    throw new InvalidOperationException("Dot-search lost the source process.");
+            }
+
+            void Refill()
+            {
+                search.Clear();
+                settings["MaximumResultCountEnabled"] = true;
+                settings["MaximumResultCount"] = 1;
+                search.Text = token;
+                var first = Rows().Single();
+                if (!fixtures.Contains(first.HWnd)) throw new InvalidOperationException("Not a fixture.");
+                Close(new[] { first });
+                var selected = (IntPtr)Invoke("GetSelectedWindowHandle");
+                if (Rows().Count() != 1 || !fixtures.Contains(selected) || selected == first.HWnd ||
+                    ((UIElement)panel.FindName("EmptySearchState")).IsVisible)
+                    throw new InvalidOperationException("No replacement selected despite remaining matches.");
+            }
+
+            void CancelBatch()
+            {
+                settings["MaximumResultCountEnabled"] = false;
+                search.Clear();
+                var batch = Rows().Where(row => fixtures.Contains(row.HWnd)).Take(2).ToArray();
+                if (batch.Length != 2) throw new InvalidOperationException("Batch needs two probe windows.");
+                Close(batch, Dismiss);
+                if (panel.IsVisible || !batch[0].AppWindow.IsClosedOrHidden || batch[1].AppWindow.IsClosedOrHidden)
+                    throw new InvalidOperationException("Batch did not stop after the first close.");
+            }
+
+            void Dismiss() => Invoke("HideWindow", new object[] { null });
+
+            void ReopenBatch()
+            {
+                ProbeProgram.ShowPanel(panel, activate: false);
+                var batch = Rows().Where(row => fixtures.Contains(row.HWnd)).Take(2).ToArray();
+                if (batch.Length != 2) throw new InvalidOperationException("Reopen needs two probe windows.");
+                Close(batch, () =>
+                {
+                    Dismiss();
+                    ProbeProgram.ShowPanel(panel, activate: false);
+                });
+                if (!panel.IsVisible || !batch[0].AppWindow.IsClosedOrHidden || batch[1].AppWindow.IsClosedOrHidden)
+                    throw new InvalidOperationException("Old batch affected the new session.");
+                Dismiss();
+            }
+
+            void Close(AppWindowViewModel[] batch, Action afterRequest = null, bool abortOnFailure = false)
+            {
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var frame = new DispatcherFrame();
+                var timeout = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+                timeout.Tick += (_, _) => frame.Continue = false;
+                Exception failure = null;
+                bool completed = false;
+                panel.Dispatcher.BeginInvoke(new Action(async () =>
+                {
+                    try
+                    {
+                        var operation = (Task)Invoke("CloseWindowsAsync", batch, abortOnFailure);
+                        afterRequest?.Invoke();
+                        await operation;
+                        completed = true;
+                    }
+                    catch (Exception ex) { failure = ex; }
+                    finally { frame.Continue = false; }
+                }));
+                timeout.Start();
+                try { Dispatcher.PushFrame(frame); }
+                finally { timeout.Stop(); }
+                if (failure != null) throw new InvalidOperationException("Batch close failed.", failure);
+                if (!completed) throw new TimeoutException("Closing probe windows timed out.");
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+
+            void Check(string name, Action run)
+            {
+                try { run(); Console.WriteLine("PASS: " + name); }
+                catch (Exception ex) { failures++; Console.Error.WriteLine($"FAIL: {name}: {ex.GetBaseException()}"); }
+            }
+        }
+        finally { app.Shutdown(); }
+    }
+}

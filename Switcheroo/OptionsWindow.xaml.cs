@@ -56,7 +56,8 @@ namespace Switcheroo
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
             nameof(Settings.TwoColumnLayout), nameof(Settings.MarkersOnLeft), nameof(Settings.MarkerIconGap), nameof(Settings.Theme),
-            nameof(Settings.AppShortcutProcesses), nameof(Settings.GroupAppWindows), nameof(Settings.UiLanguage)
+            nameof(Settings.AppShortcutProcesses), nameof(Settings.GroupAppWindows), nameof(Settings.UiLanguage),
+            nameof(Settings.WindowPreviewEnabled), nameof(Settings.WindowPreviewDelay), nameof(Settings.WindowPreviewWidth)
         };
 
         [DllImport("dwmapi.dll")]
@@ -116,6 +117,13 @@ namespace Switcheroo
                 : widthPercent.ToString("R");
             TwoColumnLayoutCheckBox.IsChecked = Settings.Default.TwoColumnLayout;
             GroupAppWindowsCheckBox.IsChecked = Settings.Default.GroupAppWindows;
+            WindowPreviewCheckBox.IsChecked = Settings.Default.WindowPreviewEnabled;
+            PreviewDelayBox.ItemsSource = new[] { 100, 250, 500, 750, 1000, 1500, 2000 };
+            PreviewDelayBox.SelectedItem = Settings.Default.WindowPreviewDelay;
+            if (PreviewDelayBox.SelectedIndex < 0) PreviewDelayBox.SelectedItem = 250;
+            PreviewWidthBox.ItemsSource = new[] { 200, 240, 320, 400, 480, 640 };
+            PreviewWidthBox.SelectedItem = Settings.Default.WindowPreviewWidth;
+            if (PreviewWidthBox.SelectedIndex < 0) PreviewWidthBox.SelectedItem = 320;
             MarkersOnLeftCheckBox.IsChecked = Settings.Default.MarkersOnLeft;
             int gap = Settings.Default.MarkerIconGap;
             MarkerIconGapBox.Text = (MarkerGapToMarginConverter.IsValidGap(gap)
@@ -289,16 +297,16 @@ namespace Switcheroo
             var selectedSlot = ShortcutKeyPicker.SelectedValue as int?;
             var slots = GetShortcutDraft();
             var apps = new Dictionary<string, ShortcutApp>(AppShortcuts.AppComparer);
-            var unassigned = new ShortcutApp(string.Empty, null, isOpen: false);
+            var unassigned = new ShortcutApp(string.Empty, null, IntPtr.Zero);
             foreach (var window in new WindowFinder().GetWindows())
             {
                 if (AppShortcuts.GetAppKey(window) is not { } key || apps.ContainsKey(key) ||
                     window.ProcessId == Environment.ProcessId)
                     continue;
-                apps.Add(key, new ShortcutApp(key, GetShortcutAppName(window, key), isOpen: true));
+                apps.Add(key, new ShortcutApp(key, GetShortcutAppName(window, key), window.HWnd));
             }
             foreach (var key in slots.Where(key => !string.IsNullOrEmpty(key)))
-                apps.TryAdd(key, new ShortcutApp(key, null, isOpen: false));
+                apps.TryAdd(key, new ShortcutApp(key, null, IntPtr.Zero));
 
             var choices = apps.Values.OrderBy(app => app.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Prepend(unassigned).ToArray();
@@ -322,7 +330,14 @@ namespace Switcheroo
 
         private void ShortcutKeyPicker_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Enter && !ShortcutKeyPicker.IsDropDownOpen)
+            // This picker selects a shortcut key, not the text produced by the active input method.
+            var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+            if (Keyboard.Modifiers == ModifierKeys.None && AppShortcuts.GetSlot(key) is int slot)
+            {
+                ShortcutKeyPicker.SelectedValue = slot;
+                e.Handled = true;
+            }
+            else if (key == Key.Enter && !ShortcutKeyPicker.IsDropDownOpen)
             {
                 e.Handled = true;
                 FocusShortcutAssignment();
@@ -379,11 +394,12 @@ namespace Switcheroo
             return key;
         }
 
-        private sealed class ShortcutApp(string key, string name, bool isOpen) : INotifyPropertyChanged
+        private sealed class ShortcutApp(string key, string name, IntPtr handle) : INotifyPropertyChanged
         {
             public string Key { get; } = key;
+            public IntPtr Handle { get; } = handle;
             public string Name => Key.Length == 0 ? UiStrings.Get("Not assigned")
-                : isOpen ? name : string.Format(UiStrings.Get("{0} (not open)"), Key);
+                : Handle != IntPtr.Zero ? name : string.Format(UiStrings.Get("{0} (not open)"), Key);
 
             public void RefreshName() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Name)));
             public event PropertyChangedEventHandler PropertyChanged;
@@ -393,7 +409,6 @@ namespace Switcheroo
         {
             public int Digit { get; } = digit;
             public string Label => AppShortcuts.GetLabel(Digit);
-            public string SearchKey => Label.Substring("Alt+".Length);
             public ShortcutApp[] Apps { get; } = apps;
             private ShortcutApp _selected = selected;
             public ShortcutApp SelectedApp
@@ -519,6 +534,9 @@ namespace Switcheroo
             Settings.Default.MaxPanelWidthPercent = widthPercent;
             Settings.Default.TwoColumnLayout = TwoColumnLayoutCheckBox.IsChecked == true;
             Settings.Default.GroupAppWindows = GroupAppWindowsCheckBox.IsChecked == true;
+            Settings.Default.WindowPreviewEnabled = WindowPreviewCheckBox.IsChecked == true;
+            Settings.Default.WindowPreviewDelay = (int)PreviewDelayBox.SelectedItem;
+            Settings.Default.WindowPreviewWidth = (int)PreviewWidthBox.SelectedItem;
             Settings.Default.MarkersOnLeft = markersOnLeft;
             Settings.Default.UiLanguage = (string)LanguageComboBox.SelectedValue ?? "en";
             // Switching sides does not reset a valid custom gap.

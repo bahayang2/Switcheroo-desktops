@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -18,6 +18,7 @@
  * along with Switcheroo.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Switcheroo.Core.Matchers;
@@ -44,32 +45,40 @@ namespace Switcheroo.Core
                 filterText = queryParts[1];
             }
 
-            return context.Windows
-                .Select(
-                    w =>
-                        new
-                        {
-                            Window = w,
-                            ResultsTitle = Score(w.WindowTitle, filterText),
-                            ResultsProcessTitle = Score(w.ProcessTitle, processFilterText ?? filterText)
-                        })
-                .Where(r =>
+            return context.Windows.Select(window =>
+            {
+                var title = window.WindowTitle;
+                var alias = window.WindowAlias;
+                var process = window.ProcessTitle;
+                var titleResults = Score(title, filterText);
+                var processResults = Score(process, processFilterText ?? filterText);
+                int titleRank = Rank(title, filterText, titleResults);
+                if (!string.IsNullOrEmpty(alias))
+                    titleRank = Math.Max(titleRank, Rank(alias, filterText, Score(alias, filterText)));
+                int processRank = Rank(process, processFilterText ?? filterText, processResults);
+                int rank = processFilterText == null ? Math.Max(titleRank, processRank)
+                    : titleRank == 0 || processRank == 0 ? 0 : titleRank * 5 + processRank;
+                return (rank, result: new FilterResult<T>
                 {
-                    if (processFilterText == null)
-                    {
-                        return r.ResultsTitle.Any(wt => wt.Matched) || r.ResultsProcessTitle.Any(pt => pt.Matched);
-                    }
-                    return r.ResultsTitle.Any(wt => wt.Matched) && r.ResultsProcessTitle.Any(pt => pt.Matched);
-                })
-                .OrderByDescending(r => r.ResultsTitle.Sum(wt => wt.Score) + r.ResultsProcessTitle.Sum(pt => pt.Score))
-                .Select(
-                    r =>
-                        new FilterResult<T>
-                        {
-                            AppWindow = r.Window,
-                            WindowTitleMatchResults = r.ResultsTitle,
-                            ProcessTitleMatchResults = r.ResultsProcessTitle
-                        });
+                    AppWindow = window,
+                    WindowTitleMatchResults = titleResults,
+                    ProcessTitleMatchResults = processResults
+                });
+            })
+            .Where(match => match.rank > 0)
+            .OrderByDescending(match => match.rank)
+            .ThenBy(match => context.RecentIndex?.Invoke(match.result.AppWindow) ?? 0)
+            .Select(match => match.result);
+        }
+
+        private static int Rank(string value, string pattern, List<MatchResult> matches)
+        {
+            if (string.IsNullOrEmpty(pattern)) return 1;
+            if (value == null) return 0;
+            if (value.Equals(pattern, StringComparison.OrdinalIgnoreCase)) return 4;
+            if (value.StartsWith(pattern, StringComparison.OrdinalIgnoreCase)) return 3;
+            if (value.Contains(pattern, StringComparison.OrdinalIgnoreCase)) return 2;
+            return matches.Any(match => match.Matched) ? 1 : 0;
         }
 
         private static List<MatchResult> Score(string title, string filterText)
@@ -93,6 +102,7 @@ namespace Switcheroo.Core
 
     public class WindowFilterContext<T> where T : IWindowText
     {
+        public Func<T, int> RecentIndex { get; set; }
         public string ForegroundWindowProcessTitle { get; set; }
         public IEnumerable<T> Windows { get; set; } 
     }

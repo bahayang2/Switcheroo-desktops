@@ -36,3 +36,18 @@ discarded; blocked changes and failed saves must not look successful.
 direction for the task, applying it consistently, and checking interaction and
 accessibility before delivery. Here that translates to keyboard-first desktop
 navigation, not web-style cards or a new UI framework.
+
+Layout: Search and results - keep the query and rank visible above the existing
+desktop columns (MainWindow.xaml); each list owns its scroll. Keep secondary
+actions in the row menu and place a non-activating preview beside the panel.
+Avoid resizing rows or moving the search field when the selection changes.
+
+| State | Show and allow | Avoid |
+| --- | --- | --- |
+| Query edited | Best global match, rank and total; Tab cycles | Stale column selection |
+| Filter in progress | Matching choices with counts, removable applied terms | Rewriting unrelated text |
+| No matches | Clear search or remove a filter | Actions on hidden rows |
+| Window identified | Pin, alias or shortcut for this window | Inheriting data after close |
+| Batch moved | Counts, retry failed selections, time-limited undo | Switching the current desktop |
+| Stable selection or hover | Delayed preview or title and app if unavailable | Updating while cycling |
+| Privacy mode | Anonymized titles | Thumbnails or aliases |

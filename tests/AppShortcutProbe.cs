@@ -276,6 +276,9 @@ internal static class AppShortcutProbe
                 await OpenFrom(bh);
                 await Select(Keys.D0, c);
                 await Release(c);
+                // Finish the cross-process transition before starting the target-close case.
+                await Task.Delay(250);
+                Require(GetForegroundWindow() == c && !panel.IsVisible, "cross-process switch retains foreground");
                 await Activate(b, bh);
                 await OpenFrom(bh);
                 await Select(Keys.Z, bh);

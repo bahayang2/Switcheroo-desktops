@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -37,9 +37,6 @@ namespace Switcheroo.Core
     /// </summary>
     public class AppWindow : SystemWindow
     {
-        // Cache the current process ID to avoid repeated lookups
-        // private static readonly int CurrentProcessId = Process.GetCurrentProcess().Id;
-
         // Helper to get PID without creating a heavy System.Diagnostics.Process object
         public int ProcessId
         {
@@ -51,35 +48,37 @@ namespace Switcheroo.Core
             }
         }
 
-        public string ProcessTitle
-        {
-            get
-            {
-                // Optimization: Cache by PID. 
-                // 500 windows of "TestUtility.exe" will now only result in 1 Win32 API call.
-                int pid = ProcessId;
-                var key = "ProcessTitle-PID-" + pid;
-                
-                var processTitle = MemoryCache.Default.Get(key) as string;
-                if (processTitle == null)
-                {
-                    if (IsUwpApp())
-                    {
-                        processTitle = GetUwpProcessTitle();
-                    }
-                    else
-                    {
-                        // Use fast Win32 API instead of slow System.Diagnostics.Process.ProcessName
-                        processTitle = GetProcessNameDirect(pid);
-                    }
-                    
-                    // Fallback
-                    if (processTitle == null) processTitle = string.Empty;
+        private string _processTitle;
+        public string ProcessTitle => _processTitle ??= ReadProcessTitle();
 
-                    MemoryCache.Default.Add(key, processTitle, DateTimeOffset.Now.AddHours(1));
-                }
-                return processTitle;
+        private string ReadProcessTitle()
+        {
+            int pid = ProcessId;
+            if (pid == 0) return string.Empty;
+            try
+            {
+                return ResolveProcessTitle(pid, IsUwpApp() ? GetUwpProcessTitle() : null);
             }
+            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
+            {
+                // A frame or its child may disappear during enumeration.
+                return string.Empty;
+            }
+        }
+
+        private static string ResolveProcessTitle(int pid, string frameTitle)
+        {
+            // Several frames can share one host PID. Only native process names belong in this cache.
+            if (frameTitle != null) return frameTitle;
+
+            var key = "ProcessTitle-PID-" + pid;
+            var processTitle = MemoryCache.Default.Get(key) as string;
+            if (processTitle == null)
+            {
+                processTitle = GetProcessNameDirect(pid) ?? string.Empty;
+                MemoryCache.Default.Add(key, processTitle, DateTimeOffset.Now.AddHours(1));
+            }
+            return processTitle;
         }
 
         public Process UwpUnderlyingProcess
@@ -107,10 +106,12 @@ namespace Switcheroo.Core
                 int currentPid = ProcessId;
                 foreach (var child in AllChildWindows)
                 {
-                    if (child.Process.Id != currentPid)
+                    var process = child.Process;
+                    if (process.Id != currentPid)
                     {
-                        return child.Process;
+                        return process;
                     }
+                    process.Dispose();
                 }
 
                 return null;
@@ -328,15 +329,9 @@ namespace Switcheroo.Core
 
         private string GetUwpProcessTitle()
         {
-            // Optimization: Use the optimized UwpUnderlyingProcess property
-            var underlyingProcess = UwpUnderlyingProcess;
-
-            if (underlyingProcess != null && !string.IsNullOrEmpty(underlyingProcess.ProcessName))
-            {
-                return underlyingProcess.ProcessName;
-            }
-
-            return "UWP";
+            using var underlyingProcess = UwpUnderlyingProcess;
+            // An unidentified frame must not give unrelated apps a shared pin/highlight key.
+            return underlyingProcess?.ProcessName ?? string.Empty;
         }
     }
 }

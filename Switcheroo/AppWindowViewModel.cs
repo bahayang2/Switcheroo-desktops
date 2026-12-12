@@ -16,9 +16,15 @@ namespace Switcheroo
         public AppWindowViewModel(AppWindow appWindow)
         {
             AppWindow = appWindow;
+            OriginalProcessId = appWindow.ProcessId;
         }
 
         public AppWindow AppWindow { get; private set; }
+        internal int OriginalProcessId { get; }
+        internal string Alias { get; set; }
+        public string WindowAlias => TitleFormatter.Anonymize ? null : Alias;
+        internal bool IsOriginalWindowOpen =>
+            OriginalProcessId != 0 && AppWindow.Visible && AppWindow.ProcessId == OriginalProcessId;
 
         #region IWindowText Members
 
@@ -57,6 +63,8 @@ namespace Switcheroo
         }
 
         private int? _shortcutDigit;
+        internal int? WindowShortcut { get; set; }
+        internal int? AppShortcut { get; set; }
         internal int? ShortcutDigit
         {
             get => _shortcutDigit;
@@ -67,7 +75,6 @@ namespace Switcheroo
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
             }
         }
-        internal int ShortcutProcessId { get; set; }
         public string ShortcutLabel => ShortcutDigit is int slot ? AppShortcuts.GetLabel(slot) : null;
 
         private string _appGroupLabel;
@@ -82,6 +89,8 @@ namespace Switcheroo
             }
         }
 
+        internal bool AppPinned { get; set; }
+        internal bool WindowPinned { get; set; }
         private bool _isPinned;
 
         public bool IsPinned
@@ -101,10 +110,9 @@ namespace Switcheroo
 
         public string FormattedTitle
         {
-            get { return _formattedTitle; }
+            get { return WindowAlias == null ? _formattedTitle : $"{WindowAlias} — {_formattedTitle}"; }
             set
             {
-                if (_formattedTitle == value) return;
                 _formattedTitle = value;
                 NotifyOfPropertyChange(() => FormattedTitle);
             }

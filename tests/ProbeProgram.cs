@@ -19,6 +19,15 @@ internal static class ProbeProgram
 
     internal static void ShowPanel(MainWindow panel, bool activate = true)
     {
+        LoadPanel(panel);
+        panel.Show();
+        panel.Opacity = 1;
+        if (activate)
+            panel.Activate();
+    }
+
+    internal static void LoadPanel(MainWindow panel)
+    {
         // Drain the constructor's deferred Hide before loading an isolated panel.
         panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -26,10 +35,6 @@ internal static class ProbeProgram
         var focus = type.GetNestedType("InitialFocus", BindingFlags.NonPublic);
         type.GetMethod("LoadData", hidden, null, new[] { focus }, null)
             .Invoke(panel, new[] { Enum.Parse(focus, "NextItem") });
-        panel.Show();
-        panel.Opacity = 1;
-        if (activate)
-            panel.Activate();
     }
 
     [STAThread]
@@ -45,6 +50,14 @@ internal static class ProbeProgram
                     return PortableSettingsProbe.Run(["--verify-deployed", path]);
                 case ["panel"]:
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, false));
+                case ["search-ux", "--capture", var directory]:
+                    return RunDesktop((_, _) => SearchUxProbe.Run(directory));
+                case ["batch-actions"]:
+                    return RunDesktop((_, _) => BatchActionsProbe.Run());
+                case ["filter-controls"]:
+                    return RunDesktop((_, _) => FilterControlsProbe.Run());
+                case ["window-preview"]:
+                    return RunDesktop((_, _) => WindowPreviewProbe.Run());
                 case ["panel", "--two-column"]:
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, false, twoColumn: true));
                 case ["panel", "--benchmark"]:
@@ -83,6 +96,8 @@ internal static class ProbeProgram
                     return AppShortcutProbe.RunFixture();
                 case ["window-actions"]:
                     return RunDesktop((_, _) => WindowActionsProbe.Run());
+                case ["panel-regressions"]:
+                    return RunDesktop((_, _) => PanelRegressionProbe.Run());
                 case ["window-actions", "--quick-toggles"]:
                     return RunDesktop((_, _) => QuickToggleProbe.Run());
                 case ["appearance-preview"]:
@@ -105,7 +120,7 @@ internal static class ProbeProgram
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --capture <directory>] | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions [--quick-toggles] | appearance-preview | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --capture <directory>] | panel-regressions | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions [--quick-toggles] | appearance-preview | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
                     return 1;
             }
         }

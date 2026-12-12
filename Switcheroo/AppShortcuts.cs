@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
-using System.ComponentModel;
 using System.Linq;
 using System.Windows.Input;
 using Switcheroo.Core;
@@ -44,18 +43,9 @@ namespace Switcheroo
 
         internal static string GetAppKey(AppWindow window)
         {
-            try
-            {
-                // Store apps can share one frame-host process; use the underlying app when available.
-                using var underlying = window.UwpUnderlyingProcess;
-                var app = (underlying?.ProcessName ?? window.ProcessTitle)?.Trim();
-                return string.IsNullOrEmpty(app) || AppComparer.Equals(app, "UWP") ||
-                       AppComparer.Equals(app, "ApplicationFrameHost") ? null : app;
-            }
-            catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-            {
-                return null; // The window can close while the picker or switcher is being populated.
-            }
+            var app = window.ProcessTitle.Trim();
+            return string.IsNullOrEmpty(app) || AppComparer.Equals(app, "UWP") ||
+                AppComparer.Equals(app, "ApplicationFrameHost") ? null : app;
         }
     }
 }
