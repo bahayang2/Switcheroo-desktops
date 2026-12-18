@@ -178,13 +178,18 @@ namespace Switcheroo.Core
             // I am not sure, if this would be helpful in any way:
             // if (ProcessId == CurrentProcessId) return false;
             if (!HasWindowTitle()) return false;
-            if (IsAppWindow()) return true;
-            if (IsToolWindow()) return false;
-            if (IsNoActivate()) return false;
+
+            var extendedStyle = ExtendedStyle;
+            if ((extendedStyle & WindowExStyleFlags.APPWINDOW) == WindowExStyleFlags.APPWINDOW) return true;
+            if ((extendedStyle & WindowExStyleFlags.TOOLWINDOW) == WindowExStyleFlags.TOOLWINDOW
+                || (Style & WindowStyleFlags.TOOLWINDOW) == WindowStyleFlags.TOOLWINDOW) return false;
+            if ((extendedStyle & WindowExStyleFlags.NOACTIVATE) == WindowExStyleFlags.NOACTIVATE) return false;
             if (!IsOwnerOrOwnerNotVisible()) return false;
             if (HasITaskListDeletedProperty()) return false;
-            if (IsCoreWindow()) return false;
-            if (IsApplicationFrameWindow() && !HasAppropriateApplicationViewCloakType()) return false;
+
+            var className = ClassName;
+            if (className == "Windows.UI.Core.CoreWindow") return false;
+            if (IsApplicationFrameWindow(className) && !HasAppropriateApplicationViewCloakType()) return false;
             
             return true;
         }
@@ -192,22 +197,6 @@ namespace Switcheroo.Core
         private bool HasWindowTitle()
         {
             return !string.IsNullOrEmpty(Title);
-        }
-
-        private bool IsToolWindow()
-        {
-            return (ExtendedStyle & WindowExStyleFlags.TOOLWINDOW) == WindowExStyleFlags.TOOLWINDOW
-                    || (Style & WindowStyleFlags.TOOLWINDOW) == WindowStyleFlags.TOOLWINDOW;
-        }
-
-        private bool IsAppWindow()
-        {
-            return (ExtendedStyle & WindowExStyleFlags.APPWINDOW) == WindowExStyleFlags.APPWINDOW;
-        }
-
-        private bool IsNoActivate()
-        {
-            return (ExtendedStyle & WindowExStyleFlags.NOACTIVATE) == WindowExStyleFlags.NOACTIVATE;
         }
 
         private IntPtr GetLastActiveVisiblePopup()
@@ -243,20 +232,15 @@ namespace Switcheroo.Core
             return WinApi.GetProp(HWnd, "ITaskList_Deleted") != IntPtr.Zero;
         }
 
-        private bool IsCoreWindow()
-        {
-            return ClassName == "Windows.UI.Core.CoreWindow";
-        }
-
         public bool IsUwpApp()
         {
-            return IsApplicationFrameWindow();
+            return IsApplicationFrameWindow(ClassName);
         }
 
-        private bool IsApplicationFrameWindow()
+        private static bool IsApplicationFrameWindow(string className)
         {
             // Is a UWP application
-            return ClassName == "ApplicationFrameWindow";
+            return className == "ApplicationFrameWindow";
         }
 
         private bool HasAppropriateApplicationViewCloakType()

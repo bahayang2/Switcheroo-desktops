@@ -52,8 +52,9 @@ namespace Switcheroo
                 if (commonSuffix != null && titles.Count(t => t.EndsWith(commonSuffix)) < titles.Count / 2.0)
                     commonSuffix = null;
 
-                foreach (var window in windowsInGroup)
+                for (var i = 0; i < windowsInGroup.Count; i++)
                 {
+                    var window = windowsInGroup[i];
                     if (Anonymize)
                     {
                         window.FormattedTitle = GetFakeTitle(window.HWnd.ToInt32());
@@ -61,10 +62,10 @@ namespace Switcheroo
                     else
                     {
                         // Determine display title for window:
-                        var displayTitle = window.WindowTitle;
-                        if (commonSuffix != null && window.WindowTitle.EndsWith(commonSuffix))
+                        var displayTitle = titles[i];
+                        if (commonSuffix != null && displayTitle.EndsWith(commonSuffix))
                         {
-                            var prefix = window.WindowTitle.Substring(0, window.WindowTitle.Length - commonSuffix.Length).TrimEnd();
+                            var prefix = displayTitle.Substring(0, displayTitle.Length - commonSuffix.Length).TrimEnd();
                             if (prefix.Length > 0)
                                 displayTitle = prefix;
                         }

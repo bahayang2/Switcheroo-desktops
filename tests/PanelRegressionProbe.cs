@@ -37,6 +37,9 @@ internal static class PanelRegressionProbe
             var fixtures = windows.Select(window => new WindowInteropHelper(window).Handle).ToArray();
             ProbeProgram.ShowPanel(panel, activate: false);
             var failures = 0;
+            Check("formatting reads a title once per pass and picks up renames", TitleReads);
+            Check("row notifications preserve property names and order", RowNotifications);
+            Check("Alt+Tab respects tool, no-activate and explicit app flags", WindowFlags);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
             Check("a reloaded search removes the closed window by identity", Reload);
@@ -66,6 +69,71 @@ internal static class PanelRegressionProbe
 
             ListBox ListFor(AppWindowViewModel row) =>
                 ((IList)Field("_visibleListBoxes")).Cast<ListBox>().Single(list => list.Items.Contains(row));
+
+            void TitleReads()
+            {
+                var row = new AppWindowViewModel(new AppWindow(fixtures[0]));
+                var source = HwndSource.FromHwnd(row.HWnd);
+                var original = windows[0].Title;
+                int reads = 0;
+                IntPtr Count(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
+                {
+                    if (message == 0x000D) reads++; // WM_GETTEXT
+                    return IntPtr.Zero;
+                }
+                source.AddHook(Count);
+                try
+                {
+                    foreach (var title in new[] { "First", "Renamed" })
+                    {
+                        windows[0].Title = title + " - Editor";
+                        reads = 0;
+                        TitleFormatter.FormatTitlesForDisplay([row]);
+                        if (reads != 1 || row.FormattedTitle != title)
+                            throw new InvalidOperationException($"Reads={reads}, display={row.FormattedTitle}");
+                    }
+                }
+                finally
+                {
+                    source.RemoveHook(Count);
+                    windows[0].Title = original;
+                }
+            }
+
+            void RowNotifications()
+            {
+                var row = new AppWindowViewModel(new AppWindow(fixtures[0]));
+                var names = new List<string>();
+                row.PropertyChanged += (_, e) => names.Add(e.PropertyName);
+                row.FormattedTitle = "Title";
+                typeof(AppWindowViewModel).GetMethod("SetSearchTitle", Hidden).Invoke(row, ["Match"]);
+                row.FormattedProcessTitle = "Process";
+                row.FormattedProcessTitle = "Process";
+                row.IsBeingClosed = true;
+                row.ApplyHighlight(null);
+                if (!names.SequenceEqual(new[] { "FormattedTitle", "FormattedTitle", "FormattedProcessTitle",
+                    "IsBeingClosed", "HighlightBackgroundBrush", "HighlightSolidBrush", "HighlightBorderBrush",
+                    "HighlightBorderThickness", "Marker" }))
+                    throw new InvalidOperationException(string.Join(", ", names));
+            }
+
+            void WindowFlags()
+            {
+                var window = new AppWindow(fixtures[0]);
+                var original = window.ExtendedStyle;
+                var plain = original & ~(WindowExStyleFlags.APPWINDOW | WindowExStyleFlags.TOOLWINDOW | WindowExStyleFlags.NOACTIVATE);
+                try
+                {
+                    foreach (var flag in new[] { WindowExStyleFlags.TOOLWINDOW, WindowExStyleFlags.NOACTIVATE })
+                    {
+                        window.ExtendedStyle = plain | flag;
+                        if (window.IsAltTabWindow()) throw new InvalidOperationException($"Included {flag}");
+                        window.ExtendedStyle |= WindowExStyleFlags.APPWINDOW;
+                        if (!window.IsAltTabWindow()) throw new InvalidOperationException($"Excluded APPWINDOW + {flag}");
+                    }
+                }
+                finally { window.ExtendedStyle = original; }
+            }
 
             void ChangedOwner()
             {

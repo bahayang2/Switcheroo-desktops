@@ -29,6 +29,37 @@ namespace Switcheroo.Core
     {
         public IEnumerable<FilterResult<T>> Filter<T>(WindowFilterContext<T> context, string query) where T : IWindowText
         {
+            var (literal, terms, process) = Parse(context, query);
+            return context.Windows.Select(window =>
+            {
+                if (literal != null)
+                {
+                    var natural = Match(window, literal, null, ranked: true);
+                    if (natural.Matched)
+                    {
+                        natural.Score += 20 * terms.Length + 5;
+                        return natural;
+                    }
+                }
+                return Match(window, terms, process, ranked: true);
+            })
+                .Where(match => match.Matched)
+                .OrderByDescending(match => match.Score)
+                .ThenBy(match => context.RecentIndex?.Invoke(match.Result.AppWindow) ?? 0)
+                .Select(match => match.Result);
+        }
+
+        public IEnumerable<T> Candidates<T>(WindowFilterContext<T> context, string query) where T : IWindowText
+        {
+            var (literal, terms, process) = Parse(context, query);
+            return context.Windows.Where(window =>
+                (literal != null && Match(window, literal, null, ranked: false).Matched) ||
+                Match(window, terms, process, ranked: false).Matched);
+        }
+
+        private static (Term[] Literal, Term[] Terms, string Process) Parse<T>(WindowFilterContext<T> context, string query)
+            where T : IWindowText
+        {
             query = query.Trim();
             // A leading dot always scopes to the foreground process. An embedded
             // dot may instead belong to a filename, version or hostname.
@@ -42,24 +73,12 @@ namespace Switcheroo.Core
                     literal = ParseTerms(query).ToArray();
                     literal[0] = literal[0] with { Literal = true };
                 }
-                process = dot == 0 ? context.ForegroundWindowProcessTitle ?? "" : query[..dot];
+                process = dot == 0
+                    ? context.ForegroundWindowProcessTitle ?? context.GetForegroundWindowProcessTitle?.Invoke() ?? ""
+                    : query[..dot];
                 query = query[(dot + 1)..];
             }
-            var terms = ParseTerms(query).ToArray();
-            return context.Windows.Select(window =>
-            {
-                if (literal != null)
-                {
-                    var natural = Match(window, literal, null);
-                    if (natural.Result != null)
-                        return (Score: natural.Score + 20 * terms.Length + 5, natural.Result);
-                }
-                return Match(window, terms, process);
-            })
-                .Where(match => match.Result != null)
-                .OrderByDescending(match => match.Score)
-                .ThenBy(match => context.RecentIndex?.Invoke(match.Result.AppWindow) ?? 0)
-                .Select(match => match.Result);
+            return (literal, ParseTerms(query).ToArray(), process);
         }
 
         private readonly record struct Term(string Text, bool Literal, bool Exclude);
@@ -80,32 +99,40 @@ namespace Switcheroo.Core
             }
         }
 
-        private static (int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, string process) where T : IWindowText
+        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, string process, bool ranked)
+            where T : IWindowText
         {
-            var app = new Field(window.ProcessTitle);
+            var app = new Field(window.ProcessTitle, ranked);
             int score = 0;
             if (!string.IsNullOrEmpty(process))
             {
                 score = app.Find(new Term(process, false, false));
                 if (score == 0) return default;
             }
-            var title = new Field(window.WindowTitle);
-            var alias = new Field(window.WindowAlias);
+            var title = new Field(window.WindowTitle, ranked);
+            var alias = new Field(window.WindowAlias, ranked);
             foreach (var term in terms)
             {
+                if (!ranked)
+                {
+                    bool found = title.Find(term) != 0 || alias.Find(term) != 0 || (process == null && app.Find(term) != 0);
+                    if (term.Exclude == found) return default;
+                    continue;
+                }
                 int rank = Math.Max(title.Find(term), alias.Find(term));
                 if (process == null) rank = Math.Max(rank, app.Find(term));
                 if (term.Exclude ? rank != 0 : rank == 0) return default;
                 score += rank * 5;
             }
-            return (score, new FilterResult<T>
+            if (!ranked) return (true, 0, null);
+            return (true, score, new FilterResult<T>
             {
                 AppWindow = window, TitleParts = title.Parts(), ProcessParts = app.Parts(), AliasParts = alias.Parts()
             });
         }
 
         // Keep one union of hit positions so overlapping words never duplicate text.
-        private sealed class Field(string value)
+        private struct Field(string value, bool ranked)
         {
             private bool[] _hits;
 
@@ -115,6 +142,7 @@ namespace Switcheroo.Core
                 int index = value.IndexOf(term.Text, StringComparison.OrdinalIgnoreCase);
                 if (index >= 0)
                 {
+                    if (!ranked) return 1;
                     if (!term.Exclude)
                     {
                         _hits ??= new bool[value.Length];
@@ -133,6 +161,7 @@ namespace Switcheroo.Core
                     if (next < 0) return 0;
                     next++;
                 }
+                if (!ranked) return 1;
                 _hits ??= new bool[value.Length];
                 next = 0;
                 foreach (char c in term.Text)
@@ -162,6 +191,7 @@ namespace Switcheroo.Core
     {
         public Func<T, int> RecentIndex { get; set; }
         public string ForegroundWindowProcessTitle { get; set; }
+        public Func<string> GetForegroundWindowProcessTitle { get; set; }
         public IEnumerable<T> Windows { get; set; } 
     }
 }

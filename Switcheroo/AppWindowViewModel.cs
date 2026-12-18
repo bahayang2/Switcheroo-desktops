@@ -1,10 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
-using System.Linq.Expressions;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Media;
 using Switcheroo.Core;
 using Switcheroo.Core.Highlighting;
@@ -139,7 +134,7 @@ namespace Switcheroo
             {
                 _titleIncludesAlias = false;
                 _formattedTitle = value;
-                NotifyOfPropertyChange(() => FormattedTitle);
+                NotifyOfPropertyChange(nameof(FormattedTitle));
             }
         }
 
@@ -147,7 +142,7 @@ namespace Switcheroo
         {
             _titleIncludesAlias = true;
             _formattedTitle = title;
-            NotifyOfPropertyChange(() => FormattedTitle);
+            NotifyOfPropertyChange(nameof(FormattedTitle));
         }
 
         private string _formattedProcessTitle;
@@ -159,7 +154,7 @@ namespace Switcheroo
             {
                 if (_formattedProcessTitle == value) return;
                 _formattedProcessTitle = value;
-                NotifyOfPropertyChange(() => FormattedProcessTitle);
+                NotifyOfPropertyChange(nameof(FormattedProcessTitle));
             }
         }
 
@@ -171,7 +166,7 @@ namespace Switcheroo
             set
             {
                 _isBeingClosed = value;
-                NotifyOfPropertyChange(() => IsBeingClosed);
+                NotifyOfPropertyChange(nameof(IsBeingClosed));
             }
         }
 
@@ -180,35 +175,35 @@ namespace Switcheroo
         public Brush HighlightBackgroundBrush
         {
             get { return _highlightBackgroundBrush; }
-            set { _highlightBackgroundBrush = value; NotifyOfPropertyChange(() => HighlightBackgroundBrush); }
+            set { _highlightBackgroundBrush = value; NotifyOfPropertyChange(nameof(HighlightBackgroundBrush)); }
         }
 
         private Brush _highlightSolidBrush = Brushes.Transparent;
         public Brush HighlightSolidBrush
         {
             get { return _highlightSolidBrush; }
-            set { _highlightSolidBrush = value; NotifyOfPropertyChange(() => HighlightSolidBrush); }
+            set { _highlightSolidBrush = value; NotifyOfPropertyChange(nameof(HighlightSolidBrush)); }
         }
 
         private Brush _highlightBorderBrush = Brushes.Transparent;
         public Brush HighlightBorderBrush
         {
             get { return _highlightBorderBrush; }
-            set { _highlightBorderBrush = value; NotifyOfPropertyChange(() => HighlightBorderBrush); }
+            set { _highlightBorderBrush = value; NotifyOfPropertyChange(nameof(HighlightBorderBrush)); }
         }
 
         private System.Windows.Thickness _highlightBorderThickness = new System.Windows.Thickness(0);
         public System.Windows.Thickness HighlightBorderThickness
         {
             get { return _highlightBorderThickness; }
-            set { _highlightBorderThickness = value; NotifyOfPropertyChange(() => HighlightBorderThickness); }
+            set { _highlightBorderThickness = value; NotifyOfPropertyChange(nameof(HighlightBorderThickness)); }
         }
 
         private string _marker;
         public string Marker
         {
             get { return _marker; }
-            set { _marker = value; NotifyOfPropertyChange(() => Marker); }
+            set { _marker = value; NotifyOfPropertyChange(nameof(Marker)); }
         }
 
         public void ApplyHighlight(HighlightRule rule, bool notify = true)
@@ -281,30 +276,8 @@ namespace Switcheroo
 
         public event PropertyChangedEventHandler PropertyChanged;
 
-        private void NotifyOfPropertyChange<T>(Expression<Func<T>> property)
-        {
-            var handler = PropertyChanged;
-            if (handler != null)
-                handler(this, new PropertyChangedEventArgs(GetPropertyName(property)));
-        }
-
-        private string GetPropertyName<T>(Expression<Func<T>> property)
-        {
-            var lambda = (LambdaExpression) property;
-
-            MemberExpression memberExpression;
-            if (lambda.Body is UnaryExpression)
-            {
-                var unaryExpression = (UnaryExpression) lambda.Body;
-                memberExpression = (MemberExpression) unaryExpression.Operand;
-            }
-            else
-            {
-                memberExpression = (MemberExpression) lambda.Body;
-            }
-
-            return memberExpression.Member.Name;
-        }
+        private void NotifyOfPropertyChange(string propertyName) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
         #endregion
     }

@@ -1743,7 +1743,7 @@ namespace Switcheroo
             {
                 RecentIndex = row => _queryRecency.GetValueOrDefault((row.HWnd, row.OriginalProcessId), int.MaxValue),
                 Windows = search.HasFilters ? _unfilteredWindowList.Where(row => MatchesFilters(search, row)) : _unfilteredWindowList,
-                ForegroundWindowProcessTitle = _foregroundWindow != null ? new AppWindow(_foregroundWindow.HWnd).ProcessTitle : string.Empty
+                GetForegroundWindowProcessTitle = GetForegroundProcessTitle
             };
 
             var matches = new WindowFilterer().Filter(context, search.Text).ToList();

@@ -157,6 +157,9 @@ namespace Switcheroo
             UpdateDesktopScopes(tb.Text);
         }
 
+        private string GetForegroundProcessTitle() =>
+            _foregroundWindow == null ? "" : new AppWindow(_foregroundWindow.HWnd).ProcessTitle;
+
         // All choices share the same text. Match it once, before the display cap.
         private AppWindowViewModel[] TextCandidates(string text)
         {
@@ -164,9 +167,9 @@ namespace Switcheroo
             var context = new WindowFilterContext<AppWindowViewModel>
             {
                 Windows = _unfilteredWindowList,
-                ForegroundWindowProcessTitle = _foregroundWindow == null ? "" : new AppWindow(_foregroundWindow.HWnd).ProcessTitle
+                GetForegroundWindowProcessTitle = GetForegroundProcessTitle
             };
-            return new WindowFilterer().Filter(context, text).Select(match => match.AppWindow).ToArray();
+            return new WindowFilterer().Candidates(context, text).ToArray();
         }
 
         private void CycleRepair(int direction)
