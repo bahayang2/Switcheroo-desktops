@@ -17,6 +17,15 @@ internal static class ProbeProgram
         (PortableSettingsProvider)Activator.CreateInstance(typeof(PortableSettingsProvider),
             BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { path, machine }, null);
 
+    internal static void LimitAltTab(AltTabHook hook, params IntPtr[] handles)
+    {
+        // Filter before suppression, not just in the queued UI event.
+        Func<ManagedWinapi.Windows.SystemWindow, bool> ownsForeground =
+            window => window.HWnd != IntPtr.Zero && Array.IndexOf(handles, window.HWnd) >= 0;
+        typeof(AltTabHook).GetProperty("AcceptForeground", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(hook, ownsForeground);
+    }
+
     internal static void ShowPanel(MainWindow panel, bool activate = true)
     {
         LoadPanel(panel);

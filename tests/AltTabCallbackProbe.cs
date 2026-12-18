@@ -45,6 +45,22 @@ internal static class AltTabCallbackProbe
             var auto = type.GetField("_altTabAutoSwitch", hidden);
             var hook = type.GetField("_altTabHook", hidden).GetValue(panel);
             var native = hook.GetType().GetMethod("OnMessageIntercepted", hidden);
+            var press = hook.GetType().GetMethod("OnPressed", hidden)
+                .CreateDelegate<Func<bool, bool, AltTabHookEventArgs>>(hook);
+            list.SelectedIndex = last;
+            if (press(false, false).Handled)
+                throw new InvalidOperationException("Disabled replacement must pass Tab through to Windows.");
+            settings["AltTabHook"] = true;
+            try
+            {
+                if (!press(false, false).Handled || list.SelectedIndex != last)
+                    throw new InvalidOperationException("Windows must receive the handled decision before UI navigation runs.");
+                Release(Keys.LMenu);
+                if (!panel.IsVisible || list.SelectedIndex != 0)
+                    throw new InvalidOperationException("Queued Tab did not advance before fast Alt release.");
+                Console.WriteLine("PASS: synchronous suppression and queued Tab with fast Alt release");
+            }
+            finally { settings["AltTabHook"] = false; }
             list.SelectedItems.Clear();
             list.SelectedItem = list.Items.OfType<AppWindowViewModel>().Single(row => row.HWnd == second);
             auto.SetValue(panel, true);

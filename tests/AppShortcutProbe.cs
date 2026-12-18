@@ -47,10 +47,25 @@ internal static class AppShortcutProbe
                 var ownKey = Process.GetCurrentProcess().ProcessName;
                 var childKey = child.ProcessName;
                 var settings = ProbeProgram.Settings;
+                // Install before the production hook: any injected Tab-down reaching
+                // this older hook has escaped suppression, even if the panel opens.
+                bool sawAlt = false, leakedTab = false;
+                using var downstream = new LowLevelKeyboardHook();
+                downstream.MessageIntercepted += (LowLevelMessage message, ref bool _) =>
+                {
+                    if (message is LowLevelKeyboardMessage key && key.Message is 0x0100 or 0x0104 &&
+                        (key.Flags & 0x10) != 0)
+                    {
+                        if (key.VirtualKeyCode == (int)Keys.LMenu) sawAlt = true;
+                        if (held && key.VirtualKeyCode == (int)Keys.Tab) leakedTab = true;
+                    }
+                };
+                downstream.StartHook();
                 var panel = new MainWindow();
                 app.MainWindow = panel;
                 var trace = new List<string>();
                 panel.Activated += (_, _) => trace.Add("activated");
+                panel.IsVisibleChanged += (_, _) => trace.Add($"visible={panel.IsVisible}, opacity={panel.Opacity}, alt={alt.AsyncState}");
                 panel.Deactivated += (_, _) => trace.Add($"deactivated to 0x{GetForegroundWindow():X}");
                 foreach (var evt in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.PreviewKeyUpEvent })
                     panel.AddHandler(evt, new System.Windows.Input.KeyEventHandler((_, e) =>
@@ -65,10 +80,12 @@ internal static class AppShortcutProbe
                 b.Show();
                 var ah = Handle(a);
                 var bh = Handle(b);
+                ProbeProgram.LimitAltTab(hook, ah, bh, c, new WindowInteropHelper(panel).EnsureHandle());
                 hook.Pressed -= pressed;
                 hook.Pressed += (sender, args) =>
                 {
                     var foreground = GetForegroundWindow();
+                    trace.Add($"Tab queued: owned={foreground == ah || foreground == bh || foreground == c || foreground == Handle(panel)}, visible={panel.IsVisible}");
                     if (foreground == ah || foreground == bh || foreground == c || foreground == Handle(panel))
                         pressed(sender, args);
                 };
@@ -122,7 +139,7 @@ internal static class AppShortcutProbe
                         list.SelectedIndex = 0;
                         for (int i = 1; i < presses; i++)
                         {
-                            Require(IsPanelForeground(), "only send Tab to the foreground probe panel");
+                            Require(IsPanelForeground(), $"only send Tab to the foreground probe panel; leaked={leakedTab}\n" + string.Join("\n", trace));
                             Tap(Keys.Tab);
                             int expectedIndex = i % list.Items.Count;
                             if (!rapid)
@@ -159,6 +176,7 @@ internal static class AppShortcutProbe
                             throw;
                         }
                         finally { ComponentDispatcher.ThreadFilterMessage -= Filter; }
+                        Require(!leakedTab, "Alt+Tab must not reach the downstream Windows hook");
                         Console.WriteLine($"PASS: {presses} plain Alt+Tab presses (rapid={rapid}, WPF_RELEASE_SUPPRESSED={suppressed}); releasing Alt foregrounds the selected window and dismisses the panel");
                         if (suppressWpfRelease)
                         {
@@ -293,12 +311,20 @@ internal static class AppShortcutProbe
                 {
                     Require(GetForegroundWindow() == from && !panel.IsVisible && (alt.AsyncState & 0x8000) == 0,
                         "fixture owns foreground and physical Alt is idle before Alt+Tab");
+                    sawAlt = false;
                     alt.Press();
                     held = true;
                     await WaitFor(() => (alt.AsyncState & 0x8000) != 0, "Alt held");
+                    Require(sawAlt, "downstream observer receives the unblocked Alt key");
                     Require(GetForegroundWindow() == from, "fixture still owns foreground before Tab");
                     Tap(Keys.Tab);
-                    await WaitFor(() => IsPanelForeground(), "production panel foreground after Alt+Tab");
+                    try { await WaitFor(() => IsPanelForeground(), "production panel foreground after Alt+Tab"); }
+                    catch
+                    {
+                        Console.Error.WriteLine($"visible={panel.IsVisible}, sourceForeground={GetForegroundWindow() == from}, alt={alt.AsyncState}\n" + string.Join("\n", trace));
+                        throw;
+                    }
+                    Require(!leakedTab, "opening Alt+Tab must not reach the downstream Windows hook");
                 }
 
                 async Task Select(Keys digit, IntPtr target)

@@ -507,7 +507,7 @@ namespace Switcheroo
 
         private void SetUpAltTabHook()
         {
-            _altTabHook = new AltTabHook();
+            _altTabHook = new AltTabHook { AcceptForeground = window => !IsTaskView(window) };
             _altTabHook.Pressed += AltTabPressed;
             _altTabHook.Released += AltTabReleased;
             SetUpSameAppHook();
@@ -1378,8 +1378,17 @@ namespace Switcheroo
             HideWindow();
         }
 
+        private DispatcherOperation _pendingHide;
+
         private void HideWindow(Action afterHide = null)
         {
+            // Activating a target can also raise Deactivated. A second queued Hide
+            // would dismiss the next Alt+Tab panel if it opens between the two.
+            if (_pendingHide != null)
+            {
+                if (afterHide == null) return;
+                _pendingHide.Abort();
+            }
             _sameAppWindows = null;
             ShowJumpHints(false);
             ClearBatchStatus();
@@ -1402,9 +1411,10 @@ namespace Switcheroo
             _rowWheelRemainder = _columnWheelRemainder = 0;
             _currentMonitor = null; // Clear cached monitor so it's detected fresh next time
             Opacity = 0;
-            Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
+            _pendingHide = Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
             {
                 Hide();
+                _pendingHide = null;
                 afterHide?.Invoke();
             }));
         }
@@ -1639,8 +1649,8 @@ namespace Switcheroo
                 return;
             }
 
-            var foreground = SystemWindow.ForegroundWindow;
-            if (IsTaskView(foreground))
+            var foreground = e.Foreground ?? SystemWindow.ForegroundWindow;
+            if (e.Foreground == null && IsTaskView(foreground))
             {
                 // If the Windows Task View is open, do not interfere with Alt+Tab
                 return;
@@ -1652,20 +1662,10 @@ namespace Switcheroo
             if (Visibility != Visibility.Visible)
             {
                 _foregroundWindow = foreground;
-                // [PROFILE] Start
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-
-                // 1. Measure Monitor Detection
                 var cursorMonitor = MonitorHelper.GetMonitorFromCursor();
-                long tMonitor = sw.ElapsedMilliseconds;
-
-                // 2. Measure Data Loading (Logic & WinAPI calls)
                 RememberForeground(_foregroundWindow?.HWnd ?? IntPtr.Zero);
                 LoadData(e.ShiftDown ? InitialFocus.PreviousItem : InitialFocus.NextItem, cursorMonitor);
                 _openedByAltTab = true;
-                long tLoad = sw.ElapsedMilliseconds;
-
-                // 3. Measure UI Rendering & Activation
                 tb.IsEnabled = true;
                 ActivateAndFocusMainWindow();
                 Keyboard.Focus(tb);
@@ -1678,16 +1678,6 @@ namespace Switcheroo
                 }
                 UpdateSearchPresentation();
                 Opacity = 1;
-                
-                sw.Stop();
-
-                // [PROFILE] Output results
-                // If 'Total' > 300ms, Windows will timeout and show the default switcher.
-                // Console.WriteLine($"[PROFILE] AltTab Activation:" +
-                //                 $" Monitor={tMonitor}ms" +
-                //                 $" | LoadData={tLoad - tMonitor}ms" +
-                //                 $" | UI/Activate={sw.ElapsedMilliseconds - tLoad}ms" +
-                //                 $" | Total={sw.ElapsedMilliseconds}ms");
             }
             else
             {

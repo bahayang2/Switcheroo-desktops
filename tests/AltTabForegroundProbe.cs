@@ -62,6 +62,7 @@ internal static class AltTabForegroundProbe
             panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             if (panel.IsVisible || sourceHandle == IntPtr.Zero || targetHandle == IntPtr.Zero)
                 throw new InvalidOperationException("Expected a hidden panel and two visible fixture windows.");
+            ProbeProgram.LimitAltTab(hook, sourceHandle, panelInterop.EnsureHandle());
             ProbeProgram.Settings["AutoSwitch"] = true;
             ProbeProgram.Settings["AltTabHook"] = true;
             observer.StartHook();

@@ -19,9 +19,14 @@
  */
 
 using System;
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
+using System.Windows.Threading;
 using ManagedWinapi;
 using ManagedWinapi.Hooks;
+using ManagedWinapi.Windows;
 using Switcheroo.Properties;
 
 namespace Switcheroo
@@ -33,6 +38,7 @@ namespace Switcheroo
         public bool CtrlDown { get; set; }
         public bool ShiftDown { get; set; }
         public bool Handled { get; set; }
+        internal SystemWindow Foreground { get; init; }
     }
 
     public class AltTabHook : IDisposable
@@ -40,6 +46,11 @@ namespace Switcheroo
         public event AltTabHookEventHandler Pressed;
         internal event Action<bool> Released;
         internal event Func<bool, bool> SameAppPressed;
+        internal Func<SystemWindow, bool> AcceptForeground { get; set; }
+        private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
+        private readonly Dispatcher _input;
+        private volatile bool _enabled;
+        private volatile bool _disposed;
         private Keys _capturedKey;
         private Keys _unavailableKey;
         private readonly KeyboardKey _leftWinKey = new KeyboardKey(Keys.LWin);
@@ -53,8 +64,7 @@ namespace Switcheroo
         private const int WM_SYSKEYDOWN = 0x0104;
         private const int WM_SYSKEYUP = 0x0105;
 
-        // ReSharper disable once PrivateFieldCanBeConvertedToLocalVariable
-        private readonly LowLevelKeyboardHook _lowLevelKeyboardHook;
+        private readonly LowLevelKeyboardHook _sameAppHook = new();
 
         public AltTabHook()
         {
@@ -62,10 +72,51 @@ namespace Switcheroo
             var key = (Keys)settings.SameAppHotKey;
             if (Settings.IsSameAppKey(key) && MatchesSameAppKey(key) && !SameAppKeyAvailable(key))
                 _unavailableKey = key;
+            // Same-app cycling needs a synchronous UI decision to pass through
+            // shortcuts for single-window apps. Install the Tab hook last so
+            // Windows consults it first, even when the panel is busy.
+            _sameAppHook.MessageIntercepted += OnSameAppMessage;
+            _sameAppHook.StartHook();
+            var ready = new TaskCompletionSource<Dispatcher>(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                var thread = new Thread(() => RunInput(ready)) { IsBackground = true, Name = "Switcheroo Alt+Tab" };
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                _input = ready.Task.GetAwaiter().GetResult();
+            }
+            catch
+            {
+                _sameAppHook.Dispose();
+                throw;
+            }
+            _enabled = settings.AltTabHook;
+            settings.PropertyChanged += OnSettingChanged;
             settings.SettingsSaving += OnSettingsSaving;
-            _lowLevelKeyboardHook = new LowLevelKeyboardHook();
-            _lowLevelKeyboardHook.MessageIntercepted += OnMessageIntercepted;
-            _lowLevelKeyboardHook.StartHook();
+        }
+
+        private void RunInput(TaskCompletionSource<Dispatcher> ready)
+        {
+            using var hook = new LowLevelKeyboardHook();
+            hook.MessageIntercepted += OnMessageIntercepted;
+            try
+            {
+                var dispatcher = Dispatcher.CurrentDispatcher;
+                hook.StartHook();
+                ready.SetResult(dispatcher);
+            }
+            catch (Exception error)
+            {
+                ready.SetException(error);
+                return;
+            }
+            Dispatcher.Run();
+        }
+
+        private void OnSettingChanged(object sender, PropertyChangedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(Settings.AltTabHook))
+                _enabled = Settings.Default.AltTabHook;
         }
 
         // Probe both registrations, but do not keep them: the normal panel and
@@ -94,18 +145,27 @@ namespace Switcheroo
 
         private void OnMessageIntercepted(LowLevelMessage lowLevelMessage, ref bool handled)
         {
-            var keyboardMessage = lowLevelMessage as LowLevelKeyboardMessage;
-            if (handled || keyboardMessage == null)
-            {
+            if (handled || _disposed || lowLevelMessage is not LowLevelKeyboardMessage keyboardMessage)
                 return;
-            }
 
+            var key = (Keys)keyboardMessage.VirtualKeyCode;
+            if (key == Keys.LMenu && keyboardMessage.Message is WM_KEYUP or WM_SYSKEYUP)
+            {
+                var ctrl = IsKeyDown(_ctrlKey);
+                _ui.BeginInvoke(new Action(() => { if (!_disposed) Released?.Invoke(ctrl); }));
+            }
+            else if (key == Keys.Tab && keyboardMessage.Message is WM_KEYDOWN or WM_SYSKEYDOWN && IsKeyDown(_altKey))
+                handled = OnPressed(IsKeyDown(_leftShiftKey) || IsKeyDown(_rightShiftKey), IsKeyDown(_ctrlKey)).Handled;
+        }
+
+        private void OnSameAppMessage(LowLevelMessage message, ref bool handled)
+        {
+            if (handled || message is not LowLevelKeyboardMessage keyboardMessage)
+                return;
             var key = (Keys)keyboardMessage.VirtualKeyCode;
             if (keyboardMessage.Message is WM_KEYUP or WM_SYSKEYUP)
             {
-                if (key == Keys.LMenu)
-                    Released?.Invoke(IsKeyDown(_ctrlKey));
-                else if (key != Keys.None && key == _capturedKey)
+                if (key != Keys.None && key == _capturedKey)
                 {
                     _capturedKey = Keys.None;
                     handled = true;
@@ -123,15 +183,13 @@ namespace Switcheroo
                 return;
             }
 
-            if ((key != Keys.Tab && !Settings.IsSameAppKey(key)) || !IsKeyDown(_altKey))
+            if (!Settings.IsSameAppKey(key) || !IsKeyDown(_altKey))
                 return;
 
             var shiftKeyDown = IsKeyDown(_leftShiftKey) || IsKeyDown(_rightShiftKey);
             var ctrlKeyDown = IsKeyDown(_ctrlKey);
 
-            if (key == Keys.Tab)
-                handled = OnPressed(shiftKeyDown, ctrlKeyDown).Handled;
-            else if (key != _unavailableKey && !ctrlKeyDown && !IsKeyDown(_leftWinKey) && !IsKeyDown(_rightWinKey) &&
+            if (key != _unavailableKey && !ctrlKeyDown && !IsKeyDown(_leftWinKey) && !IsKeyDown(_rightWinKey) &&
                      MatchesSameAppKey(key) && SameAppPressed?.Invoke(shiftKeyDown) == true)
             {
                 _capturedKey = key;
@@ -154,22 +212,27 @@ namespace Switcheroo
 
         private AltTabHookEventArgs OnPressed(bool shiftDown, bool ctrlDown)
         {
-            var altTabHookEventArgs = new AltTabHookEventArgs { ShiftDown = shiftDown, CtrlDown = ctrlDown };
+            var args = new AltTabHookEventArgs { ShiftDown = shiftDown, CtrlDown = ctrlDown,
+                Foreground = SystemWindow.ForegroundWindow };
             var handler = Pressed;
-            if (handler != null)
-            {
-                handler(this, altTabHookEventArgs);
-            }
-            return altTabHookEventArgs;
+            if (!_enabled || handler == null || AcceptForeground?.Invoke(args.Foreground) == false)
+                return args;
+
+            // Both edges use one FIFO. Never wait for enumeration, focus or
+            // rendering in the Windows hook, even on repeated Tab presses.
+            args.Handled = true;
+            _ui.BeginInvoke(new Action(() => { if (!_disposed) handler(this, args); }));
+            return args;
         }
 
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
+            Settings.Default.PropertyChanged -= OnSettingChanged;
             Settings.Default.SettingsSaving -= OnSettingsSaving;
-            if (_lowLevelKeyboardHook != null)
-            {
-                _lowLevelKeyboardHook.Dispose();
-            }
+            _input.BeginInvokeShutdown(DispatcherPriority.Send);
+            _sameAppHook.Dispose();
         }
     }
 }
