@@ -6,10 +6,18 @@ namespace Switcheroo
     {
         private static readonly Dictionary<string, string> MainChinese = new()
         {
+            ["Cycle windows of the active app"] = "循環切換目前程式的視窗",
+            ["Hold left Alt to cycle. Add Shift to go back."] = "按住左 Alt 循環切換，加按 Shift 反向選取。",
+            ["The same-app shortcut and its Shift variant must differ from the activation shortcut."] = "同程式切換快速鍵及其加按 Shift 的組合都不能與啟動快速鍵相同。",
+            ["Another program uses the same-app shortcut or its Shift variant. Choose another key or disable it."] = "其他程式已使用同程式切換快速鍵或其加按 Shift 的組合。請選擇其他按鍵或停用此功能。",
             ["Move {0} windows"] = "移動 {0} 個視窗",
             ["Close {0} windows"] = "關閉 {0} 個視窗",
             ["Clear selection"] = "清除選取",
             ["Undo move"] = "復原移動",
+            ["Bring here"] = "移到目前桌面",
+            ["Bring {0} windows here"] = "將 {0} 個視窗移到目前桌面",
+            ["Already here: {0} · Failed: {1}"] = "已在目前桌面：{0} · 失敗：{1}",
+            ["Desktop unavailable. Moved: {0} · Failed: {1}"] = "無法確認桌面。已移動：{0} · 失敗：{1}",
             ["Moved: {0} · Failed: {1}"] = "已移動：{0} · 失敗：{1}",
             ["Restored: {0} · Failed: {1}"] = "已復原：{0} · 失敗：{1}",
             ["Closed: {0} · Failed: {1}"] = "已關閉：{0} · 失敗：{1}",

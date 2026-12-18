@@ -143,6 +143,7 @@ internal static class PortableSettingsProbe
             var missingPrimary = Provider("first-pc");
             Check((int)Read(missingPrimary, "HotKey") == 65 && State(missingPrimary, "WriteBlockReason") != null &&
                 !File.Exists(_active), "Missing primary with a backup also recovers without writing");
+            CheckLockedSave(first);
             Check(!Directory.EnumerateFiles(directory, "*.tmp-*").Any(), "Temporary files cleaned after successes and failures");
             Console.WriteLine("PASS: portable settings atomic write, recovery, validated/guarded transfer, and restart behavior");
             return 0;
@@ -151,6 +152,30 @@ internal static class PortableSettingsProbe
         {
             Directory.Delete(directory, true);
         }
+    }
+
+    private static void CheckLockedSave(byte[] original)
+    {
+        File.WriteAllBytes(_active, original);
+        var next = new XmlDocument();
+        next.LoadXml(SettingsXml("HotKey", "67"));
+        bool blockOnce = true;
+        Call(null, "Commit", _active, next, (Action<string>)(temporary =>
+        {
+            // A sync reader releases the staged file after the first Windows sharing violation.
+            using var reader = blockOnce ? File.OpenRead(temporary) : null;
+            blockOnce = false;
+            File.Replace(temporary, _active, _backup);
+        }));
+        var saved = File.ReadAllBytes(_active);
+        var provider = Provider("testpc");
+        Check((int)Read(provider, "HotKey") == 67 && original.SequenceEqual(File.ReadAllBytes(_backup)),
+            "A brief reader on the staged file must not lose the change or the last good backup");
+
+        using (File.OpenRead(_active))
+            Save(provider, "HotKey", 68);
+        Check(State(provider, "LastSaveError") != null && saved.SequenceEqual(File.ReadAllBytes(_active)) &&
+            original.SequenceEqual(File.ReadAllBytes(_backup)), "A persistent lock must report failure and preserve both files");
     }
 
     private static string SettingsXml(string name, string value)

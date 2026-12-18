@@ -116,7 +116,7 @@ namespace Switcheroo
         }
 
         [DllImport("user32.dll")]
-        private static extern bool IsIconic(IntPtr hwnd);
+        internal static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll")]

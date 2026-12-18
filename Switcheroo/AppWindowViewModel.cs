@@ -17,12 +17,15 @@ namespace Switcheroo
         {
             AppWindow = appWindow;
             OriginalProcessId = appWindow.ProcessId;
+            IsMinimized = WindowPreview.IsIconic(appWindow.HWnd);
         }
 
         public AppWindow AppWindow { get; private set; }
         internal int OriginalProcessId { get; }
+        public bool IsMinimized { get; }
         internal string Alias { get; set; }
         public string WindowAlias => TitleFormatter.Anonymize ? null : Alias;
+        private bool _titleIncludesAlias;
         internal bool IsOriginalWindowOpen =>
             OriginalProcessId != 0 && AppWindow.Visible && AppWindow.ProcessId == OriginalProcessId;
 
@@ -75,7 +78,15 @@ namespace Switcheroo
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
             }
         }
-        public string ShortcutLabel => ShortcutDigit is int slot ? AppShortcuts.GetLabel(slot) : null;
+        private string _jumpLabel;
+        internal void SetJumpLabel(string text)
+        {
+            if (_jumpLabel == text) return;
+            _jumpLabel = text;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
+        }
+
+        public string ShortcutLabel => _jumpLabel ?? (ShortcutDigit is int slot ? AppShortcuts.GetLabel(slot) : null);
 
         private string _appGroupLabel;
         public string AppGroupLabel
@@ -90,6 +101,19 @@ namespace Switcheroo
         }
 
         internal bool AppPinned { get; set; }
+        internal WindowMonitor Monitor { get; private set; }
+        public string MonitorLabel { get; private set; }
+        public string MonitorDescription => MonitorLabel == null ? null :
+            string.Format(UiStrings.Get("Filter monitor {0} · {1} × {2} · {3}"), MonitorLabel,
+                Monitor.Bounds.Width, Monitor.Bounds.Height,
+                UiStrings.Get(Monitor.IsPrimary ? "Primary monitor" : "Secondary monitor"));
+
+        internal void SetMonitor(WindowMonitor monitor, bool showLabel)
+        {
+            Monitor = monitor;
+            MonitorLabel = showLabel ? monitor?.Number.ToString(System.Globalization.CultureInfo.InvariantCulture) : null;
+        }
+
         internal bool WindowPinned { get; set; }
         private bool _isPinned;
 
@@ -110,12 +134,20 @@ namespace Switcheroo
 
         public string FormattedTitle
         {
-            get { return WindowAlias == null ? _formattedTitle : $"{WindowAlias} — {_formattedTitle}"; }
+            get { return _titleIncludesAlias || WindowAlias == null ? _formattedTitle : $"{WindowAlias} — {_formattedTitle}"; }
             set
             {
+                _titleIncludesAlias = false;
                 _formattedTitle = value;
                 NotifyOfPropertyChange(() => FormattedTitle);
             }
+        }
+
+        internal void SetSearchTitle(string title)
+        {
+            _titleIncludesAlias = true;
+            _formattedTitle = title;
+            NotifyOfPropertyChange(() => FormattedTitle);
         }
 
         private string _formattedProcessTitle;

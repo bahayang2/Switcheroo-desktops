@@ -344,6 +344,8 @@ internal static class PanelBehaviorProbe
                 tabs.SelectedItem = tab;
                 FinishLayout(options);
                 var scroll = (ScrollViewer)tabs.SelectedContent;
+                if (scroll.ScrollableHeight > 1 || scroll.ExtentWidth > scroll.ViewportWidth + 1)
+                    Console.WriteLine($"Overflow {tab.Header}: {scroll.ScrollableWidth} horizontal, {scroll.ScrollableHeight} vertical DIP");
                 Check(scroll.ScrollableHeight <= 1 && scroll.ExtentWidth <= scroll.ViewportWidth + 1,
                     $"Options tab {tab.Header} fits at the default size");
             }

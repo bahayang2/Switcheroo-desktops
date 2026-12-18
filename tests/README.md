@@ -19,6 +19,9 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe panel
 & $probe panel-regressions
 & $probe search-ux --capture (Join-Path $root 'tests\captures\after')
+& $probe same-app
+& $probe close-confirmation (Join-Path $root 'tests\captures\after')
+& $probe saved-searches (Join-Path $root 'tests\captures\after')
 & $probe batch-actions
 & $probe filter-controls
 & $probe window-preview
@@ -36,8 +39,15 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe desktops
 ```
 
-`search-ux` uses fixture titles and in-memory desktop assignments to test
-global ranking and window preferences. `batch-actions` injects a simulated
+`search-ux` checks word selection with the keyboard, title trimming and wrapping,
+relative desktop scopes, unknown desktop IDs and saved-filter compatibility.
+It also checks stale selection recovery, keyboard-only repairs, keyword clearing,
+minimized counts and monitor buttons using a simulated two-display layout.
+It uses fixture titles and in-memory desktop assignments to test
+global ranking, multi-term matches, expansion and window preferences.
+`same-app` needs an interactive desktop to activate its own fixture windows.
+`saved-searches` and `close-confirmation` exercise the picker and confirmation
+dialog with isolated settings. `batch-actions` injects a simulated
 move function, including failures and undo. `filter-controls` exercises the
 WPF picker and tags. `window-preview` requires an interactive desktop with
 DWM and checks thumbnail registration, cancellation and privacy mode.

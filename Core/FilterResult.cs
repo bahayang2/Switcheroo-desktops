@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -26,7 +26,8 @@ namespace Switcheroo.Core
     public class FilterResult<T> where T : IWindowText
     {
         public T AppWindow { get; set; }
-        public IList<MatchResult> WindowTitleMatchResults { get; set; }
-        public IList<MatchResult> ProcessTitleMatchResults { get; set; }
+        public IList<StringPart> TitleParts { get; set; }
+        public IList<StringPart> ProcessParts { get; set; }
+        public IList<StringPart> AliasParts { get; set; }
     }
 }

@@ -60,8 +60,10 @@ namespace Switcheroo
         private List<AppWindowViewModel> _unfilteredWindowList;
         private readonly Dictionary<IntPtr, Guid?> _searchDesktopIds = new Dictionary<IntPtr, Guid?>();
         private readonly List<AppWindowViewModel> _rankedMatches = new();
+        private readonly Dictionary<(IntPtr Handle, int ProcessId), int> _queryRecency = new();
         private string _rankedQuery;
         private int _matchCount;
+        private int _resultLimit;
         private NotifyIcon _notifyIcon;
         private HotKey _hotkey;
 
@@ -120,6 +122,10 @@ namespace Switcheroo
             };
 
             RebuildDesktopColumns(_virtualDesktopManager.GetDesktops());
+            IsVisibleChanged += (_, _) =>
+            {
+                if (IsVisible) RefreshDesktopLocation();
+            };
 
             SetUpKeyBindings();
 
@@ -154,7 +160,7 @@ namespace Switcheroo
         private class DesktopColumn
         {
             public DesktopColumn(VirtualDesktop desktop, ObservableCollection<AppWindowViewModel> windows, PerformanceListBox listBox,
-                ColumnDefinition columnDefinition, DockPanel panel, Border header, Border headerIndicator)
+                ColumnDefinition columnDefinition, DockPanel panel, Border header, Border headerIndicator, TextBlock location)
             {
                 Desktop = desktop;
                 Windows = windows;
@@ -163,6 +169,7 @@ namespace Switcheroo
                 Panel = panel;
                 Header = header;
                 HeaderIndicator = headerIndicator;
+                Location = location;
             }
 
             public VirtualDesktop Desktop { get; private set; }
@@ -173,6 +180,7 @@ namespace Switcheroo
             public DockPanel Panel { get; private set; }
             public Border Header { get; }
             public Border HeaderIndicator { get; }
+            public TextBlock Location { get; }
         }
 
         /// =================================
@@ -231,19 +239,58 @@ namespace Switcheroo
             };
         }
 
+        public static readonly DependencyProperty ExpandTitlesProperty =
+            DependencyProperty.Register(nameof(ExpandTitles), typeof(bool), typeof(MainWindow));
+
+        public bool ExpandTitles
+        {
+            get => (bool)GetValue(ExpandTitlesProperty);
+            set => SetValue(ExpandTitlesProperty, value);
+        }
+
         protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var modifiers = Keyboard.Modifiers;
+            if (EmptySearchState.IsKeyboardFocusWithin && modifiers is ModifierKeys.None or ModifierKeys.Shift &&
+                key is >= Key.D0 and <= Key.Z or >= Key.NumPad0 and <= Key.Divide or
+                    >= Key.OemSemicolon and <= Key.OemBackslash or Key.ImeProcessed or Key.DeadCharProcessed)
+                Keyboard.Focus(tb);
             // Function-key commands remain reachable before releasing Alt in the Alt+Tab panel.
             bool panelFunctionKey = modifiers is ModifierKeys.None or ModifierKeys.Alt;
-            if (HandleFilterKey(key, modifiers))
+            if (key is Key.LeftCtrl or Key.RightCtrl && !e.IsRepeat)
+                ShowJumpHints(HasSearchQuery);
+            if (modifiers == ModifierKeys.Control && HasSearchQuery && !IsWindowActionOpen &&
+                key is >= Key.D0 and <= Key.D9 or >= Key.NumPad0 and <= Key.NumPad9)
+            {
                 e.Handled = true;
-            else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key is Key.Left or Key.Right)
+                if (!e.IsRepeat)
+                    JumpToRank(key >= Key.NumPad0 ? key - Key.NumPad0 : key - Key.D0);
+            }
+            else if (key == Key.L && modifiers == ModifierKeys.Control && !IsWindowActionOpen)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) EditKeywords(select: true);
+            }
+            else if (key == Key.Enter && modifiers == ModifierKeys.Control && !IsWindowActionOpen)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) BringSelectionHere();
+            }
+            else if (HandleFilterKey(key, modifiers))
+                e.Handled = true;
+            else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key is Key.Left or Key.Right &&
+                !(tb.IsKeyboardFocusWithin && tb.Text.Length > 0) &&
+                !FilterPopup.IsOpen && !HelpPopup.IsOpen && !IsWindowActionOpen)
             {
                 e.Handled = true;
                 if (!e.IsRepeat)
                     MoveSelectionToAdjacentDesktop(key == Key.Left ? -1 : 1);
+            }
+            else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsWindowActionOpen)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) LoadData(InitialFocus.NextItem);
             }
             else if ((key == Key.F1 && panelFunctionKey) || (key == Key.Escape && (HelpPopup.IsOpen || _helpEscape)))
             {
@@ -252,6 +299,11 @@ namespace Switcheroo
                     _helpEscape = true;
                 if (!e.IsRepeat && (key == Key.F1 || HelpPopup.IsOpen))
                     ToggleHelp();
+            }
+            else if (key == Key.F2 && panelFunctionKey && !IsWindowActionOpen)
+            {
+                if (!e.IsRepeat) ExpandTitles = !ExpandTitles;
+                e.Handled = true;
             }
             else if ((key == Key.F3 && panelFunctionKey) ||
                 (key == Key.S && modifiers == ModifierKeys.Alt && (!_openedByAltTab || !HasAltSearchAssignment)))
@@ -263,10 +315,19 @@ namespace Switcheroo
             {
                 e.Handled = OpenSelectedWindowActions();
             }
+            else if (key == Key.End && modifiers == ModifierKeys.Control && HasSearchQuery && _matchCount > _rankedMatches.Count)
+            {
+                e.Handled = true;
+                ShowRemaining_Click(this, e);
+            }
             else if (key == Key.Tab && HasSearchQuery && modifiers is ModifierKeys.None or ModifierKeys.Shift)
             {
                 e.Handled = true;
-                CycleSearchResult(modifiers == ModifierKeys.Shift ? -1 : 1);
+                int direction = modifiers == ModifierKeys.Shift ? -1 : 1;
+                if (_rankedMatches.Count == 0)
+                    CycleRepair(direction);
+                else
+                    CycleSearchResult(direction);
             }
             else if (GetAppShortcutSlot(key) is int slot)
             {
@@ -280,6 +341,8 @@ namespace Switcheroo
         protected override void OnPreviewKeyUp(System.Windows.Input.KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key is Key.LeftCtrl or Key.RightCtrl)
+                ShowJumpHints(false);
             if (key == Key.LeftAlt)
             {
                 AltTabDiagnosticWpfRelease(e.Handled);
@@ -318,6 +381,12 @@ namespace Switcheroo
         private bool FinishAltTab(bool ctrlDown, bool fromWpf = false)
         {
             AltTabDiagnosticSubmission(ctrlDown, fromWpf);
+            if (ctrlDown && _openedByAltTab && _altTabAutoSwitch && !_shortcutAttempted &&
+                !IsWindowActionOpen && _sameAppWindows == null)
+            {
+                FocusSearch();
+                return true;
+            }
             if (IsWindowActionOpen || (!_shortcutAttempted && (!_altTabAutoSwitch || ctrlDown)))
                 return false;
 
@@ -441,6 +510,7 @@ namespace Switcheroo
             _altTabHook = new AltTabHook();
             _altTabHook.Pressed += AltTabPressed;
             _altTabHook.Released += AltTabReleased;
+            SetUpSameAppHook();
             var foreground = new AccessibleEventListener
             {
                 MinimalEventType = AccessibleEventType.EVENT_SYSTEM_FOREGROUND,
@@ -630,6 +700,15 @@ namespace Switcheroo
                 var indicator = new Border { Width = 4, Height = 12, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 8, 0) };
                 DockPanel.SetDock(indicator, Dock.Left);
                 headerContents.Children.Add(indicator);
+                var location = new TextBlock
+                {
+                    Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                    FontSize = 12, FontWeight = FontWeights.SemiBold, Visibility = Visibility.Collapsed
+                };
+                location.SetResourceReference(TextBlock.TextProperty, "Ui.Here");
+                location.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+                DockPanel.SetDock(location, Dock.Right);
+                headerContents.Children.Add(location);
                 headerContents.Children.Add(new TextBlock
                 {
                     Text = desktop.Name,
@@ -657,7 +736,7 @@ namespace Switcheroo
                 listBox.ItemsSource = windows;
 
                 WireDesktopFilter(header, desktop);
-                _desktopColumns.Add(new DesktopColumn(desktop, windows, listBox, columnDefinition, panel, header, indicator));
+                _desktopColumns.Add(new DesktopColumn(desktop, windows, listBox, columnDefinition, panel, header, indicator, location));
                 _listBoxes.Add(listBox);
             }
 
@@ -713,6 +792,7 @@ namespace Switcheroo
             var activeDesktopId = GetActiveDesktopId();
 
             RebuildDesktopColumnsIfNeeded();
+            if (isReload) RefreshDesktopLocation();
 
             if (monitor == null)
             {
@@ -740,7 +820,7 @@ namespace Switcheroo
                 .Select((app, digit) => (app, digit)).Where(slot => slot.app != null)
                 .ToDictionary(slot => slot.app, slot => slot.digit, AppShortcuts.AppComparer);
             PruneWindowPreferences();
-            _unfilteredWindowList = new WindowFinder().GetWindows().Select(window =>
+            _unfilteredWindowList = (_sameAppWindows ?? new WindowFinder().GetWindows()).Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
                 vm.AppPinned = pinnedNames.Contains(vm.ProcessTitle?.Trim());
@@ -754,6 +834,7 @@ namespace Switcheroo
                 vm.ApplyHighlight(rule, false);
                 return vm;
             }).ToList();
+            PopulateWindowMonitors(monitor);
 
             long tFetch = sw.ElapsedMilliseconds;
 
@@ -826,8 +907,11 @@ namespace Switcheroo
                 tb.TextChanged -= TextChanged;
                 tb.Clear();
                 tb.TextChanged += TextChanged;
+                if (!isReload)
+                    _usedSavedSearch = false;
                 _rankedMatches.Clear();
                 _rankedQuery = null;
+                ShowRemainingButton.Visibility = Visibility.Collapsed;
 
                 if (tb.IsEnabled) tb.Focus();
             }
@@ -1236,11 +1320,49 @@ namespace Switcheroo
             }
 
             var selected = _visibleListBoxes[_activeColumnIndex].SelectedItems.Cast<AppWindowViewModel>().ToArray();
+            if (selected.Any(row => !row.IsOriginalWindowOpen))
+            {
+                RecoverSelection();
+                return;
+            }
             SwitchAndHide(() =>
             {
                 foreach (var win in selected)
-                    AltTabDiagnosticActivate(win.AppWindow, afterAltRelease || diagnoseAltRelease);
+                    if (win.IsOriginalWindowOpen)
+                        AltTabDiagnosticActivate(win.AppWindow, afterAltRelease || diagnoseAltRelease);
             }, afterAltRelease);
+        }
+
+        private void RecoverSelection()
+        {
+            // Enter makes the panel transparent before the key-up commits the selection.
+            Opacity = 1;
+            var list = _visibleListBoxes[_activeColumnIndex];
+            var selectedHandle = GetSelectedWindowHandle();
+            int index = HasSearchQuery ? _rankedMatches.FindIndex(row => row.HWnd == selectedHandle)
+                : list.SelectedIndex;
+            foreach (var stale in _unfilteredWindowList.Where(row => !row.IsOriginalWindowOpen).ToArray())
+                RemoveWindowFromAllLists(stale);
+            FocusSearch();
+            if (HasSearchQuery)
+            {
+                FilterList(tb.Text);
+                if (_rankedMatches.Count > 0)
+                    SelectSearchResult(_rankedMatches[Math.Clamp(index, 0, _rankedMatches.Count - 1)]);
+            }
+            else
+            {
+                ConfigureColumnLayout();
+                if (!list.HasItems)
+                    list = _visibleListBoxes.FirstOrDefault(box => box.HasItems);
+                if (list != null)
+                {
+                    list.SelectedIndex = Math.Clamp(index, 0, list.Items.Count - 1);
+                    SetActiveColumn(_listBoxes.IndexOf(list));
+                }
+                UpdateSearchPresentation();
+            }
+            ShowBatchStatus("Window unavailable. Press F5 to refresh.", 0, 0);
         }
 
         private void SwitchAndHide(Action activate, bool afterAltRelease)
@@ -1258,6 +1380,8 @@ namespace Switcheroo
 
         private void HideWindow(Action afterHide = null)
         {
+            _sameAppWindows = null;
+            ShowJumpHints(false);
             ClearBatchStatus();
             StopWindowPreview();
             FilterPopup.IsOpen = false;
@@ -1363,6 +1487,7 @@ namespace Switcheroo
             if (key == Key.P && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
             {
                  TitleFormatter.Anonymize = !TitleFormatter.Anonymize;
+                 ResetSavedSearchesForPrivacy();
                  UpdateWindowPreview();
                  TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
                  
@@ -1611,39 +1736,39 @@ namespace Switcheroo
         private void FilterList(string query)
         {
             var search = new WindowSearchQuery(query);
-            bool MatchesFilters(AppWindowViewModel row)
-            {
-                if (!search.HasDesktopFilter)
-                    return search.Matches(row, null, 0);
-                var desktop = GetSearchDesktop(row, out int number);
-                return search.Matches(row, desktop, number);
-            }
             bool edited = _rankedQuery != query;
-            var previous = GetSelectedWindowHandle();
-            _rankedQuery = query;
-            var recent = _recentForegroundWindows.Select((key, index) => (key, index))
-                .ToDictionary(pair => pair.key, pair => pair.index);
+            if (edited)
+            {
+                // Freeze tie-breakers for this query. Paging must not promote the last Tab selection.
+                _rankedQuery = query;
+                _queryRecency.Clear();
+                foreach (var key in _recentForegroundWindows)
+                    _queryRecency[key] = _queryRecency.Count;
+                if (_visibleListBoxes.ElementAtOrDefault(_activeColumnIndex)?.SelectedItem is AppWindowViewModel previous)
+                    _queryRecency.TryAdd((previous.HWnd, previous.OriginalProcessId), _queryRecency.Count);
+                _resultLimit = Settings.Default.MaximumResultCountEnabled
+                    ? Math.Max(1, Settings.Default.MaximumResultCount) : int.MaxValue;
+            }
             var context = new WindowFilterContext<AppWindowViewModel>
             {
-                RecentIndex = row => recent.GetValueOrDefault((row.HWnd, row.OriginalProcessId),
-                    row.HWnd == previous ? int.MaxValue - 1 : int.MaxValue),
-                Windows = search.HasFilters ? _unfilteredWindowList.Where(MatchesFilters) : _unfilteredWindowList,
+                RecentIndex = row => _queryRecency.GetValueOrDefault((row.HWnd, row.OriginalProcessId), int.MaxValue),
+                Windows = search.HasFilters ? _unfilteredWindowList.Where(row => MatchesFilters(search, row)) : _unfilteredWindowList,
                 ForegroundWindowProcessTitle = _foregroundWindow != null ? new AppWindow(_foregroundWindow.HWnd).ProcessTitle : string.Empty
             };
 
             var matches = new WindowFilterer().Filter(context, search.Text).ToList();
             _matchCount = matches.Count;
+            ShowJumpHints(false);
             _rankedMatches.Clear();
-            IEnumerable<FilterResult<AppWindowViewModel>> filterResultsEnumerable = matches;
-
-            if (Settings.Default.MaximumResultCountEnabled)
-            {
-                filterResultsEnumerable = filterResultsEnumerable.Take(Settings.Default.MaximumResultCount);
-            }
+            int remaining = _matchCount - _resultLimit;
+            ShowRemainingButton.Visibility = remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (remaining > 0)
+                ShowRemainingButton.Content = string.Format(UiStrings.Get("Show {0} more · Ctrl+End"), remaining);
 
             var desktopResults = _desktopColumns.ToDictionary(c => c.Desktop.Id, c => new List<AppWindowViewModel>());
             var unmatchedWindows = new List<AppWindowViewModel>();
-            foreach (var filterResult in filterResultsEnumerable)
+            var highlighter = new XamlHighlighter();
+            foreach (var filterResult in matches.Take(_resultLimit))
             {
                 _rankedMatches.Add(filterResult.AppWindow);
                 if (TitleFormatter.Anonymize)
@@ -1652,9 +1777,12 @@ namespace Switcheroo
                 }
                 else
                 {
-                    filterResult.AppWindow.FormattedTitle = GetFormattedTitleFromBestResult(filterResult.WindowTitleMatchResults);
+                    IEnumerable<StringPart> parts = filterResult.TitleParts;
+                    if (filterResult.AppWindow.WindowAlias != null)
+                        parts = filterResult.AliasParts.Append(new StringPart(" — ")).Concat(parts);
+                    filterResult.AppWindow.SetSearchTitle(highlighter.Highlight(parts));
                 }
-                filterResult.AppWindow.FormattedProcessTitle = GetFormattedTitleFromBestResult(filterResult.ProcessTitleMatchResults);
+                filterResult.AppWindow.FormattedProcessTitle = highlighter.Highlight(filterResult.ProcessParts);
 
                 var handle = filterResult.AppWindow.HWnd;
                 if (!_searchDesktopIds.TryGetValue(handle, out var desktopId))
@@ -1679,6 +1807,8 @@ namespace Switcheroo
                 RebindDesktopRows(column, PresentDesktopRows(column, searching: true));
             }
 
+            if (Keyboard.Modifiers == ModifierKeys.Control)
+                ShowJumpHints(true);
             if (_rankedMatches.Count != 0 && (edited || GetSelectedWindowHandle() == IntPtr.Zero))
                 SelectSearchResult(_rankedMatches[0]);
             UpdateSearchPresentation();
@@ -1694,11 +1824,50 @@ namespace Switcheroo
             SetActiveColumn(_listBoxes.IndexOf(list));
         }
 
+        private void ShowJumpHints(bool show)
+        {
+            for (int i = 0; i < Math.Min(10, _rankedMatches.Count); i++)
+                _rankedMatches[i].SetJumpLabel(show ? $"Ctrl+{(i + 1) % 10}" : null);
+        }
+
+        private void JumpToRank(int digit)
+        {
+            int index = digit == 0 ? 9 : digit - 1;
+            if (index >= _rankedMatches.Count) return;
+            var row = _rankedMatches[index];
+            if (!row.IsOriginalWindowOpen)
+            {
+                RecoverSelection();
+                return;
+            }
+            ClearAppShortcut();
+            _altTabAutoSwitch = false;
+            SelectSearchResult(row);
+            SwitchAndHide(() => AltTabDiagnosticActivate(row.AppWindow, false), afterAltRelease: false);
+        }
+
+        private void ShowRemaining_Click(object sender, RoutedEventArgs e)
+        {
+            _resultLimit = int.MaxValue;
+            FilterList(tb.Text);
+            tb.Focus();
+        }
+
         private void CycleSearchResult(int direction)
         {
             if (_rankedMatches.Count == 0) return;
             var handle = GetSelectedWindowHandle();
             int index = _rankedMatches.FindIndex(row => row.HWnd == handle);
+            if (_matchCount > _rankedMatches.Count && (direction > 0 && index == _rankedMatches.Count - 1 ||
+                direction < 0 && index == 0))
+            {
+                _resultLimit = direction < 0 ? int.MaxValue :
+                    (int)Math.Min(_matchCount, (long)_resultLimit + Settings.Default.MaximumResultCount);
+                FilterList(tb.Text);
+                if (_rankedMatches.Count == 0) return;
+                index = _rankedMatches.FindIndex(row => row.HWnd == handle);
+                if (index < 0) return;
+            }
             SelectSearchResult(_rankedMatches[(index + direction + _rankedMatches.Count) % _rankedMatches.Count]);
         }
 
@@ -1715,12 +1884,6 @@ namespace Switcheroo
             }
             else
                 tb.ClearValue(MarginProperty);
-        }
-
-        private static string GetFormattedTitleFromBestResult(IList<MatchResult> matchResults)
-        {
-            var bestResult = matchResults.FirstOrDefault(r => r.Matched) ?? matchResults.First();
-            return new XamlHighlighter().Highlight(bestResult.StringParts);
         }
 
         private void OnEnterPressed(object sender, ExecutedRoutedEventArgs e)
@@ -1796,7 +1959,7 @@ namespace Switcheroo
                 }
 
                 if (win != null)
-                    await CloseWindowsAsync(new[] { win }, abortOnFailure: false);
+                await RequestCloseAsync(new[] { win });
 
                 e.Handled = true; // Prevent selecting the item under cursor
             }
@@ -1817,17 +1980,14 @@ namespace Switcheroo
             }
 
             var windowsToClose = currentListBox.SelectedItems.Cast<AppWindowViewModel>().ToArray();
-            if (windowsToClose.Length > 1)
-                await CloseSelectionAsync(windowsToClose);
-            else
-                await CloseWindowsAsync(windowsToClose, abortOnFailure: false);
+            await RequestCloseAsync(windowsToClose);
             e.Handled = true;
         }
 
         /// <summary>
         /// Event handler for the CloseColumn command (e.g., Alt+Shift+W).
         /// Closes all windows in the active desktop column.
-        /// This is a sequential operation that will stop if any window fails to close.
+        /// Always confirm this operation, even for a column with a single row.
         /// </summary>
         private async void CloseColumn(object sender, ExecutedRoutedEventArgs e)
         {
@@ -1835,7 +1995,7 @@ namespace Switcheroo
             if (currentListBox.Items.Count > 0)
             {
                 var windowsToClose = currentListBox.Items.Cast<AppWindowViewModel>().ToList();
-                await CloseWindowsAsync(windowsToClose, abortOnFailure: true);
+                await RequestCloseAsync(windowsToClose, wholeColumn: true);
             }
             e.Handled = true;
         }
@@ -1889,8 +2049,8 @@ namespace Switcheroo
 
             if (_visibleListBoxes.Count == 0) { HideWindow(); return; } // Safeguard
 
-            // Take() may have hidden additional matches. Refill before restoring the row index.
-            if (HasSearchQuery && Settings.Default.MaximumResultCountEnabled)
+            // The rank counter, Tab order and Ctrl shortcuts also depend on uncapped results.
+            if (HasSearchQuery)
                 FilterList(tb.Text);
 
             int newActiveVisibleIndex = _visibleListBoxes.IndexOf(activeList);
@@ -1984,6 +2144,7 @@ namespace Switcheroo
                     column.Windows.Remove(window);
             }
             _unfilteredWindowList.Remove(window);
+            _sameAppWindows?.Remove(window.AppWindow);
             _searchDesktopIds.Remove(window.HWnd);
             return true;
         }
@@ -2044,12 +2205,12 @@ namespace Switcheroo
             }
         }
 
-        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement ||
+        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement || _editingSavedSearch ||
             HelpPopup.IsOpen || FilterPopup.IsOpen;
 
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {
-            if (_confirmingShortcutReplacement)
+            if (_confirmingShortcutReplacement || _editingSavedSearch)
                 return;
             if (_rowContextMenu == null)
                 HideWindow();
@@ -2266,11 +2427,11 @@ namespace Switcheroo
             }
         }
 
-        private async void ContextMenu_Close(object sender, RoutedEventArgs e)
+        private void ContextMenu_Close(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as System.Windows.Controls.MenuItem;
             if (menuItem?.DataContext is AppWindowViewModel window)
-                await CloseWindowsAsync(new[] { window }, abortOnFailure: false);
+                AfterRowMenu(async () => await RequestCloseAsync(new[] { window }));
         }
 
         private void ContextMenu_PinUnpin(object sender, RoutedEventArgs e)

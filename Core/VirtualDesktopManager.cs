@@ -43,6 +43,23 @@ namespace Switcheroo.Core
             }
         }
 
+        public Guid? GetCurrentDesktopId(IntPtr anchor)
+        {
+            // A panel left behind by a desktop switch is no longer a valid anchor.
+            try
+            {
+                var id = GetWindowDesktopId(anchor);
+                if (!id.HasValue || id == Guid.Empty)
+                    return null;
+                _virtualDesktopManager.IsWindowOnCurrentVirtualDesktop(anchor, out bool current);
+                return current ? id : null;
+            }
+            catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or InvalidCastException or System.Security.SecurityException)
+            {
+                return null;
+            }
+        }
+
         public bool TryMoveWindowToDesktop(IntPtr hWnd, Guid desktopId, out string failureReason)
         {
             if (desktopId == Guid.Empty)

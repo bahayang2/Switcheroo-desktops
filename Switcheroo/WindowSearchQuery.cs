@@ -12,7 +12,11 @@ namespace Switcheroo
         private static readonly Regex Tokens = new(@"(?:[^\s""]|""[^""]*"")+|\S+", RegexOptions.NonBacktracking);
         private readonly List<string> _apps = new();
         private readonly List<string> _desktops = new();
+        private bool _here, _elsewhere;
+        internal bool RelativeDesktop => _here || _elsewhere;
+        private readonly List<string> _monitors = new();
         private bool _pinnedOnly;
+        private bool _minimizedOnly, _restoredOnly;
         internal readonly record struct Filter(int Start, string Token, string Kind);
         internal List<Filter> Filters { get; } = new();
 
@@ -46,8 +50,15 @@ namespace Switcheroo
                 switch (kind)
                 {
                     case "app": _apps.Add(operand); break;
-                    case "desktop": _desktops.Add(operand); break;
+                    case "desktop":
+                        if (value.Equals("desktop:current", StringComparison.OrdinalIgnoreCase)) _here = true;
+                        else if (value.Equals("desktop:other", StringComparison.OrdinalIgnoreCase)) _elsewhere = true;
+                        else _desktops.Add(operand);
+                        break;
+                    case "monitor": _monitors.Add(operand); break;
                     case "is" when operand.Equals("pinned", StringComparison.OrdinalIgnoreCase): _pinnedOnly = true; break;
+                    case "is" when operand.Equals("minimized", StringComparison.OrdinalIgnoreCase): _minimizedOnly = true; break;
+                    case "is" when operand.Equals("restored", StringComparison.OrdinalIgnoreCase): _restoredOnly = true; break;
                     default: terms.Add(value); continue;
                 }
                 Filters.Add(new Filter(token.Index, value, kind));
@@ -57,12 +68,12 @@ namespace Switcheroo
         }
 
         internal string Text { get; }
-        internal bool HasFilters => _apps.Count != 0 || _desktops.Count != 0 || _pinnedOnly;
-        internal bool HasDesktopFilter => _desktops.Count != 0;
+        internal bool HasFilters => Filters.Count != 0;
+        internal bool HasDesktopFilter => RelativeDesktop || _desktops.Count != 0;
 
         // Include an unfinished quoted name while editing, without changing how searches parse it.
         private static readonly Regex Completion = new(
-            @"(?:^|\s)(?<kind>app|desktop):(?<value>""[^""]*|[^\s""]*)\z",
+            @"(?:^|\s)(?<kind>app|desktop|monitor|is):(?<value>""[^""]*|[^\s""]*)\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 
         internal static Filter? CompletionAt(string query, int caret)
@@ -93,10 +104,25 @@ namespace Switcheroo
             return before + after;
         }
 
-        internal bool Matches(AppWindowViewModel row, VirtualDesktop desktop, int displayNumber)
+        internal bool Matches(AppWindowViewModel row, VirtualDesktop desktop, int displayNumber, Guid? currentDesktop = null)
         {
+            if (RelativeDesktop && (currentDesktop == null || desktop == null || desktop.Id == Guid.Empty ||
+                (_here && desktop.Id != currentDesktop) || (_elsewhere && desktop.Id == currentDesktop)))
+                return false;
             if (_pinnedOnly && !row.IsPinned)
                 return false;
+            if ((_minimizedOnly && !row.IsMinimized) || (_restoredOnly && row.IsMinimized))
+                return false;
+            foreach (var term in _monitors)
+            {
+                if (row.Monitor is not { } monitor)
+                    return false;
+                bool matches = term.Equals("current", StringComparison.OrdinalIgnoreCase) ? monitor.IsCurrent
+                    : term.Equals("primary", StringComparison.OrdinalIgnoreCase) ? monitor.IsPrimary
+                    : int.TryParse(term, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+                        && number == monitor.Number;
+                if (!matches) return false;
+            }
             if (_apps.Count != 0)
             {
                 var app = row.AppKey ?? row.ProcessTitle;

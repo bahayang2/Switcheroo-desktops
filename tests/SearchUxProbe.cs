@@ -7,6 +7,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using ManagedWinapi;
+using ManagedWinapi.Windows;
+using Keys = System.Windows.Forms.Keys;
 using Switcheroo;
 using Switcheroo.Core;
 
@@ -18,6 +21,7 @@ internal static class SearchUxProbe
         try
         {
             Theme.Apply();
+            SmartTitleProbe.Run();
             ProbeProgram.Settings["WindowPreviewEnabled"] = false;
             var panel = new MainWindow { ShowActivated = false };
             app.MainWindow = panel;
@@ -26,6 +30,7 @@ internal static class SearchUxProbe
                 .Select(title => new Window { Title = title, Width = 240, Height = 100,
                     Content = new TextBlock { Text = title }, ShowActivated = false }).ToArray();
             foreach (var window in fixtures) window.Show();
+            fixtures[1].WindowState = WindowState.Minimized;
             ProbeProgram.ShowPanel(panel, activate: false);
             var search = (TextBox)panel.FindName("tb");
             foreach (var theme in new[] { "Light", "Dark" })
@@ -65,6 +70,73 @@ internal static class SearchUxProbe
                 ids[handles[i]] = desks[(i + 1) % 2].Id;
             Call("ConfigureColumnLayout");
             Call("SetActiveColumn", 0, Type.Missing, false);
+            var currentDesktop = typeof(MainWindow).GetField("_currentDesktopId", hidden);
+            currentDesktop.SetValue(panel, desks[0].Id);
+            var monitorType = typeof(MainWindow).Assembly.GetType("Switcheroo.WindowMonitor", true);
+            var layout = (Array)monitorType.GetMethod("NumberScreens", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { new[] { (new System.Drawing.Rectangle(0, 0, 1920, 1080), true),
+                    (new System.Drawing.Rectangle(1920, 0, 1440, 900), false) }, null });
+            var assign = typeof(AppWindowViewModel).GetMethod("SetMonitor", hidden);
+            foreach (var row in ranked)
+                assign.Invoke(row, new object[] { layout.GetValue(row.HWnd == handles[1] ? 1 : 0), true });
+            search.Text = term + " desktop:current monitor:primary";
+            Button Badge(string number)
+            {
+                panel.UpdateLayout();
+                return AppShortcutProbe.Visuals<Button>(panel).First(b => b.Name == "MonitorFilterButton" &&
+                    b.IsVisible && b.DataContext is AppWindowViewModel row && row.MonitorLabel == number);
+            }
+            var firstBadge = Badge("1");
+            Check(firstBadge.ToolTip.ToString().Contains("1920") &&
+                (bool)typeof(MainWindow).GetMethod("IsAppGroupToggle", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { firstBadge.Content }),
+                "monitor badge identifies its screen and suppresses row activation");
+            firstBadge.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text.Trim() == term + " desktop:current monitor:1" && ranked.Count == 1 && panel.IsVisible,
+                "badge replaces the monitor without switching windows");
+            Badge("1").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text.Trim() == term + " desktop:current" && ranked.Count == 2,
+                "repeated badge removes just the monitor");
+            Check(Badge("2").ToolTip.ToString().Contains("1440"), "secondary display tooltip uses its own resolution");
+            ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "monitor-badges.png"));
+            void Scope(string name) => ((System.Windows.Controls.Primitives.ToggleButton)panel.FindName(name))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            search.Text = term + " desktop:2";
+            Scope("ScopeHere");
+            Check(search.Text.Trim() == term + " desktop:current" && ranked.Count == 2 &&
+                ranked.All(row => ids[row.HWnd] == desks[0].Id), "current scope replaces a fixed desktop without dropping text");
+            Scope("ScopeOther");
+            Check(ranked.Count == 2 && ranked.All(row => ids[row.HWnd] == desks[1].Id),
+                "other scope is independent of active column");
+            currentDesktop.SetValue(panel, desks[1].Id);
+            Call("FilterList", search.Text);
+            Check(ranked.Count == 2 && ranked.All(row => ids[row.HWnd] == desks[0].Id),
+                "same query follows a different desktop");
+            ids[handles[1]] = null;
+            Call("FilterList", search.Text);
+            Check(ranked.Count == 1, "other excludes a window with no desktop ID");
+            ids[handles[1]] = desks[0].Id;
+            currentDesktop.SetValue(panel, null);
+            Call("FilterList", search.Text);
+            Check(ranked.Count == 0 && ((TextBlock)panel.FindName("ScopeUnavailable")).IsVisible,
+                "unknown current desktop explains why no relative matches are offered");
+            currentDesktop.SetValue(panel, desks[0].Id);
+            Scope("ScopeAll");
+            Check(search.Text.Trim() == term && ranked.Count == 4, "all desktops keeps ordinary search terms");
+            var savedType = typeof(MainWindow).Assembly.GetType("Switcheroo.SavedSearch", true);
+            object Save(string query, params VirtualDesktop[] desktops) =>
+                savedType.GetMethod("Create", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, new object[] { "relative", query, desktops.ToList() });
+            string Resolve(object saved, params VirtualDesktop[] desktops) =>
+                (string)savedType.GetMethod("Resolve", hidden).Invoke(saved, new object[] { desktops.ToList() });
+            var savedScope = Save("desktop:current desktop:2", desks);
+            Check(Resolve(savedScope, desks.Reverse().ToArray()) == "desktop:current desktop:1",
+                "saved relative filters follow the panel while fixed filters follow IDs");
+            var reserved = new VirtualDesktop(Guid.NewGuid(), "Current");
+            var legacy = Activator.CreateInstance(savedType, "legacy", "desktop:current", new[] { reserved.Id });
+            Check(Resolve(Save("desktop:\"Current\"", reserved), reserved) == "desktop:\"Current\"" &&
+                Resolve(legacy, reserved) == "desktop:1",
+                "quoted and legacy desktops named Current stay literal");
             search.Text = term;
             Check(ranked.Select(row => row.HWnd).SequenceEqual(handles) && Selected() == handles[0],
                 "exact, prefix, contains, fuzzy ranking selects the other desktop");
@@ -82,10 +154,87 @@ internal static class SearchUxProbe
             Check(Selected() == handles[1], "the most recently used prefix wins a tie");
             search.Text = term;
             Check(Selected() == handles[0], "editing restores the best match");
+            search.Text = "notes probes " + term;
+            Check(ranked.Count == 1 && Selected() == handles[1] &&
+                ranked[0].FormattedTitle == "<Bold>LedgerDemo</Bold> <Bold>notes</Bold>" &&
+                ranked[0].FormattedProcessTitle.Contains("<Bold>Probes</Bold>"),
+                "unordered terms match across title and process with separate highlights");
+            search.Text = "app:Switcheroo \"LedgerDemo\" -notes";
+            Check(ranked.Count == 2 && ranked.All(row => row.HWnd == handles[0] || row.HWnd == handles[2]),
+                "quoted literal, structured filter and excluded word compose");
+            search.Text = "Switcheroo.\"Ledger Demo\"";
+            Check(ranked.Count == 1 && Selected() == handles[3], "process.title scopes a quoted phrase");
+            ProbeProgram.Settings["MaximumResultCountEnabled"] = true;
+            ProbeProgram.Settings["MaximumResultCount"] = 2;
+            search.Text = term;
+            var more = (Button)panel.FindName("ShowRemainingButton");
+            Check(more.IsVisible && ranked.Count == 2, "first page and expansion action are visible");
+            Call("ShowJumpHints", true);
+            Check(ranked[0].ShortcutLabel == "Ctrl+1" && ranked[1].ShortcutLabel == "Ctrl+2",
+                "jump labels use the displayed global ranks");
+            panel.UpdateLayout();
+            ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "limited.png"));
+            Call("ShowJumpHints", false);
+            Check(ranked.All(row => row.ShortcutLabel == null), "releasing Ctrl removes jump hints");
+            Call("ShowFilterChoices", (object)null);
+            var choices = ((ListBox)panel.FindName("FilterChoices")).Items.Cast<object>().ToArray();
+            int CountFor(string token)
+            {
+                var option = choices.Single(item => (string)item.GetType().GetProperty("Token").GetValue(item) == token);
+                return (int)option.GetType().GetProperty("Count").GetValue(option);
+            }
+            Check(CountFor("desktop:1") == 2 && CountFor("desktop:2") == 2,
+                "candidate counts include the full text matches before the display cap");
+            Check(CountFor("desktop:current") == 2 && CountFor("desktop:other") == 2,
+                "dynamic desktop suggestions include counts before the cap");
+            Check(CountFor("is:minimized") == 1 && CountFor("is:restored") == 3,
+                "minimized counts include the full result set before pagination");
+            ((System.Windows.Controls.Primitives.Popup)panel.FindName("FilterPopup")).IsOpen = false;
+            Call("CycleSearchResult", 1);
+            Call("CycleSearchResult", 1);
+            Check(Selected() == handles[2] && ranked.Count == 4 && !more.IsVisible, "Tab crosses the page boundary");
+            search.Text = "Ledger";
+            var before = Selected();
+            Check(ranked.Count == 2, "editing resets expansion");
+            more.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(ranked.Count == 4 && Selected() == before, "expand all retains the selected window");
+            search.Text = term;
+            Call("CycleSearchResult", -1);
+            Check(Selected() == handles[3], "reverse Tab reaches the last hidden result");
+            recent.Clear();
+            search.Text = "app:Switcheroo \"edger\"";
+            var firstPage = ranked.Select(row => row.HWnd).ToArray();
+            Check(firstPage.Length == 2, "tied results fill the first page");
+            Call("CycleSearchResult", 1);
+            Call("CycleSearchResult", 1);
+            Check(ranked.Count == 4 && ranked.Take(2).Select(row => row.HWnd).SequenceEqual(firstPage) &&
+                !firstPage.Contains(Selected()) && Selected() == ranked[2].HWnd,
+                "Tab keeps the first page stable and reaches a new tied result");
+            search.Text = "app:Switcheroo " + term + " desktop:98765";
+            var repairs = (StackPanel)panel.FindName("FilterRepairs");
+            panel.UpdateLayout();
+            Check(repairs.Children.Count == 1 && repairs.IsVisible, "only actionable filter repairs are offered");
+            ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "repair.png"));
+            ((Button)repairs.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text.Trim() == "app:Switcheroo " + term && ranked.Count == 2 && (int)Field("_matchCount") == 4,
+                "repair keeps unrelated terms, restores matches and respects display cap");
+            ProbeProgram.Settings["MaximumResultCountEnabled"] = false;
+            search.Text = term;
             var preference = ranked.Single(row => row.HWnd == handles[2]);
+            search.Text = term + " app:Switcheroo is:minimized desktop:current";
+            Check(ranked.Count == 1 && Selected() == handles[1] && fixtures[1].WindowState == WindowState.Minimized,
+                "minimized filter combines with desktop and process without restoring the window");
+            fixtures[1].WindowState = WindowState.Normal;
+            search.Clear();
+            search.Text = term + " is:restored";
+            Check(ranked.Count == 4 && ranked.All(row => !row.IsMinimized), "refresh recognizes restored windows");
+            preference = ranked.Single(row => row.HWnd == handles[2]);
             Call("SetWindowPreference", preference, true, "WorkBudget", 7);
             fixtures[2].Title = "Title changed";
             search.Clear();
+            search.Text = "changed workbudget";
+            Check(ranked.Count == 1 && ranked[0].FormattedTitle == "<Bold>WorkBudget</Bold> — Title <Bold>changed</Bold>",
+                "alias and title are both searchable and highlighted");
             search.Text = "is:pinned WorkBudget";
             Check(ranked.Count == 1 && Selected() == handles[2] && ranked[0].ShortcutLabel == "Alt+7" &&
                 ranked[0].FormattedTitle.Contains("Title changed"), "a pin, alias and shortcut survive a title change and reload");
@@ -93,10 +242,121 @@ internal static class SearchUxProbe
             Call("FilterList", search.Text);
             Check(ranked.Count == 0, "anonymous mode excludes alias searches");
             TitleFormatter.Anonymize = false;
+            search.Text = "app:Switcheroo";
+            Call("SelectSearchResult", ranked.Single(row => row.HWnd == handles[2]));
             fixtures[2].Close();
+            panel.Opacity = 0;
+            Call("Switch", false, false);
+            Check(panel.IsVisible && panel.Opacity == 1 && search.Text == "app:Switcheroo" && Selected() != IntPtr.Zero &&
+                ranked.All(row => row.HWnd != handles[2]), "stale Enter restores the panel, query and next valid selection");
             search.Clear();
             Check(!(bool)Call("HasWindowShortcut", 7) && ((System.Collections.IDictionary)Field("_windowPreferences")).Count == 0,
                 "closed windows release temporary preferences");
+            fixtures[0].Title = "README.md - github.com - v9.3.1.14";
+            fixtures[1].Title = "Switcheroo.notes";
+            fixtures[3].Title = "notes";
+            search.Text = "fresh";
+            search.Clear();
+            foreach (var text in new[] { "README.md", "app:Switcheroo README.md", "github.com", "v9.3.1.14", "README.md -draft" })
+            {
+                search.Text = text;
+                Check(ranked.Any(row => row.HWnd == handles[0]), $"literal dotted search: {text}");
+            }
+            search.Text = "Switcheroo.notes";
+            Check(Selected() == handles[1] && ranked.Count(row => row.HWnd == handles[1]) == 1 &&
+                ranked.Any(row => row.HWnd == handles[3]), "literal first, process.title retained, no duplicate");
+            search.Text = "Switcheroo.notes -SwitcherooUnknown";
+            var stale = ranked.FindIndex(row => row.HWnd == handles[3]);
+            Check(stale >= 0 && stale < 10, "owned fixture has a jump position");
+            fixtures[3].Close();
+            Call("JumpToRank", stale + 1);
+            Check(panel.IsVisible && ranked.All(row => row.HWnd != handles[3]), "stale jump never activates a replacement");
+            search.Text = "README.md";
+            Check(Selected() == handles[0], "jump target is a fixture");
+            var panelHandle = new WindowInteropHelper(panel).Handle;
+            AppShortcutProbe.ActivateFixture(panel, panelHandle);
+            search.Focus();
+            Check(SystemWindow.ForegroundWindow.HWnd == panelHandle && search.IsKeyboardFocused &&
+                System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.None,
+                "only the owned panel receives the jump chord");
+            var control = new KeyboardKey(Keys.LControlKey);
+            var shift = new KeyboardKey(Keys.LShiftKey);
+            void Press(Keys key, bool reverse = false)
+            {
+                Check(SystemWindow.ForegroundWindow.HWnd == panelHandle, $"panel owns {key}");
+                var stroke = new KeyboardKey(key);
+                if (reverse) shift.Press();
+                try { stroke.Press(); stroke.Release(); }
+                finally { if (reverse) shift.Release(); }
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            search.Text = "README.md desktop:98765";
+            search.CaretIndex = search.Text.Length;
+            var emptyClear = (Button)panel.FindName("EmptyClearButton");
+            Press(Keys.Tab, reverse: true);
+            Check(emptyClear.IsKeyboardFocused, "reverse Tab starts on clear search");
+            Press(Keys.Tab);
+            Check(repairs.IsKeyboardFocusWithin, "Tab wraps to the first repair");
+            ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "repair-focus.png"));
+            Press(Keys.Enter);
+            Check(search.IsKeyboardFocused && search.Text.Trim() == "README.md" && Selected() == handles[0],
+                "Enter applies a keyboard repair without switching");
+            Press(Keys.Tab);
+            Check(search.IsKeyboardFocused && Selected() == handles[0], "Tab returns to the ranked results");
+            search.Text = "NoMatchingFixture12345";
+            search.CaretIndex = search.Text.Length;
+            Press(Keys.Tab);
+            Check(emptyClear.IsKeyboardFocused, "zero results without repair offer clear search");
+            Press(Keys.X);
+            Check(search.IsKeyboardFocused && search.Text.Equals("NoMatchingFixture12345x", StringComparison.OrdinalIgnoreCase),
+                "typing from an empty action returns to the query without losing the first character");
+            Press(Keys.Tab);
+            Press(Keys.Enter);
+            Check(search.IsKeyboardFocused && search.Text == "", "keyboard clear restores the full list");
+            search.Text = "file app:\"Two Words\" -draft desktop:current \"more text\"";
+            var selectKey = new KeyboardKey(Keys.L);
+            control.Press();
+            try { selectKey.Press(); selectKey.Release(); }
+            finally { control.Release(); }
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(search.SelectedText == "file -draft \"more text\"", "Ctrl+L selects only interleaved keywords");
+            search.SelectedText = "新搜尋";
+            Check(search.Text == "app:\"Two Words\" desktop:current 新搜尋", "replacement keeps both filters");
+            ((Button)panel.FindName("ClearSearchButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text == "app:\"Two Words\" desktop:current " && search.IsKeyboardFocused,
+                "clearing keywords keeps quoted filters and focus");
+            panel.UpdateLayout();
+            ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "clear-keywords.png"));
+            ((Button)panel.FindName("ClearAllFilters")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text == "" && search.IsKeyboardFocused, "clear all resets the search");
+            search.Text = "README.md";
+            var left = new KeyboardKey(Keys.Left);
+            search.Text = "README.md project";
+            search.CaretIndex = search.Text.Length;
+            control.Press();
+            try
+            {
+                shift.Press();
+                try { left.Press(); left.Release(); }
+                finally { shift.Release(); }
+            }
+            finally { control.Release(); }
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(search.SelectedText == "project", "Ctrl+Shift+Left selects a word in the search box");
+            search.Text = "README.md";
+            Check(Selected() == handles[0] && SystemWindow.ForegroundWindow.HWnd == panelHandle,
+                "word selection leaves the search panel active");
+            var digit = new KeyboardKey(Keys.D1);
+            control.Press();
+            try
+            {
+                digit.Press();
+                digit.Release();
+            }
+            finally { control.Release(); }
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(!panel.IsVisible, "quick jump dismisses the search panel");
+            Check(SystemWindow.ForegroundWindow.HWnd == handles[0], "Ctrl+1 activates the matching fixture");
             return 0;
         }
         finally { app.Shutdown(); }

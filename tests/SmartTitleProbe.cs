@@ -1,0 +1,93 @@
+using System;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Switcheroo;
+using Switcheroo.Core;
+
+internal static class SmartTitleProbe
+{
+    internal static void Run()
+    {
+        const string title = "Quarterly report — accounts and reconciliation — draft version 2026.xlsx";
+        const string cluster = "e\u0301\U0001F469\u200D\U0001F4BB";
+        var anonymous = TitleFormatter.Anonymize;
+        var fixture = new Window { Title = title + " - Spreadsheet", ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            TitleFormatter.Anonymize = false;
+            var row = new AppWindowViewModel(new AppWindow(new WindowInteropHelper(fixture).EnsureHandle()));
+            var rows = new StackPanel();
+            var card = new Border { Child = rows, Padding = new Thickness(16), Background = Brushes.White };
+            SmartTitle Add(string markup)
+            {
+                var control = new SmartTitle
+                {
+                    Child = new TextBlock { FontSize = 14, Foreground = Brushes.Black },
+                    Markup = markup, DataContext = row, Margin = new Thickness(0, 5, 0, 5)
+                };
+                rows.Children.Add(control);
+                return control;
+            }
+            var normal = Add(title);
+            var search = Add("Archive of prior quarterly reports — <Bold>R&amp;D</Bold> — version history and detailed notes.xlsx");
+            var unicode = Add(string.Concat(Enumerable.Repeat(cluster, 40)));
+            void Layout(double width)
+            {
+                card.Measure(new Size(width, double.PositiveInfinity));
+                card.Arrange(new Rect(0, 0, width, card.DesiredSize.Height));
+                card.UpdateLayout();
+                foreach (SmartTitle control in rows.Children)
+                    Require(control.Child.DesiredSize.Width <= control.ActualWidth + 0.01, "Title exceeds available width.");
+            }
+
+            Layout(290);
+            string text = ((TextBlock)normal.Child).Text;
+            Require(text.StartsWith("Quarter") && text.Contains('…') && text.EndsWith(".xlsx"), "Expected both ends.");
+            var matched = (TextBlock)search.Child;
+            var visible = new TextRange(matched.ContentStart, matched.ContentEnd).Text;
+            Require(visible.StartsWith("…") && visible.EndsWith("…") &&
+                matched.Inlines.OfType<Bold>().Any(b => ((Run)b.Inlines.FirstInline).Text == "R&D"),
+                $"The decoded search match must remain visible and bold. Label: '{visible}', " +
+                $"bold: '{string.Join(",", matched.Inlines.OfType<Bold>().Select(b => ((Run)b.Inlines.FirstInline).Text))}'.");
+            var remainder = ((TextBlock)unicode.Child).Text.Replace(cluster, "").Replace("e\u0301", "")
+                .Replace("\U0001F469\u200D\U0001F4BB", "");
+            Require(remainder == "…", "Trimming split a grapheme cluster.");
+            Require(normal.FullTitle == fixture.Title, "The tooltip must include the original application suffix.");
+            ProcessHighlightsProbe.SaveImage(card,
+                @"C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild\tests\captures\after\smart-title.png");
+
+            var titleLabel = (TextBlock)normal.Child;
+            titleLabel.LineHeight = 17;
+            titleLabel.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            titleLabel.TextWrapping = TextWrapping.Wrap;
+            Layout(290);
+            Require(titleLabel.DesiredSize.Height > 18 && titleLabel.DesiredSize.Height <= 35 &&
+                titleLabel.Text.Length > text.Length, "Expanded title must use at most two lines and show more context.");
+            titleLabel.TextWrapping = TextWrapping.NoWrap;
+            Layout(1200);
+            Require(((TextBlock)normal.Child).Text == title, "Widening must restore the original title.");
+            search.DataContext = null;
+            search.Markup = "Recycled";
+            Layout(200);
+            Require(matched.Text == "Recycled" && !matched.Inlines.OfType<Bold>().Any() && search.FullTitle == null,
+                "Recycled rows must discard stale highlights and tooltip text.");
+            TitleFormatter.Anonymize = true;
+            Require(normal.FullTitle == null, "Anonymous windows must suppress the tooltip.");
+            Console.WriteLine("PASS: smart title widths, highlights, graphemes, recycling and tooltip privacy");
+        }
+        finally
+        {
+            TitleFormatter.Anonymize = anonymous;
+            fixture.Close();
+        }
+    }
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

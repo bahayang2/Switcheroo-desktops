@@ -1,0 +1,156 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Switcheroo;
+
+internal static class SavedSearchProbe
+{
+    internal static int Run(string captureDirectory = null)
+    {
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        try
+        {
+            var settings = ProbeProgram.Settings;
+            settings["SavedSearches"] = "invalid";
+            Theme.Apply();
+            var panel = new MainWindow();
+            app.MainWindow = panel;
+            ProbeProgram.ShowPanel(panel);
+            var search = (TextBox)panel.FindName("tb");
+            var popup = (Popup)panel.FindName("FilterPopup");
+            var choices = (ListBox)panel.FindName("FilterChoices");
+            var tags = (WrapPanel)panel.FindName("FilterTags");
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var handler = typeof(MainWindow).GetMethod("HandleFilterKey", hidden);
+            bool KeyHandled(Key key) => (bool)handler.Invoke(panel, new object[] { key, ModifierKeys.None });
+            void Idle() => panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            void Type(string text)
+            {
+                search.Text = text;
+                search.CaretIndex = text.Length;
+                Idle();
+            }
+            void Menu() => Click((Button)panel.FindName("AddFilterButton"));
+            string Label(int index)
+            {
+                var item = choices.Items[index];
+                return (string)item.GetType().GetProperty("Label").GetValue(item);
+            }
+            void Capture(FrameworkElement element, string name)
+            {
+                if (captureDirectory == null) return;
+                element.UpdateLayout();
+                ProcessHighlightsProbe.SaveImage(element, Path.Combine(captureDirectory, name + ".png"));
+            }
+            void Dialog(int index, Action<Window> edit)
+            {
+                choices.SelectedIndex = index;
+                bool opened = false;
+                panel.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    var dialog = app.Windows.OfType<SavedSearchWindow>().Single();
+                    opened = true;
+                    try { edit(dialog); }
+                    finally { if (dialog.IsVisible) dialog.Close(); }
+                }));
+                Check(KeyHandled(Key.Enter) && opened && panel.IsVisible, "Search dialog lost its owner");
+                Idle();
+            }
+
+            Menu();
+            Check(Label(0) == "is:pinned", "Default selection changed");
+            KeyHandled(Key.Escape);
+            Type("@");
+            Check(!popup.IsOpen, "Invalid settings produced a picker");
+            const string query = "report app:\"Two Words\" desktop:1 is:pinned";
+            Type(query);
+            Menu();
+            Dialog(1, dialog =>
+            {
+                Check(((TextBox)dialog.FindName("Query")).Text == query, "Save lost current query");
+                ((TextBox)dialog.FindName("SearchName")).Text = "Reports";
+                Click((Button)dialog.FindName("Save"));
+            });
+            settings.Reload();
+            string stored = (string)settings["SavedSearches"];
+            Check(stored.Contains("Reports"), "Explicit save did not persist");
+            Type("@por");
+            Check(popup.IsOpen && Label(0) == "@Reports", "Name matching failed");
+            Check(KeyHandled(Key.Escape) && search.Text == "@por", "Escape replaced the search");
+            Type("@");
+            Check(KeyHandled(Key.Down) && KeyHandled(Key.Up) && KeyHandled(Key.Enter) &&
+                search.Text == query && tags.Children.Count == 3 && !popup.IsOpen, "Keyboard apply lost filters");
+            Menu();
+            Idle();
+            Check(Label(3) == "@Reports", "Saved search missing from filter menu");
+            Capture((FrameworkElement)popup.Child, "saved-searches-popup");
+            Check((string)settings["SavedSearches"] == stored, "Typing or applying persisted a query");
+            KeyHandled(Key.Escape);
+            search.AppendText(" ");
+            TitleFormatter.Anonymize = true;
+            typeof(MainWindow).GetMethod("ResetSavedSearchesForPrivacy", hidden).Invoke(panel, null);
+            Check(search.Text == "" && tags.Children.Count == 0 && !search.CanUndo && !search.CanRedo,
+                "Edited saved query or undo history remained available in private mode");
+            TitleFormatter.Anonymize = false;
+            Type("fixture");
+            Menu();
+            Dialog(2, dialog =>
+            {
+                    Capture(dialog, "saved-searches-manager");
+                ((TextBox)dialog.FindName("SearchName")).Text = "Pinned";
+                ((TextBox)dialog.FindName("Query")).Text = "is:pinned";
+                Click((Button)dialog.FindName("Save"));
+            });
+            settings.Reload();
+            Menu();
+            Check(Label(3) == "@Pinned", "Rename did not persist");
+            choices.SelectedIndex = 3;
+            Check(KeyHandled(Key.Enter) && search.Text == "is:pinned", "Edited query did not apply");
+            TitleFormatter.Anonymize = true;
+            typeof(MainWindow).GetMethod("ResetSavedSearchesForPrivacy", hidden).Invoke(panel, null);
+            Check(search.Text == "", "Applied query remained visible in private mode");
+            Type("@");
+            Check(!popup.IsOpen, "Private mode exposed picker");
+            Menu();
+            Check(Label(1).StartsWith("desktop:"), "Private mode exposed saved commands");
+            KeyHandled(Key.Escape);
+            TitleFormatter.Anonymize = false;
+            Type("fixture");
+            Menu();
+            Dialog(2, dialog =>
+            {
+                var delete = (Button)dialog.FindName("Delete");
+                Click(delete);
+                Check(dialog.IsVisible, "Delete skipped confirmation");
+                Click(delete);
+            });
+            settings.Reload();
+            Check((string)settings["SavedSearches"] == "[]", "Delete did not persist");
+            settings["SavedSearches"] = "[{\"Name\":\"Lost\",\"Query\":\"desktop:1\",\"DesktopIds\":[\"" +
+                Guid.NewGuid() + "\"]}]";
+            Type("@Lost");
+            Dialog(0, dialog => Check(!string.IsNullOrEmpty(((TextBlock)dialog.FindName("Status")).Text),
+                "Missing desktop did not offer repair"));
+            Check(search.Text == "@Lost", "Deleted desktop applied to its replacement");
+            Console.WriteLine("PASS: explicit saved searches, picker, management, privacy and deleted desktop");
+            return 0;
+        }
+        finally
+        {
+            TitleFormatter.Anonymize = false;
+            app.Shutdown();
+        }
+    }
+
+    private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
+    private static void Check(bool condition, string message)
+    {
+        if (!condition) throw new InvalidOperationException(message);
+    }
+}

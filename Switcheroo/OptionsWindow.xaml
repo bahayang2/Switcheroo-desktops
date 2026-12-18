@@ -116,6 +116,16 @@
                                          GotFocus="HotkeyPreview_OnGotFocus" LostFocus="HotkeyPreview_OnLostFocus"/>
                                 <TextBlock Style="{StaticResource OptionsHelp}" Margin="20,0,0,8"
                                            Text="{DynamicResource Ui.PressShortcutInBox}"/>
+                        <DockPanel Margin="0,0,0,6">
+                            <ComboBox x:Name="SameAppKeyPicker" DockPanel.Dock="Right" Width="144" MinHeight="28"
+                                      MaxDropDownHeight="240" Margin="6,0,0,0"
+                                      IsEnabled="{Binding IsChecked, ElementName=SameAppCheckBox}"
+                                      DisplayMemberPath="Label" SelectedValuePath="Code"
+                                      AutomationProperties.Name="{Binding Content, ElementName=SameAppCheckBox}"/>
+                            <CheckBox x:Name="SameAppCheckBox" ContentTemplate="{StaticResource OptionsWrappingLabel}"
+                                      VerticalAlignment="Center" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="SameAppHelp" Style="{StaticResource OptionsHelp}" Margin="20,0,0,6"/>
                                 <CheckBox x:Name="AltTabCheckBox" Content="{DynamicResource Ui.ReplaceAltTab}" ContentTemplate="{StaticResource OptionsWrappingLabel}"
                                           FocusVisualStyle="{StaticResource OptionsFocusVisual}"
                                           Checked="AltTabCheckBox_OnChecked" Unchecked="AltTabCheckBox_OnUnchecked"/>

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Switcheroo - The incremental-search task switcher for Windows.
  * https://github.com/coezbek/switcheroo
  * Copyright 2009, 2010 James Sulak
@@ -19,10 +19,10 @@
  */
 
 using System;
-using System.Diagnostics;
 using System.Windows.Forms;
 using ManagedWinapi;
 using ManagedWinapi.Hooks;
+using Switcheroo.Properties;
 
 namespace Switcheroo
 {
@@ -39,6 +39,11 @@ namespace Switcheroo
     {
         public event AltTabHookEventHandler Pressed;
         internal event Action<bool> Released;
+        internal event Func<bool, bool> SameAppPressed;
+        private Keys _capturedKey;
+        private Keys _unavailableKey;
+        private readonly KeyboardKey _leftWinKey = new KeyboardKey(Keys.LWin);
+        private readonly KeyboardKey _rightWinKey = new KeyboardKey(Keys.RWin);
         private readonly KeyboardKey _leftShiftKey = new KeyboardKey(Keys.LShiftKey);
         private readonly KeyboardKey _rightShiftKey = new KeyboardKey(Keys.RShiftKey);
         private readonly KeyboardKey _ctrlKey = new KeyboardKey(Keys.ControlKey);
@@ -53,9 +58,38 @@ namespace Switcheroo
 
         public AltTabHook()
         {
+            var settings = Settings.Default;
+            var key = (Keys)settings.SameAppHotKey;
+            if (Settings.IsSameAppKey(key) && MatchesSameAppKey(key) && !SameAppKeyAvailable(key))
+                _unavailableKey = key;
+            settings.SettingsSaving += OnSettingsSaving;
             _lowLevelKeyboardHook = new LowLevelKeyboardHook();
             _lowLevelKeyboardHook.MessageIntercepted += OnMessageIntercepted;
             _lowLevelKeyboardHook.StartHook();
+        }
+
+        // Probe both registrations, but do not keep them: the normal panel and
+        // single-window apps must still receive these keys when the hook declines.
+        internal static bool SameAppKeyAvailable(Keys key)
+        {
+            try
+            {
+                using var forward = new HotKey { Alt = true, KeyCode = key };
+                using var reverse = new HotKey { Alt = true, Shift = true, KeyCode = key };
+                forward.Enabled = true;
+                reverse.Enabled = true;
+                return true;
+            }
+            catch (HotkeyAlreadyInUseException)
+            {
+                return false;
+            }
+        }
+
+        private void OnSettingsSaving(object sender, System.ComponentModel.CancelEventArgs args)
+        {
+            if (_unavailableKey != Keys.None && SameAppKeyAvailable(_unavailableKey))
+                _unavailableKey = Keys.None;
         }
 
         private void OnMessageIntercepted(LowLevelMessage lowLevelMessage, ref bool handled)
@@ -66,39 +100,56 @@ namespace Switcheroo
                 return;
             }
 
-            if (keyboardMessage.VirtualKeyCode == (int)Keys.LMenu && keyboardMessage.Message is (WM_KEYUP or WM_SYSKEYUP))
+            var key = (Keys)keyboardMessage.VirtualKeyCode;
+            if (keyboardMessage.Message is WM_KEYUP or WM_SYSKEYUP)
             {
-                Released?.Invoke(IsKeyDown(_ctrlKey));
+                if (key == Keys.LMenu)
+                    Released?.Invoke(IsKeyDown(_ctrlKey));
+                else if (key != Keys.None && key == _capturedKey)
+                {
+                    _capturedKey = Keys.None;
+                    handled = true;
+                }
                 return;
             }
 
-            if (!IsTabKeyDown(keyboardMessage))
+            if (keyboardMessage.Message is not (WM_KEYDOWN or WM_SYSKEYDOWN))
+                return;
+
+            // One step per physical press, especially for the immediate two-window toggle.
+            if (key != Keys.None && key == _capturedKey)
             {
+                handled = true;
                 return;
             }
 
-            if (!IsKeyDown(_altKey))
-            {
+            if ((key != Keys.Tab && !Settings.IsSameAppKey(key)) || !IsKeyDown(_altKey))
                 return;
-            }
 
             var shiftKeyDown = IsKeyDown(_leftShiftKey) || IsKeyDown(_rightShiftKey);
             var ctrlKeyDown = IsKeyDown(_ctrlKey);
 
-            var eventArgs = OnPressed(shiftKeyDown, ctrlKeyDown);
+            if (key == Keys.Tab)
+                handled = OnPressed(shiftKeyDown, ctrlKeyDown).Handled;
+            else if (key != _unavailableKey && !ctrlKeyDown && !IsKeyDown(_leftWinKey) && !IsKeyDown(_rightWinKey) &&
+                     MatchesSameAppKey(key) && SameAppPressed?.Invoke(shiftKeyDown) == true)
+            {
+                _capturedKey = key;
+                handled = true;
+            }
+        }
 
-            handled = eventArgs.Handled;
+        private static bool MatchesSameAppKey(Keys key)
+        {
+            var settings = Settings.Default;
+            return settings.EnableSameAppHotKey && settings.SameAppHotKey == (int)key &&
+                !(settings.EnableHotKey && settings.Alt && !settings.Ctrl && !settings.WindowsKey &&
+                  settings.HotKey == (int)key);
         }
 
         private static bool IsKeyDown(KeyboardKey keyboardKey)
         {
             return (keyboardKey.AsyncState & 32768) != 0;
-        }
-
-        private bool IsTabKeyDown(LowLevelKeyboardMessage keyboardMessage)
-        {
-            return keyboardMessage.VirtualKeyCode == (int) Keys.Tab &&
-                   (keyboardMessage.Message == WM_KEYDOWN || keyboardMessage.Message == WM_SYSKEYDOWN);
         }
 
         private AltTabHookEventArgs OnPressed(bool shiftDown, bool ctrlDown)
@@ -114,6 +165,7 @@ namespace Switcheroo
 
         public void Dispose()
         {
+            Settings.Default.SettingsSaving -= OnSettingsSaving;
             if (_lowLevelKeyboardHook != null)
             {
                 _lowLevelKeyboardHook.Dispose();

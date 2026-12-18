@@ -52,6 +52,7 @@ namespace Switcheroo
         {
             nameof(Settings.HotKey), nameof(Settings.WindowsKey), nameof(Settings.Alt), nameof(Settings.Ctrl),
             nameof(Settings.Shift), nameof(Settings.EnableHotKey), nameof(Settings.AltTabHook),
+            nameof(Settings.EnableSameAppHotKey), nameof(Settings.SameAppHotKey),
             nameof(Settings.AutoSwitch), nameof(Settings.SwitchOnSingleClick), nameof(Settings.MiddleClickAction),
             nameof(Settings.MaximumResultCountEnabled), nameof(Settings.MaximumResultCount), nameof(Settings.RunAsAdmin),
             nameof(Settings.NumberOfAppColumns), nameof(Settings.UserWidth), nameof(Settings.MaxPanelWidthPercent),
@@ -98,6 +99,17 @@ namespace Switcheroo
             HotKeyCheckBox.IsChecked = Settings.Default.EnableHotKey;
             HotkeyPreview.Text = _hotkeyViewModel.ToString();
             HotkeyPreview.IsEnabled = Settings.Default.EnableHotKey;
+            SameAppCheckBox.IsChecked = Settings.Default.EnableSameAppHotKey;
+            SameAppKeyPicker.ItemsSource = Enum.GetValues<Keys>().Distinct().Where(Settings.IsSameAppKey)
+                .OrderByDescending(key => key == Keys.Oemtilde)
+                .Select(key => new
+                {
+                    Code = (int)key,
+                    Label = new HotkeyViewModel { Alt = true, KeyCode = KeyInterop.KeyFromVirtualKey((int)key) }.ToString()
+                }).ToArray();
+            SameAppKeyPicker.SelectedValue = Settings.Default.SameAppHotKey;
+            if (SameAppKeyPicker.SelectedIndex < 0)
+                SameAppKeyPicker.SelectedIndex = 0;
             AltTabCheckBox.IsChecked = Settings.Default.AltTabHook;
             AutoSwitch.IsChecked = Settings.Default.AutoSwitch;
             AutoSwitch.IsEnabled = Settings.Default.AltTabHook;
@@ -158,6 +170,8 @@ namespace Switcheroo
 
         private void UpdateLanguage(object sender, EventArgs e)
         {
+            SameAppCheckBox.Content = UiStrings.Get("Cycle windows of the active app");
+            SameAppHelp.Text = UiStrings.Get("Hold left Alt to cycle. Add Shift to go back.");
             MarkerIconGapHelp.Text = string.Format(
                 UiStrings.Get("0–{0} px (default: {1}). Applies only when markers come before the icon."),
                 MarkerGapToMarginConverter.MaximumGap, MarkerGapToMarginConverter.DefaultGap);
@@ -475,12 +489,32 @@ namespace Switcheroo
                 return;
             }
 
+            bool enableSameApp = SameAppCheckBox.IsChecked == true;
+            int sameAppKey = (int)SameAppKeyPicker.SelectedValue;
+            if (enableSameApp && enableHotkey && _hotkeyViewModel.Alt && !_hotkeyViewModel.Ctrl &&
+                !_hotkeyViewModel.Windows && KeyInterop.VirtualKeyFromKey(_hotkeyViewModel.KeyCode) == sameAppKey)
+            {
+                ControlsTab.IsSelected = true;
+                MessageBox.Show(this, UiStrings.Get("The same-app shortcut and its Shift variant must differ from the activation shortcut."),
+                    UiStrings.Get("Invalid shortcut"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
             // Register the new shortcut before saving (it could already be in use).
             // Roll back every editable property and the registration if persistence fails.
             var previous = EditableSettings.ToDictionary(name => name, name => Settings.Default[name]);
             try
             {
                 _hotkey.Enabled = false;
+
+                if (enableSameApp && !Switcheroo.AltTabHook.SameAppKeyAvailable((Keys)sameAppKey))
+                {
+                    RestoreHotkey();
+                    ControlsTab.IsSelected = true;
+                    MessageBox.Show(this, UiStrings.Get("Another program uses the same-app shortcut or its Shift variant. Choose another key or disable it."),
+                        UiStrings.Get("Shortcut already in use"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                    return;
+                }
 
                 if (enableHotkey)
                 {
@@ -514,6 +548,8 @@ namespace Switcheroo
             }
 
             Settings.Default.EnableHotKey = HotKeyCheckBox.IsChecked.GetValueOrDefault();
+            Settings.Default.EnableSameAppHotKey = enableSameApp;
+            Settings.Default.SameAppHotKey = sameAppKey;
             Settings.Default.AltTabHook = AltTabCheckBox.IsChecked.GetValueOrDefault();
             Settings.Default.AutoSwitch = AutoSwitch.IsChecked.GetValueOrDefault();
             Settings.Default.SwitchOnSingleClick = SwitchOnSingleClickCheckBox.IsChecked.GetValueOrDefault();

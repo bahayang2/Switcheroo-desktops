@@ -43,7 +43,8 @@ Dismiss Switcheroo             | `Esc or Alt + Q`  |
 Up and down in list            | `Up` / `Down`     | Also works with `Alt + J` / `Alt + K` and when holding `Alt`. Also works with mouse wheel.
 Navigate columns               | `Left` / `Right`  | Also works when holding `Alt`. `Alt+Shift+Wheel` to scroll columns.
 Cycle most common apps         | `Alt + ~`         |
-Keep Switcheroo open           | `Ctrl`            | Hold while releasing `Alt` to keep Switcheroo open if in `_altTabAutoSwitch` mode.
+Keep Switcheroo open           | `Ctrl`            | Hold while releasing `Alt` during automatic Alt+Tab switching to start typing a search without losing your selection.
+Wrap selected titles           | `F2`              | Toggle up to two lines for selected window titles.
 Launch Explorer                | `Alt + E`         | Opens a new File Explorer window.
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
 Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
@@ -82,18 +83,55 @@ and combine with each other. Desktop numbers follow the left-to-right desktop
 order; use `desktop:"Work projects"` to match a desktop name instead. Existing
 `process.title` search syntax is still supported.
 
+Type words in any order to match the window title, alias and process together.
+For example, `chrome github -issues` excludes windows containing “issues”.
+Use double quotes for a literal phrase, such as `"Visual Studio"`. In the
+**+ Filter** menu, save the current query or manage existing searches. Type
+`@` to choose a saved search. Anonymous mode hides saved searches.
+
 Editing the query selects the best match across desktops. Exact matches
 come before prefixes, substrings and fuzzy matches; recent windows win ties.
 Use **Tab** or **Shift+Tab** to cycle through the displayed results in rank
 order. The counter shows the selection's rank and the total before any
-result limit. Click **+ Filter**, a desktop heading or an app icon to filter.
-For `app:` and `desktop:`, choose a suggestion with the arrow keys and Enter.
+result limit. At the end of a limited page, Tab loads the next batch.
+Shift+Tab from the first result reaches the last. Click **Show more** or
+press **Ctrl+End** to expand all results until you change the query.
+Click **+ Filter**, a desktop heading or an app icon to filter. On multiple
+displays, click a row's monitor number to filter to that display. Click the
+same number again to remove the filter. Hover for resolution and primary status.
+For `app:`, `desktop:`, `monitor:` and `is:`, choose a suggestion with the arrow keys and Enter.
+Use `is:minimized` for minimized windows or `is:restored` for all others
+(including maximized windows). Combine either with `is:pinned`.
+
+**Ctrl+L** selects the keywords for replacement and moves filters to the front.
+The search field's **×** clears just the keywords; **Clear all** also removes the filters.
+When there are no results, **Tab** and **Shift+Tab** cycle through suggested
+repairs and **Clear search**. Press **Enter** to apply the focused action or
+start typing to continue editing. If the selected window has closed,
+Switcheroo removes unavailable entries and keeps your search open.
+Press **F5** to refresh the list and window states.
+
+On multiple desktops, **Here** marks the desktop containing the switcher, independently
+of the selected column. **Current desktop** (`desktop:current`) and **Other desktops**
+(`desktop:other`) follow that location even in saved searches. **All desktops** removes
+desktop filters but keeps the rest of your search. Quote a literal name such as
+`desktop:"Current"`. If Switcheroo cannot confirm its location, relative searches show
+no matches and the panel explains why.
+
+Long titles keep both ends, or prioritize the highlighted text during a search.
+Hover over the title to see the full name even with previews off. Anonymous mode
+suppresses this tooltip.
 Click a filter tag to remove it.
 
 The row menu can pin an entire application or just one window. A window
 can also have a searchable alias and a shortcut in a free Alt slot. These
 per-window choices last until the window or Switcheroo closes. A pinned
 window stays visible outside a collapsed group.
+
+With the panel closed, hold **left Alt** and press the **backtick** key
+to cycle through windows of the active application across desktops. Add
+**Shift** to go back and release Alt to switch. Two windows switch directly.
+Change the key or disable this shortcut under **Options → Controls**.
 
 After a 250 ms pause, hovering over or selecting a row previews that window.
 Adjust the delay and width or turn off previews in **Options → Advanced**.
@@ -122,7 +160,13 @@ build is unsupported, Switcheroo reports the reason and directs you to Task View
 
 Use **Ctrl+click** or **Shift+click** within one desktop column to select
 multiple windows. Right-click to move, close or clear the selection.
-**Ctrl+Shift+Left/Right** moves the selection to an adjacent desktop.
+Closing two or more windows asks for confirmation by default. You can
+adjust the threshold in the dialog. A whole column or a selection containing
+pinned windows always requires confirmation. Pinned windows are excluded
+unless you explicitly include them. Expand an app and uncheck any windows to
+keep, or select and clear whole groups. The Close button shows the selected count.
+**Ctrl+Shift+Left/Right** selects words when editing a nonempty search. With
+an empty search or focus on the window list it moves the selection to an adjacent desktop.
 Check the result counts and retry failed windows, or choose **Undo move**
 within eight seconds while the panel remains open.
 

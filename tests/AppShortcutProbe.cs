@@ -471,6 +471,12 @@ internal static class AppShortcutProbe
 
     private static async Task Activate(Window window, IntPtr handle)
     {
+        ActivateFixture(window, handle);
+        await Activate(handle);
+    }
+
+    internal static void ActivateFixture(Window window, IntPtr handle)
+    {
         window.Activate();
         if (GetForegroundWindow() != handle)
         {
@@ -485,7 +491,6 @@ internal static class AppShortcutProbe
             if (GetForegroundWindow() != handle)
                 Console.WriteLine("Click the owned fixture to give it foreground: " + window.Title);
         }
-        await Activate(handle);
     }
 
     private static async Task Activate(IntPtr handle)
@@ -511,7 +516,7 @@ internal static class AppShortcutProbe
         keyboard.Release();
     }
 
-    private static IEnumerable<T> Visuals<T>(DependencyObject root) where T : DependencyObject
+        internal static IEnumerable<T> Visuals<T>(DependencyObject root) where T : DependencyObject
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {

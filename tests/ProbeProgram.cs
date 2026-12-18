@@ -58,6 +58,20 @@ internal static class ProbeProgram
                     return RunDesktop((_, _) => FilterControlsProbe.Run());
                 case ["window-preview"]:
                     return RunDesktop((_, _) => WindowPreviewProbe.Run());
+                case ["same-app"]:
+                    return RunDesktop((_, _) => SameAppProbe.Run());
+                case ["bring-here"]:
+                    return RunDesktop((_, _) => BringHereProbe.Run());
+                case ["monitor-filter"]:
+                    return RunDesktop((_, _) => MonitorFilterProbe.Run());
+                case ["saved-searches"]:
+                    return RunDesktop((_, _) => SavedSearchProbe.Run());
+                case ["saved-searches", var savedDirectory]:
+                    return RunDesktop((_, _) => SavedSearchProbe.Run(savedDirectory));
+                case ["close-confirmation"]:
+                    return RunDesktop((_, _) => CloseConfirmationProbe.Run());
+                case ["close-confirmation", var closeDirectory]:
+                    return RunDesktop((_, _) => CloseConfirmationProbe.Run(closeDirectory));
                 case ["panel", "--two-column"]:
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, false, twoColumn: true));
                 case ["panel", "--benchmark"]:

@@ -45,7 +45,6 @@ namespace Switcheroo
             SearchPlaceholder.Text = UiStrings.Get(tb.IsEnabled ? "Search windows"
                 : HasAltSearchAssignment ? "Press F3 to search" : "Press Alt+S to search");
             SearchPlaceholder.Visibility = tb.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            ClearSearchButton.Visibility = tb.IsEnabled && tb.Text.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void UpdateSearchPresentation()
@@ -62,6 +61,21 @@ namespace Switcheroo
         {
             FocusSearch();
             tb.Clear();
+            FilterPopup.IsOpen = false;
+        }
+
+        private void ClearKeywords_Click(object sender, RoutedEventArgs e) => EditKeywords(select: false);
+
+        private void EditKeywords(bool select)
+        {
+            FocusSearch();
+            var query = new WindowSearchQuery(tb.Text);
+            // One contiguous selection lets native editing and IME replace interleaved terms.
+            string prefix = string.Concat(query.Filters.Select(filter => filter.Token + " "));
+            string keywords = select ? query.Text : "";
+            tb.Text = prefix + keywords;
+            tb.Select(prefix.Length, keywords.Length);
+            FilterPopup.IsOpen = false;
         }
 
         private void ToggleHelp()
@@ -111,6 +125,9 @@ namespace Switcheroo
 
         private AppWindowViewModel[] PresentDesktopRows(DesktopColumn column, bool searching)
         {
+            // Every cycle member must remain selectable, including after a close or pin.
+            if (_sameAppWindows != null)
+                return column.DisplayOrder.ToArray();
             var rows = searching ? column.DisplayOrder.ToArray()
                 : column.DisplayOrder.OrderByDescending(row => row.IsPinned).ToArray();
             foreach (var row in rows)
@@ -190,7 +207,7 @@ namespace Switcheroo
             for (var current = eventSource as DependencyObject; current != null && current is not ListBoxItem;
                 current = current is FrameworkContentElement content ? content.Parent :
                     current is Visual ? VisualTreeHelper.GetParent(current) : null)
-                if (current is Button { Name: "AppGroupToggle" or "AppFilterButton" })
+                if (current is Button { Name: "AppGroupToggle" or "AppFilterButton" or "MonitorFilterButton" })
                     return true;
             return false;
         }
@@ -215,6 +232,12 @@ namespace Switcheroo
                     case "WindowShortcut": PopulateWindowShortcuts(item, row); break;
                     case "AppShortcuts": PopulateShortcutSlots(item, row); break;
                     case "MoveDesktop": PopulateMoveDestinations(item, row); break;
+                    case "BringHere":
+                        var rows = ActionRows(row);
+                        item.CommandParameter = rows;
+                        item.Header = rows.Length == 1 ? UiStrings.Get("Bring here")
+                            : string.Format(UiStrings.Get("Bring {0} windows here"), rows.Length);
+                        break;
                     case "ToggleAppGroup":
                         item.Visibility = row.AppGroupLabel == null ? Visibility.Collapsed : Visibility.Visible;
                         item.Header = UiStrings.Get(row.AppGroupLabel?.StartsWith('▾') == true ? "Collapse app windows" : "Expand app windows");

@@ -82,12 +82,18 @@ internal static class BatchActionsProbe
             Require(status.Text == "Moved: 2 · Failed: 1" && undo.Visibility == Visibility.Visible &&
                 list.SelectedItems.Count == 1 && ((AppWindowViewModel)list.SelectedItem).HWnd == rows[1].HWnd,
                 "a refresh restores only the failed selection and offers undo");
+            var deadline = type.GetField("_undoDeadline", Hidden);
+            var expires = (long)deadline.GetValue(panel);
+            type.GetMethod("ShowBatchStatus", Hidden).Invoke(panel,
+                new object[] { "No adjacent desktop. Moved: {0} · Failed: {1}", 0, 1 });
+            Require(undo.Visibility == Visibility.Visible && (long)deadline.GetValue(panel) == expires,
+                "an unsuccessful command preserves undo without extending its deadline");
             fixtures[Array.IndexOf(handles, rows[2].HWnd)].Close();
             calls.Clear();
             undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(calls.SequenceEqual(new[] { rows[0].HWnd }) && assignments[rows[0].HWnd] == source &&
                 status.Text == "Restored: 1 · Failed: 1", "undo skips both a failed move and a now-closed window");
-            type.GetField("_undoDeadline", Hidden).SetValue(panel, 0L);
+            deadline.SetValue(panel, 0L);
             undo.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Require(undo.Visibility == Visibility.Collapsed && calls.Count == 1, "expired undo is unavailable");
             return 0;

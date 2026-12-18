@@ -12,7 +12,7 @@ namespace Switcheroo
 {
     public partial class MainWindow
     {
-        private sealed record FilterChoice(string Token, string Label, int Count);
+        private sealed record FilterChoice(string Token, string Label, int? Count = null, Action Command = null);
         private Filter? _completion;
         private string _tagQuery;
 
@@ -40,15 +40,38 @@ namespace Switcheroo
             e.Handled = true;
         }
 
+        private void MonitorFilter_Click(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            if (sender is not Button { DataContext: AppWindowViewModel { MonitorLabel: string number } }) return;
+            FocusSearch();
+            var query = tb.Text;
+            var token = "monitor:" + number;
+            bool remove = false;
+            foreach (var filter in new WindowSearchQuery(query).Filters.Where(f => f.Kind == "monitor").Reverse())
+            {
+                remove |= filter.Token.Equals(token, StringComparison.OrdinalIgnoreCase);
+                query = WindowSearchQuery.Replace(query, filter, "", out _);
+            }
+            tb.Text = remove ? query : WindowSearchQuery.Replace(query, new Filter(query.Length, "", ""), token, out _);
+            tb.CaretIndex = tb.Text.Length;
+            FilterPopup.IsOpen = false;
+        }
+
         private void UpdateFilterControls()
         {
             var query = tb.IsEnabled ? tb.Text : "";
+            UpdateDesktopScopes(query);
+            ShowFilterRepairs(query);
             if (_tagQuery == query)
                 return;
             _tagQuery = query;
             FilterPopup.IsOpen = false;
             FilterTags.Children.Clear();
-            foreach (var filter in new WindowSearchQuery(query).Filters)
+            var parsed = new WindowSearchQuery(query);
+            ClearSearchButton.Visibility = parsed.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ClearAllFilters.Visibility = parsed.HasFilters ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var filter in parsed.Filters)
             {
                 var tag = new Button
                 {
@@ -74,12 +97,110 @@ namespace Switcheroo
             FilterPopup.IsOpen = false;
             FocusSearch();
             var query = tb.Text;
-            var edit = target ?? new WindowSearchQuery(query).Filters
-                .FirstOrDefault(f => token.StartsWith(f.Kind + ":", StringComparison.OrdinalIgnoreCase),
-                    new Filter(query.Length, "", ""));
-            tb.Text = WindowSearchQuery.Replace(query, edit, token, out int caret);
+            tb.Text = WindowSearchQuery.Replace(query, FilterToEdit(query, target, token), token, out int caret);
             tb.CaretIndex = caret;
             FilterPopup.IsOpen = false;
+        }
+
+        private static Filter FilterToEdit(string query, Filter? target, string token) =>
+            target ?? new WindowSearchQuery(query).Filters
+                .FirstOrDefault(f => token.StartsWith(f.Kind + ":", StringComparison.OrdinalIgnoreCase) &&
+                    (f.Kind != "is" || f.Token[3..].Trim('"').Equals("pinned", StringComparison.OrdinalIgnoreCase)
+                        == token.Equals("is:pinned", StringComparison.OrdinalIgnoreCase)),
+                    new Filter(query.Length, "", ""));
+
+        private bool MatchesFilters(WindowSearchQuery search, AppWindowViewModel row)
+        {
+            if (!search.HasDesktopFilter) return search.Matches(row, null, 0);
+            var desktop = GetSearchDesktop(row, out int number);
+            // Unassigned windows are displayed in column one, but their location is unknown.
+            if (search.RelativeDesktop && _searchDesktopIds[row.HWnd] != desktop?.Id) return false;
+            return search.Matches(row, desktop, number, _currentDesktopId);
+        }
+
+        private Guid? _currentDesktopId;
+
+        private void RefreshDesktopLocation()
+        {
+            var id = _virtualDesktopManager.GetCurrentDesktopId(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+            _currentDesktopId = _desktopColumns.Any(c => c.Desktop.Id == id) ? id : null;
+            UpdateDesktopScopes(tb.Text);
+        }
+
+        private void UpdateDesktopScopes(string query)
+        {
+            bool multiple = _desktopColumns.Count > 1;
+            var desktopFilters = new WindowSearchQuery(query).Filters.Where(f => f.Kind == "desktop").ToArray();
+            bool unknown = !_currentDesktopId.HasValue;
+            foreach (var column in _desktopColumns)
+                column.Location.Visibility = multiple && column.Desktop.Id == _currentDesktopId
+                    ? Visibility.Visible : Visibility.Collapsed;
+            DesktopScopes.Visibility = multiple || (unknown && desktopFilters.Length != 0)
+                ? Visibility.Visible : Visibility.Collapsed;
+            ScopeHere.IsEnabled = ScopeOther.IsEnabled = !unknown;
+            ScopeUnavailable.Visibility = unknown ? Visibility.Visible : Visibility.Collapsed;
+            ScopeAll.IsChecked = desktopFilters.Length == 0;
+            ScopeHere.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:current", StringComparison.OrdinalIgnoreCase));
+            ScopeOther.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:other", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private void DesktopScope_Click(object sender, RoutedEventArgs e)
+        {
+            FocusSearch();
+            var query = tb.Text;
+            foreach (var filter in new WindowSearchQuery(query).Filters.Where(f => f.Kind == "desktop").Reverse())
+                query = WindowSearchQuery.Replace(query, filter, "", out _);
+            var token = (sender as FrameworkElement)?.Tag as string;
+            tb.Text = token == null ? query : WindowSearchQuery.Replace(query, new Filter(query.Length, "", ""), token, out _);
+            tb.CaretIndex = tb.Text.Length;
+            FilterPopup.IsOpen = false;
+            UpdateDesktopScopes(tb.Text);
+        }
+
+        // All choices share the same text. Match it once, before the display cap.
+        private AppWindowViewModel[] TextCandidates(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return _unfilteredWindowList.ToArray();
+            var context = new WindowFilterContext<AppWindowViewModel>
+            {
+                Windows = _unfilteredWindowList,
+                ForegroundWindowProcessTitle = _foregroundWindow == null ? "" : new AppWindow(_foregroundWindow.HWnd).ProcessTitle
+            };
+            return new WindowFilterer().Filter(context, text).Select(match => match.AppWindow).ToArray();
+        }
+
+        private void CycleRepair(int direction)
+        {
+            var actions = FilterRepairs.Children.Cast<Button>().Append(EmptyClearButton).ToArray();
+            int index = Array.FindIndex(actions, button => button.IsKeyboardFocused);
+            if (index < 0 && direction == -1) index = 0;
+            var next = actions[(index + direction + actions.Length) % actions.Length];
+            next.Focus();
+            next.BringIntoView();
+        }
+
+        private void ShowFilterRepairs(string query)
+        {
+            FilterRepairs.Children.Clear();
+            if (query.Length == 0 || _matchCount != 0 || _unfilteredWindowList == null) return;
+            var search = new WindowSearchQuery(query);
+            if (!search.HasFilters) return;
+            var candidates = TextCandidates(search.Text);
+            foreach (var filter in search.Filters)
+            {
+                var reduced = new WindowSearchQuery(WindowSearchQuery.Replace(query, filter, "", out _));
+                int count = candidates.Count(row => MatchesFilters(reduced, row));
+                if (count == 0) continue;
+                var text = string.Format(UiStrings.Get("Remove {0} · {1} results"), filter.Token, count);
+                var button = new Button
+                {
+                    Content = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis },
+                    ToolTip = text, Margin = new Thickness(0, 0, 0, 6), MaxWidth = 360
+                };
+                AutomationProperties.SetName(button, text);
+                button.Click += (_, _) => EditFilter(filter, "");
+                FilterRepairs.Children.Add(button);
+            }
         }
 
         private void AddFilter_Click(object sender, RoutedEventArgs e)
@@ -94,7 +215,10 @@ namespace Switcheroo
                 return;
             // TextBox may raise SelectionChanged before the edit's TextChanged notification.
             UpdateFilterControls();
-            if (tb.SelectionLength == 0 && WindowSearchQuery.CompletionAt(tb.Text, tb.CaretIndex) is Filter filter)
+            if (tb.SelectionLength == 0 && tb.CaretIndex == tb.Text.Length && tb.Text.StartsWith('@')
+                && !TitleFormatter.Anonymize)
+                ShowSavedSearches();
+            else if (tb.SelectionLength == 0 && WindowSearchQuery.CompletionAt(tb.Text, tb.CaretIndex) is Filter filter)
                 ShowFilterChoices(filter);
             else
                 FilterPopup.IsOpen = false;
@@ -111,24 +235,57 @@ namespace Switcheroo
             _completion = target;
             var prefix = target?.Token[(target.Value.Kind.Length + 1)..].TrimStart('"') ?? "";
             var options = new List<FilterChoice>();
-            if (target == null)
-                options.Add(new("is:pinned", "is:pinned", rows.Count(row => row.IsPinned)));
-            if (target?.Kind != "app")
+            var query = tb.Text;
+            var baseQuery = target is Filter editing ? WindowSearchQuery.Replace(query, editing, "", out _) : query;
+            var candidates = TextCandidates(new WindowSearchQuery(baseQuery).Text);
+            void AddChoice(string token, string label)
             {
-                var counts = new int[_desktopColumns.Count + 1];
-                foreach (var row in rows)
-                {
-                    GetSearchDesktop(row, out int number);
-                    counts[number]++;
-                }
-                for (int i = 1; i < counts.Length; i++)
+                var updated = new WindowSearchQuery(WindowSearchQuery.Replace(query, FilterToEdit(query, target, token), token, out _));
+                options.Add(new(token, label, candidates.Count(row => MatchesFilters(updated, row))));
+            }
+            if (target == null)
+            {
+                AddChoice("is:pinned", "is:pinned");
+                if (!TitleFormatter.Anonymize)
+                    AddSavedSearches(options, null);
+            }
+            // Keep pinned and saved-search commands at their stable keyboard positions.
+            int commandCount = options.Count;
+            if (target == null || target.Value.Kind == "desktop")
+            {
+                for (int i = 1; i <= _desktopColumns.Count; i++)
                 {
                     var name = _desktopColumns[i - 1].Desktop.Name;
                     if (i.ToString().StartsWith(prefix) || name.Contains(prefix, StringComparison.OrdinalIgnoreCase))
-                        options.Add(new($"desktop:{i}", $"desktop:{i}  {name}", counts[i]));
+                        AddChoice($"desktop:{i}", $"desktop:{i}  {name}");
                 }
+                if ("current".StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    AddChoice("desktop:current", $"desktop:current  {UiStrings.Get("Current desktop")}");
+                if ("other".StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    AddChoice("desktop:other", $"desktop:other  {UiStrings.Get("Other desktops")}");
             }
-            if (target?.Kind != "desktop")
+            if (target == null || target.Value.Kind == "is")
+            {
+                if (target != null && "pinned".StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    AddChoice("is:pinned", "is:pinned");
+                if ("minimized".StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    AddChoice("is:minimized", $"is:minimized  {UiStrings.Get("Minimized")}");
+                if ("restored".StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    AddChoice("is:restored", $"is:restored  {UiStrings.Get("Not minimized")}");
+            }
+            if (_monitors.Count > 1 && (target == null || target.Value.Kind == "monitor"))
+            {
+                void AddMonitor(string value, string label)
+                {
+                    if (value.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                        AddChoice("monitor:" + value, $"monitor:{value}  {label}");
+                }
+                AddMonitor("current", UiStrings.Get("Current monitor"));
+                AddMonitor("primary", UiStrings.Get("Primary monitor"));
+                foreach (var screen in _monitors)
+                    AddMonitor(screen.Number.ToString(), $"{screen.Bounds.Width} × {screen.Bounds.Height}");
+            }
+            if (target == null || target.Value.Kind == "app")
             {
                 var groups = rows.Select(row => row.AppKey ?? row.ProcessTitle)
                     .Where(app => !string.IsNullOrWhiteSpace(app) && !app.Contains('"')
@@ -138,11 +295,17 @@ namespace Switcheroo
                 foreach (var group in groups)
                 {
                     var token = WindowSearchQuery.AppToken(group.Key);
-                    options.Add(new(token, token, group.Count()));
+                    AddChoice(token, token);
                 }
             }
+            options = options.Take(commandCount).Concat(options.Skip(commandCount).OrderBy(option => option.Count == 0)).ToList();
+            PresentChoices(options, prefix.Length == 0);
+        }
+
+        private void PresentChoices(List<FilterChoice> options, bool selectFirst)
+        {
             FilterChoices.ItemsSource = options;
-            FilterChoices.SelectedIndex = options.Count > 0 && prefix.Length == 0 ? 0 : -1;
+            FilterChoices.SelectedIndex = options.Count > 0 && selectFirst ? 0 : -1;
             FilterPopup.IsOpen = options.Count > 0;
             if (FilterPopup.IsOpen)
                 FilterChoices.ScrollIntoView(options[0]);
@@ -153,7 +316,19 @@ namespace Switcheroo
             if (sender is ListBoxItem { Content: FilterChoice choice })
             {
                 e.Handled = true;
+                ChooseFilter(choice);
+            }
+        }
+
+        private void ChooseFilter(FilterChoice choice)
+        {
+            if (choice.Command == null)
                 EditFilter(_completion, choice.Token);
+            else
+            {
+                FilterPopup.IsOpen = false;
+                if (!TitleFormatter.Anonymize)
+                    choice.Command();
             }
         }
 
@@ -180,7 +355,7 @@ namespace Switcheroo
                     FilterChoices.ScrollIntoView(FilterChoices.SelectedItem);
                     return true;
                 case Key.Enter when FilterChoices.SelectedItem is FilterChoice choice:
-                    EditFilter(_completion, choice.Token);
+                    ChooseFilter(choice);
                     return true;
                 default:
                     return false;

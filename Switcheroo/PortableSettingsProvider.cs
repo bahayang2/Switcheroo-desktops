@@ -34,7 +34,7 @@ using Switcheroo.Properties;
 namespace Switcheroo
 {
     // From https://github.com/crdx/PortableSettingsProvider (MIT License)
-    public sealed class PortableSettingsProvider : SettingsProvider, IApplicationSettingsProvider
+    public sealed partial class PortableSettingsProvider : SettingsProvider, IApplicationSettingsProvider
     {
         private const int MaxFileSize = 4 * 1024 * 1024;
         private const int MaxEmbeddedSize = 1024 * 1024;
@@ -333,59 +333,6 @@ namespace Switcheroo
                 (File.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0))
                 throw new InvalidDataException("Choose a separate file, not an active, backup, or recovery settings file.");
             return path;
-        }
-
-        private static void Commit(string path, XmlDocument document, Action<string> publish)
-        {
-            var temporary = path + ".tmp-" + Guid.NewGuid().ToString("N");
-            try
-            {
-                using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    document.Save(stream);
-                    stream.Flush(true);
-                }
-                RequireValid(ReadFile(temporary));
-                publish(temporary);
-            }
-            finally
-            {
-                try { File.Delete(temporary); }
-                catch (Exception ex) when (IsSettingsError(ex))
-                {
-                    Console.WriteLine("Could not remove the settings temporary file: " + ex.Message);
-                }
-            }
-        }
-
-        private sealed class ReadResult
-        {
-            internal XmlDocument Document;
-            internal Exception Error;
-            internal bool Exists => Document != null || Error != null;
-        }
-
-        private static ReadResult ReadFile(string path)
-        {
-            try
-            {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
-                {
-                    if (stream.Length > MaxFileSize)
-                        throw new InvalidDataException("The settings file exceeds 4 MiB.");
-                    // Check depth before building a DOM or deserializing anything.
-                    using (var reader = XmlReader.Create(stream, ReaderSettings(MaxFileSize)))
-                        CheckDepth(reader);
-                    stream.Position = 0;
-                    var document = new XmlDocument { XmlResolver = null };
-                    using (var reader = XmlReader.Create(stream, ReaderSettings(MaxFileSize)))
-                        document.Load(reader);
-                    ValidateDocument(document);
-                    return new ReadResult { Document = document };
-                }
-            }
-            catch (FileNotFoundException) { return new ReadResult(); }
-            catch (Exception ex) when (IsSettingsError(ex)) { return new ReadResult { Error = ex }; }
         }
 
         private static XmlDocument RequireValid(ReadResult result)

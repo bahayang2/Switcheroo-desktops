@@ -29,74 +29,132 @@ namespace Switcheroo.Core
     {
         public IEnumerable<FilterResult<T>> Filter<T>(WindowFilterContext<T> context, string query) where T : IWindowText
         {
-            var filterText = query;
-            string processFilterText = null;
-
-            var queryParts = query.Split(new [] {'.'}, 2);
-
-            if (queryParts.Length == 2)
+            query = query.Trim();
+            // A leading dot always scopes to the foreground process. An embedded
+            // dot may instead belong to a filename, version or hostname.
+            int dot = query.IndexOf('.');
+            string process = null;
+            Term[] literal = null;
+            if (dot >= 0 && !query.StartsWith('-') && !query[..dot].Any(c => c == '"' || char.IsWhiteSpace(c)))
             {
-                processFilterText = queryParts[0];
-                if (processFilterText.Length == 0)
+                if (dot > 0 && dot + 1 < query.Length && query[dot + 1] != '"')
                 {
-                    processFilterText = context.ForegroundWindowProcessTitle;
+                    literal = ParseTerms(query).ToArray();
+                    literal[0] = literal[0] with { Literal = true };
                 }
-
-                filterText = queryParts[1];
+                process = dot == 0 ? context.ForegroundWindowProcessTitle ?? "" : query[..dot];
+                query = query[(dot + 1)..];
             }
-
+            var terms = ParseTerms(query).ToArray();
             return context.Windows.Select(window =>
             {
-                var title = window.WindowTitle;
-                var alias = window.WindowAlias;
-                var process = window.ProcessTitle;
-                var titleResults = Score(title, filterText);
-                var processResults = Score(process, processFilterText ?? filterText);
-                int titleRank = Rank(title, filterText, titleResults);
-                if (!string.IsNullOrEmpty(alias))
-                    titleRank = Math.Max(titleRank, Rank(alias, filterText, Score(alias, filterText)));
-                int processRank = Rank(process, processFilterText ?? filterText, processResults);
-                int rank = processFilterText == null ? Math.Max(titleRank, processRank)
-                    : titleRank == 0 || processRank == 0 ? 0 : titleRank * 5 + processRank;
-                return (rank, result: new FilterResult<T>
+                if (literal != null)
                 {
-                    AppWindow = window,
-                    WindowTitleMatchResults = titleResults,
-                    ProcessTitleMatchResults = processResults
-                });
+                    var natural = Match(window, literal, null);
+                    if (natural.Result != null)
+                        return (Score: natural.Score + 20 * terms.Length + 5, natural.Result);
+                }
+                return Match(window, terms, process);
             })
-            .Where(match => match.rank > 0)
-            .OrderByDescending(match => match.rank)
-            .ThenBy(match => context.RecentIndex?.Invoke(match.result.AppWindow) ?? 0)
-            .Select(match => match.result);
+                .Where(match => match.Result != null)
+                .OrderByDescending(match => match.Score)
+                .ThenBy(match => context.RecentIndex?.Invoke(match.Result.AppWindow) ?? 0)
+                .Select(match => match.Result);
         }
 
-        private static int Rank(string value, string pattern, List<MatchResult> matches)
-        {
-            if (string.IsNullOrEmpty(pattern)) return 1;
-            if (value == null) return 0;
-            if (value.Equals(pattern, StringComparison.OrdinalIgnoreCase)) return 4;
-            if (value.StartsWith(pattern, StringComparison.OrdinalIgnoreCase)) return 3;
-            if (value.Contains(pattern, StringComparison.OrdinalIgnoreCase)) return 2;
-            return matches.Any(match => match.Matched) ? 1 : 0;
-        }
+        private readonly record struct Term(string Text, bool Literal, bool Exclude);
 
-        private static List<MatchResult> Score(string title, string filterText)
+        private static IEnumerable<Term> ParseTerms(string query)
         {
-            var startsWithMatcher = new StartsWithMatcher();
-            var containsMatcher = new ContainsMatcher();
-            var significantCharactersMatcher = new SignificantCharactersMatcher();
-            var individualCharactersMatcher = new IndividualCharactersMatcher();
-
-            var results = new List<MatchResult>
+            for (int i = 0; i < query.Length;)
             {
-                startsWithMatcher.Evaluate(title, filterText),
-                significantCharactersMatcher.Evaluate(title, filterText),
-                containsMatcher.Evaluate(title, filterText),
-                individualCharactersMatcher.Evaluate(title, filterText)
-            };
+                if (char.IsWhiteSpace(query[i])) { i++; continue; }
+                bool exclude = query[i] == '-' && i + 1 < query.Length && !char.IsWhiteSpace(query[i + 1]);
+                if (exclude) i++;
+                bool quoted = query[i] == '"';
+                if (quoted) i++;
+                int start = i;
+                while (i < query.Length && (quoted ? query[i] != '"' : !char.IsWhiteSpace(query[i]))) i++;
+                if (i > start) yield return new Term(query[start..i], quoted || exclude, exclude);
+                if (quoted && i < query.Length) i++;
+            }
+        }
 
-            return results;
+        private static (int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, string process) where T : IWindowText
+        {
+            var app = new Field(window.ProcessTitle);
+            int score = 0;
+            if (!string.IsNullOrEmpty(process))
+            {
+                score = app.Find(new Term(process, false, false));
+                if (score == 0) return default;
+            }
+            var title = new Field(window.WindowTitle);
+            var alias = new Field(window.WindowAlias);
+            foreach (var term in terms)
+            {
+                int rank = Math.Max(title.Find(term), alias.Find(term));
+                if (process == null) rank = Math.Max(rank, app.Find(term));
+                if (term.Exclude ? rank != 0 : rank == 0) return default;
+                score += rank * 5;
+            }
+            return (score, new FilterResult<T>
+            {
+                AppWindow = window, TitleParts = title.Parts(), ProcessParts = app.Parts(), AliasParts = alias.Parts()
+            });
+        }
+
+        // Keep one union of hit positions so overlapping words never duplicate text.
+        private sealed class Field(string value)
+        {
+            private bool[] _hits;
+
+            public int Find(Term term)
+            {
+                if (value == null || term.Text.Length > value.Length) return 0;
+                int index = value.IndexOf(term.Text, StringComparison.OrdinalIgnoreCase);
+                if (index >= 0)
+                {
+                    if (!term.Exclude)
+                    {
+                        _hits ??= new bool[value.Length];
+                        for (int pos = index; pos >= 0; pos = value.IndexOf(term.Text, pos + term.Text.Length, StringComparison.OrdinalIgnoreCase))
+                            Array.Fill(_hits, true, pos, term.Text.Length);
+                    }
+                    return index != 0 ? 2 : value.Length == term.Text.Length ? 4 : 3;
+                }
+                if (term.Literal) return 0;
+
+                // Subsequence matching is linear even for long, repeated characters.
+                int next = 0;
+                foreach (char c in term.Text)
+                {
+                    next = value.IndexOf(c.ToString(), next, StringComparison.OrdinalIgnoreCase);
+                    if (next < 0) return 0;
+                    next++;
+                }
+                _hits ??= new bool[value.Length];
+                next = 0;
+                foreach (char c in term.Text)
+                {
+                    next = value.IndexOf(c.ToString(), next, StringComparison.OrdinalIgnoreCase);
+                    _hits[next++] = true;
+                }
+                return 1;
+            }
+
+            public IList<StringPart> Parts()
+            {
+                if (_hits == null) return [new StringPart(value ?? "")];
+                var parts = new List<StringPart>();
+                for (int i = 0; i < value.Length;)
+                {
+                    int start = i++;
+                    while (i < value.Length && _hits[i] == _hits[start]) i++;
+                    parts.Add(new StringPart(value[start..i], _hits[start]));
+                }
+                return parts;
+            }
         }
     }
 

@@ -53,9 +53,15 @@ internal static class AltTabCallbackProbe
             opened.SetValue(panel, true);
             Release(Keys.Tab);
             RequireVisible("releasing Tab preserves the active selection and panel");
+            var search = (TextBox)panel.FindName("tb");
+            search.IsEnabled = false;
+            AppShortcutProbe.ActivateFixture(panel, new WindowInteropHelper(panel).Handle);
             type.GetMethod("AltTabReleased", hidden).Invoke(panel, new object[] { true });
             Drain();
             RequireVisible("holding Ctrl at Alt release keeps the panel open");
+            if (!search.IsKeyboardFocused || (bool)auto.GetValue(panel))
+                throw new InvalidOperationException("Ctrl release mode did not focus search and disable auto switching.");
+            Console.WriteLine("PASS: Ctrl at Alt release enters search without changing the selected window");
             auto.SetValue(panel, false);
             Release(Keys.LMenu);
             RequireVisible("Alt release respects disabled automatic switching");
