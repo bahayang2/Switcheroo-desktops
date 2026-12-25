@@ -63,6 +63,11 @@ namespace Switcheroo
             var query = tb.IsEnabled ? tb.Text : "";
             UpdateDesktopScopes(query);
             ShowFilterRepairs(query);
+            UpdateFilterTags(query);
+        }
+
+        private void UpdateFilterTags(string query)
+        {
             if (_tagQuery == query)
                 return;
             _tagQuery = query;
@@ -216,8 +221,8 @@ namespace Switcheroo
         {
             if (!tb.IsKeyboardFocused)
                 return;
-            // TextBox may raise SelectionChanged before the edit's TextChanged notification.
-            UpdateFilterControls();
+            // Tags may need to close the old popup before TextChanged, but results have not changed yet.
+            UpdateFilterTags(tb.Text);
             if (tb.SelectionLength == 0 && tb.CaretIndex == tb.Text.Length && tb.Text.StartsWith('@')
                 && !TitleFormatter.Anonymize)
                 ShowSavedSearches();

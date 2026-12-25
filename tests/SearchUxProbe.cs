@@ -250,6 +250,24 @@ internal static class SearchUxProbe
             panel.UpdateLayout();
             Check(repairs.Children.Count == 1 && repairs.IsVisible, "only actionable filter repairs are offered");
             ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "repair.png"));
+            Check(search.Focus(), "search box can receive caret input for empty results");
+            var repair = repairs.Children[0];
+            foreach (var h in handles)
+            {
+                reads[h] = 0;
+                HwndSource.FromHwnd(h).AddHook(CountTitles);
+            }
+            try
+            {
+                search.CaretIndex = search.Text.IndexOf(term, StringComparison.Ordinal) + 2;
+                search.Select(search.CaretIndex, 1);
+                Check(reads.Values.Sum() == 0 && repairs.Children[0] == repair,
+                    $"caret edits preserve repairs without native reads: {reads.Values.Sum()}");
+            }
+            finally
+            {
+                foreach (var h in handles) HwndSource.FromHwnd(h).RemoveHook(CountTitles);
+            }
             ((Button)repairs.Children[0]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(search.Text.Trim() == "app:Switcheroo " + term && ranked.Count == 2 && (int)Field("_matchCount") == 4,
                 "repair keeps unrelated terms, restores matches and respects display cap");
