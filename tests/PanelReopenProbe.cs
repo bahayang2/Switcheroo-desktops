@@ -70,6 +70,7 @@ internal static class PanelReopenProbe
                 i => (i & 1) == 0 ? new[] { handles[1], handles[0] }.Concat(handles.Skip(2).Take(4)) : handles.Take(6));
             Measure("one-row", i =>
             {
+                fixtures[2].Title = $"Revised document {i}";
                 if ((i & 1) == 0)
                 {
                     extra.Show();
@@ -123,6 +124,9 @@ internal static class PanelReopenProbe
                         if (owned.Contains(handle))
                             current.Add(handle, (item, list.ItemContainerGenerator.ContainerFromIndex(row)));
                     }
+                    if (scenario == "one-row")
+                        Require(((AppWindowViewModel)current[handles[2]].Item).FormattedTitle == fixtures[2].Title,
+                            "A surviving window retained its old title.");
                     if (i == 0)
                     {
                         Point Tile(int index) => ((ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(index))

@@ -2549,12 +2549,30 @@ namespace Switcheroo
             // slots rather than tearing down the whole list and rebuilding every row template.
             var items = column.Windows;
             column.ListBox.SelectedItems.Clear();
+            // Align a surviving suffix before replacing data so a new first row doesn't shift every binding.
+            if (Math.Abs(items.Count - rows.Length) == 1)
+            {
+                int shared = 0;
+                while (shared < Math.Min(items.Count, rows.Length) &&
+                    items[items.Count - shared - 1].HWnd == rows[rows.Length - shared - 1].HWnd)
+                    shared++;
+                if (items.Count > rows.Length)
+                    items.RemoveAt(rows.Length - shared);
+                else
+                {
+                    int added = items.Count - shared;
+                    items.Insert(added, rows[added]);
+                }
+            }
             while (items.Count > rows.Length)
                 items.RemoveAt(items.Count - 1);
             for (int i = 0; i < rows.Length; i++)
             {
                 if (i < items.Count)
+                {
+                    if (items[i] == rows[i]) continue;
                     items[i] = rows[i];
+                }
                 else
                     items.Add(rows[i]);
             }
