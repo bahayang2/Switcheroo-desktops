@@ -72,6 +72,38 @@ internal static class FilterControlsProbe
             Check(popup.IsOpen && !KeyHandled(Key.Tab) && !popup.IsOpen, "Tab must pass to rank navigation");
             Type("desktop:");
             Check(KeyHandled(Key.Escape) && !popup.IsOpen && search.Text == "desktop:", "Escape damaged query");
+            Type("app:Other app:pro");
+            const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+            var snapshot = typeof(MainWindow).GetField("_unfilteredWindowList", hidden);
+            var original = (System.Collections.Generic.List<AppWindowViewModel>)snapshot.GetValue(panel);
+            var appKey = typeof(AppWindowViewModel).GetField("_appKey", hidden);
+            var read = typeof(AppWindowViewModel).GetField("_appKeyRead", hidden);
+            var open = typeof(MainWindow).GetMethod("ShowFilterChoices", hidden);
+            var rows = new[] { "Editor", "Editor Pro", "editor Pro Plus", "Editor Pro", "App3" }.Select(name =>
+            {
+                var row = new AppWindowViewModel(original[0].AppWindow);
+                appKey.SetValue(row, name);
+                read.SetValue(row, true);
+                return row;
+            }).ToList();
+            snapshot.SetValue(panel, rows);
+            try
+            {
+                open.Invoke(panel, new object[] { null });
+                int Count(string token)
+                {
+                    var choice = choices.Items.Cast<object>().Single(c => (string)c.GetType().GetProperty("Token").GetValue(c) == token);
+                    return (int)choice.GetType().GetProperty("Count").GetValue(choice);
+                }
+                Check(Count("app:Editor") == 3 && Count("app:\"Editor Pro\"") == 3 &&
+                    Count("app:\"editor Pro Plus\"") == 1 && Count("app:App3") == 0,
+                    "App counts must replace only the first app filter and include substring matches");
+                var tokens = choices.Items.Cast<object>().Select(c => (string)c.GetType().GetProperty("Token").GetValue(c))
+                    .Where(token => token?.StartsWith("app:") == true);
+                Check(tokens.SequenceEqual(new[] { "app:Editor", "app:\"Editor Pro\"", "app:\"editor Pro Plus\"", "app:App3" }),
+                    "App options must remain ordered with zero-result choices last");
+            }
+            finally { snapshot.SetValue(panel, original); }
             Console.WriteLine("PASS: filter picker, counts, completion, keyboard routing and quoted tag removal");
             return 0;
         }

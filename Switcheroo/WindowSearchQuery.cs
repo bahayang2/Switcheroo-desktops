@@ -137,8 +137,9 @@ namespace Switcheroo
             if (_apps.Count != 0)
             {
                 var app = row.AppKey ?? row.ProcessTitle;
-                if (app == null || !_apps.All(term => app.Contains(term, StringComparison.OrdinalIgnoreCase)))
-                    return false;
+                if (app == null) return false;
+                foreach (var term in _apps)
+                    if (!app.Contains(term, StringComparison.OrdinalIgnoreCase)) return false;
             }
             foreach (var target in _desktops)
             {

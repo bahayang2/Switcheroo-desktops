@@ -290,15 +290,28 @@ namespace Switcheroo
             }
             if (target == null || target.Value.Kind == "app")
             {
+                // Each app choice replaces the same token. Apply the other filters only once.
+                var otherFilters = new WindowSearchQuery(target == null
+                    ? WindowSearchQuery.Replace(query, FilterToEdit(query, null, "app:"), "", out _)
+                    : baseQuery);
+                var counts = candidates.Where(row => MatchesFilters(otherFilters, row))
+                    .Select(row => row.AppKey ?? row.ProcessTitle)
+                    .Where(app => !string.IsNullOrEmpty(app))
+                    .GroupBy(app => app, StringComparer.OrdinalIgnoreCase)
+                    .Select(group => (Name: group.Key, Count: group.Count())).ToArray();
                 var groups = rows.Select(row => row.AppKey ?? row.ProcessTitle)
                     .Where(app => !string.IsNullOrWhiteSpace(app) && !app.Contains('"')
                         && app.Contains(prefix, StringComparison.OrdinalIgnoreCase))
-                    .GroupBy(app => app, StringComparer.OrdinalIgnoreCase)
-                    .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase);
-                foreach (var group in groups)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(app => app, StringComparer.OrdinalIgnoreCase);
+                foreach (var app in groups)
                 {
-                    var token = WindowSearchQuery.AppToken(group.Key);
-                    AddChoice(token, token);
+                    var token = WindowSearchQuery.AppToken(app);
+                    int count = 0;
+                    foreach (var group in counts)
+                        if (group.Name.Contains(app, StringComparison.OrdinalIgnoreCase))
+                            count += group.Count;
+                    options.Add(new(token, token, count));
                 }
             }
             options = options.Take(commandCount).Concat(options.Skip(commandCount).OrderBy(option => option.Count == 0)).ToList();
