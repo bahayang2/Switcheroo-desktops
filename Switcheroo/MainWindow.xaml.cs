@@ -276,25 +276,31 @@ namespace Switcheroo
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var modifiers = Keyboard.Modifiers;
-            if (EmptySearchState.IsKeyboardFocusWithin && modifiers is ModifierKeys.None or ModifierKeys.Control &&
-                key is Key.Back or Key.Delete)
+            if (EmptySearchState.IsKeyboardFocusWithin)
             {
-                var command = (key, modifiers) switch
+                RoutedCommand command = (key, modifiers) switch
                 {
+                    (Key.A, ModifierKeys.Control) => ApplicationCommands.SelectAll,
+                    (Key.Z, ModifierKeys.Control) => ApplicationCommands.Undo,
+                    (Key.Y, ModifierKeys.Control) => ApplicationCommands.Redo,
                     (Key.Back, ModifierKeys.Control) => EditingCommands.DeletePreviousWord,
                     (Key.Delete, ModifierKeys.Control) => EditingCommands.DeleteNextWord,
-                    (Key.Back, _) => EditingCommands.Backspace,
-                    _ => EditingCommands.Delete
+                    (Key.Back, ModifierKeys.None) => EditingCommands.Backspace,
+                    (Key.Delete, ModifierKeys.None) => EditingCommands.Delete,
+                    _ => null
                 };
-                FocusSearch();
-                command.Execute(null, tb);
-                e.Handled = true;
-                return;
+                if (command != null)
+                {
+                    FocusSearch();
+                    command.Execute(null, tb);
+                    e.Handled = true;
+                    return;
+                }
+                if (modifiers is ModifierKeys.None or ModifierKeys.Shift &&
+                    key is >= Key.D0 and <= Key.Z or >= Key.NumPad0 and <= Key.Divide or
+                        >= Key.OemSemicolon and <= Key.OemBackslash or Key.ImeProcessed or Key.DeadCharProcessed)
+                    Keyboard.Focus(tb);
             }
-            if (EmptySearchState.IsKeyboardFocusWithin && modifiers is ModifierKeys.None or ModifierKeys.Shift &&
-                key is >= Key.D0 and <= Key.Z or >= Key.NumPad0 and <= Key.Divide or
-                    >= Key.OemSemicolon and <= Key.OemBackslash or Key.ImeProcessed or Key.DeadCharProcessed)
-                Keyboard.Focus(tb);
             // Function-key commands remain reachable before releasing Alt in the Alt+Tab panel.
             bool panelFunctionKey = modifiers is ModifierKeys.None or ModifierKeys.Alt;
             if (key is Key.LeftCtrl or Key.RightCtrl && !e.IsRepeat)

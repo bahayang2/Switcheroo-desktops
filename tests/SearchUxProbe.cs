@@ -398,6 +398,12 @@ internal static class SearchUxProbe
                 finally { if (reverse) shift.Release(); }
                 panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             }
+            void Ctrl(Keys key)
+            {
+                control.Press();
+                try { Press(key); }
+                finally { control.Release(); }
+            }
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
             var helpPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");
@@ -421,9 +427,22 @@ internal static class SearchUxProbe
             search.CaretIndex = search.Text.Length;
             Press(Keys.Tab);
             Check(emptyClear.IsKeyboardFocused, "zero results without repair offer clear search");
+            Ctrl(Keys.A);
+            Check(search.IsKeyboardFocused && search.SelectedText == "NoMatchingFixture12345",
+                "Ctrl+A from an empty action selects the query");
+            search.CaretIndex = search.Text.Length;
+            Press(Keys.Tab);
             Press(Keys.Back);
             Check(search.IsKeyboardFocused && search.Text == "NoMatchingFixture1234",
                 "Backspace on an empty action edits the query once");
+            Press(Keys.Tab);
+            Ctrl(Keys.Z);
+            Check(search.IsKeyboardFocused && search.Text == "NoMatchingFixture12345",
+                "Ctrl+Z from an empty action restores the character");
+            Press(Keys.Tab);
+            Ctrl(Keys.Y);
+            Check(search.IsKeyboardFocused && search.Text == "NoMatchingFixture1234",
+                "Ctrl+Y from an empty action reapplies the deletion");
             search.Undo();
             Check(search.Text == "NoMatchingFixture12345", "Undo restores the character removed from an empty action");
             search.Select(17, 5);
@@ -436,17 +455,13 @@ internal static class SearchUxProbe
             search.Text = "NoMatchingFixture12345 extra";
             search.CaretIndex = search.Text.Length;
             Press(Keys.Tab);
-            control.Press();
-            try { Press(Keys.Back); }
-            finally { control.Release(); }
+            Ctrl(Keys.Back);
             Check(search.IsKeyboardFocused && search.Text.TrimEnd() == "NoMatchingFixture12345",
                 "Ctrl+Backspace from an empty action removes the previous word");
             search.Text = "extra NoMatchingFixture12345";
             search.CaretIndex = 0;
             Press(Keys.Tab);
-            control.Press();
-            try { Press(Keys.Delete); }
-            finally { control.Release(); }
+            Ctrl(Keys.Delete);
             Check(search.IsKeyboardFocused && search.Text.TrimStart() == "NoMatchingFixture12345",
                 "Ctrl+Delete from an empty action removes the next word");
             search.Text = "NoMatchingFixture12345";
