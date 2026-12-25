@@ -178,12 +178,12 @@ namespace Switcheroo
             _foregroundWindow == null ? "" : new AppWindow(_foregroundWindow.HWnd).ProcessTitle;
 
         // All choices share the same text. Match it once, before the display cap.
-        private AppWindowViewModel[] TextCandidates(string text)
+        private AppWindowViewModel[] TextCandidates(string text, IEnumerable<AppWindowViewModel> rows)
         {
-            if (string.IsNullOrWhiteSpace(text)) return _unfilteredWindowList.ToArray();
+            if (string.IsNullOrWhiteSpace(text)) return rows.ToArray();
             var context = new WindowFilterContext<AppWindowViewModel>
             {
-                Windows = _unfilteredWindowList,
+                Windows = rows,
                 GetForegroundWindowProcessTitle = GetForegroundProcessTitle
             };
             return new WindowFilterer().Candidates(context, text).ToArray();
@@ -205,10 +205,19 @@ namespace Switcheroo
             if (query.Length == 0 || _matchCount != 0 || _unfilteredWindowList == null) return;
             var search = ParseCurrentQuery(query);
             if (!search.HasFilters) return;
-            var candidates = TextCandidates(search.Text);
-            foreach (var filter in search.Filters)
+            var repairs = search.Filters.Select(filter => (filter,
+                reduced: new WindowSearchQuery(WindowSearchQuery.Replace(query, filter, "", out _)))).ToArray();
+            // A window that fails every single-filter repair need not supply a native title.
+            bool Recoverable(AppWindowViewModel row)
             {
-                var reduced = new WindowSearchQuery(WindowSearchQuery.Replace(query, filter, "", out _));
+                foreach (var repair in repairs)
+                    if (MatchesFilters(repair.reduced, row)) return true;
+                return false;
+            }
+            var candidates = TextCandidates(search.Text, repairs.Length > 1 && search.Text.Length != 0
+                ? _unfilteredWindowList.Where(Recoverable) : _unfilteredWindowList);
+            foreach (var (filter, reduced) in repairs)
+            {
                 int count = candidates.Count(row => MatchesFilters(reduced, row));
                 if (count == 0) continue;
                 var text = string.Format(UiStrings.Get("Remove {0} · {1} results"), filter.Token, count);
@@ -259,7 +268,7 @@ namespace Switcheroo
             var baseQuery = target is Filter editing
                 ? new WindowSearchQuery(WindowSearchQuery.Replace(query, editing, "", out _))
                 : ParseCurrentQuery(query);
-            var candidates = TextCandidates(baseQuery.Text);
+            var candidates = TextCandidates(baseQuery.Text, rows);
             void AddChoice(string token, string label)
             {
                 var updated = new WindowSearchQuery(WindowSearchQuery.Replace(query, FilterToEdit(query, target, token), token, out _));

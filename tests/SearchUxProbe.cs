@@ -186,6 +186,21 @@ internal static class SearchUxProbe
             foreach (var h in handles) HwndSource.FromHwnd(h).AddHook(CountTitles);
             try
             {
+                search.Text = $"desktop:98765 is:minimized {term}";
+                var suggestions = (StackPanel)panel.FindName("FilterRepairs");
+                Check(ranked.Count == 0 && suggestions.Children.Count == 1 &&
+                    ((Button)suggestions.Children[0]).ToolTip.ToString().Contains("desktop:98765"),
+                    "only removing the missing desktop recovers the minimized fixture");
+                Check(reads.All(pair => pair.Value == (pair.Key == handles[1] ? 1 : 0)),
+                    "repair queries read only recoverable window titles: " + string.Join(",", reads.Values));
+                foreach (var h in handles) reads[h] = 0;
+                search.Text = $"is:minimized is:restored {term}";
+                Check(suggestions.Children.Count == 2 &&
+                    ((Button)suggestions.Children[0]).ToolTip.ToString().Contains("is:minimized") &&
+                    ((Button)suggestions.Children[1]).ToolTip.ToString().Contains("is:restored") &&
+                    reads.Values.All(count => count == 1),
+                    "alternate repairs preserve query order and read each possible title once");
+                foreach (var h in handles) reads[h] = 0;
                 search.Text = "app:Switcheroo";
                 Check(ranked.Count == 2 && ranked[0].HWnd == handles[1], "filter-only results keep recent-first ordering");
                 Check(reads.All(pair => pair.Value == (ranked.Any(row => row.HWnd == pair.Key) ? 1 : 0)),
