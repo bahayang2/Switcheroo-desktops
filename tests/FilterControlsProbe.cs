@@ -154,6 +154,14 @@ internal static class FilterControlsProbe
             snapshot.SetValue(panel, rows);
             try
             {
+                Type("app:Ed");
+                var editorChoices = choices.ItemsSource;
+                Type("app:Edi");
+                Check(popup.IsOpen && choices.ItemsSource == editorChoices && choices.SelectedIndex == -1 &&
+                    Count("app:Editor") == 4, "Equivalent suggestions should keep their list without preselection");
+                Check(KeyHandled(Key.Down) && KeyHandled(Key.Enter) && search.Text.Trim() == "app:Editor",
+                    "A retained suggestion must replace the latest prefix");
+                Type("app:Other app:pro");
                 open.Invoke(panel, new object[] { null });
                 Check(Count("app:Editor") == 3 && Count("app:\"Editor Pro\"") == 3 &&
                     Count("app:\"editor Pro Plus\"") == 1 && Count("app:App3") == 0,

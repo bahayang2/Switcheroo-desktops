@@ -394,11 +394,12 @@ namespace Switcheroo
         {
             if (options.Count > 0)
                 HelpPopup.IsOpen = false;
-            FilterChoices.ItemsSource = options;
+            if (FilterChoices.ItemsSource is not List<FilterChoice> current || !current.SequenceEqual(options))
+                FilterChoices.ItemsSource = options;
             FilterChoices.SelectedIndex = options.Count > 0 && selectFirst ? 0 : -1;
             FilterPopup.IsOpen = options.Count > 0;
             if (FilterPopup.IsOpen)
-                FilterChoices.ScrollIntoView(options[0]);
+                FilterChoices.ScrollIntoView(FilterChoices.Items[0]);
         }
 
         private void FilterChoice_MouseUp(object sender, MouseButtonEventArgs e)
