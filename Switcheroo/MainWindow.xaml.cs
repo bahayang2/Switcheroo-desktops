@@ -313,7 +313,7 @@ namespace Switcheroo
                 if (!e.IsRepeat)
                     JumpToRank(key >= Key.NumPad0 ? key - Key.NumPad0 : key - Key.D0);
             }
-            else if (key == Key.L && modifiers == ModifierKeys.Control && !IsWindowActionOpen)
+            else if (key == Key.L && modifiers == ModifierKeys.Control && !IsSearchCommandBlocked)
             {
                 e.Handled = true;
                 if (!e.IsRepeat) EditKeywords(select: true);
@@ -333,7 +333,7 @@ namespace Switcheroo
                 if (!e.IsRepeat)
                     MoveSelectionToAdjacentDesktop(key == Key.Left ? -1 : 1);
             }
-            else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsRefreshBlocked)
+            else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsSearchCommandBlocked)
             {
                 e.Handled = true;
                 if (!e.IsRepeat) LoadData(InitialFocus.NextItem);
@@ -2263,9 +2263,9 @@ namespace Switcheroo
             }
         }
 
-        private bool IsRefreshBlocked => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement ||
+        private bool IsSearchCommandBlocked => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement ||
             _editingSavedSearch || HelpPopup.IsOpen;
-        private bool IsWindowActionOpen => IsRefreshBlocked || FilterPopup.IsOpen;
+        private bool IsWindowActionOpen => IsSearchCommandBlocked || FilterPopup.IsOpen;
 
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {

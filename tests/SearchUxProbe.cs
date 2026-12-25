@@ -566,12 +566,19 @@ internal static class SearchUxProbe
             Press(Keys.Tab);
             Press(Keys.Enter);
             Check(search.IsKeyboardFocused && search.Text == "", "keyboard clear restores the full list");
-            search.Text = "file app:\"Two Words\" -draft desktop:current \"more text\"";
-            var selectKey = new KeyboardKey(Keys.L);
-            control.Press();
-            try { selectKey.Press(); selectKey.Release(); }
-            finally { control.Release(); }
+            const string trailingFilter = "Ledger desktop:current report monitor:1";
+            search.Text = trailingFilter;
+            search.CaretIndex = search.Text.Length;
             panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(completionPopup.IsOpen, "A final monitor token offers completions before Ctrl+L");
+            Ctrl(Keys.L);
+            Check(!completionPopup.IsOpen && search.IsKeyboardFocused && search.SelectedText == "Ledger report" &&
+                search.Text == "desktop:current monitor:1 Ledger report",
+                "Ctrl+L dismisses completions and preserves both filter tokens");
+            Ctrl(Keys.Z);
+            Check(search.Text == trailingFilter, "Undo restores original filter positions after Ctrl+L");
+            search.Text = "file app:\"Two Words\" -draft desktop:current \"more text\"";
+            Ctrl(Keys.L);
             Check(search.SelectedText == "file -draft \"more text\"", "Ctrl+L selects only interleaved keywords");
             search.SelectedText = "新搜尋";
             Check(search.Text == "app:\"Two Words\" desktop:current 新搜尋", "replacement keeps both filters");
