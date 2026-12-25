@@ -78,6 +78,10 @@ internal static class FilterControlsProbe
             Check(!KeyHandled(Key.Up), "Closed completion stole navigation");
             Check(!KeyHandled(Key.PageDown), "Closed completion stole Page Down");
             Type("fixture desktop:");
+            Check(popup.IsOpen, "Desktop completion missing at the end of the query");
+            search.CaretIndex = "fixture".Length;
+            Check(!popup.IsOpen, "A colon after the caret should not trigger completion");
+            search.CaretIndex = search.Text.Length;
             Check(popup.IsOpen && KeyHandled(Key.Enter) && search.Text.Trim() == "fixture desktop:1",
                 "Desktop completion failed");
             const string prefix = "fixture desktop:\"cur";

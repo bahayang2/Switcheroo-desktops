@@ -87,7 +87,8 @@ namespace Switcheroo
 
         internal static Filter? CompletionAt(string query, int caret)
         {
-            if (caret == 0 || (caret < query.Length && !char.IsWhiteSpace(query[caret])))
+            if (caret == 0 || (caret < query.Length && !char.IsWhiteSpace(query[caret])) ||
+                !query.AsSpan(0, caret).Contains(':'))
                 return null;
             var match = Completion.Match(query[..caret]);
             if (!match.Success)

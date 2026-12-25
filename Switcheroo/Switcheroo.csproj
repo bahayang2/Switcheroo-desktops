@@ -5,7 +5,7 @@
     <AssemblyTitle>Switcheroo</AssemblyTitle>
     <Product>Switcheroo</Product>
     <Copyright>Copyright © 2009, 2010, 2014</Copyright>
-    <Version>9.3.1.79</Version>
+    <Version>9.3.1.80</Version>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
