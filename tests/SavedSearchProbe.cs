@@ -82,6 +82,10 @@ internal static class SavedSearchProbe
             Check(stored.Contains("Reports"), "Explicit save did not persist");
             Type("@por");
             Check(popup.IsOpen && Label(0) == "@Reports", "Name matching failed");
+            ProbeProgram.LoadPanel(panel);
+            Idle();
+            Check(popup.IsOpen && choices.Items.Count == 1 && choices.SelectedIndex == 0 && Label(0) == "@Reports",
+                "Reloading windows replaced the saved-search picker with filter choices");
             Check(KeyHandled(Key.PageDown) && popup.IsOpen && search.Text == "@por",
                 "Paging a single saved search should not apply it");
             Check(KeyHandled(Key.Escape) && search.Text == "@por", "Escape replaced the search");

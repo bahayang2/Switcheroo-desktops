@@ -279,6 +279,20 @@ namespace Switcheroo
         private void FilterFocusLost(object sender, KeyboardFocusChangedEventArgs e) =>
             FilterPopup.IsOpen = false;
 
+        private void RefreshFilterChoices()
+        {
+            // The @ picker shares this popup but has no window counts to refresh.
+            if (!FilterPopup.IsOpen || !FilterChoices.Items.Cast<FilterChoice>().Any(c => c.Count.HasValue))
+                return;
+
+            var selected = FilterChoices.SelectedItem as FilterChoice;
+            ShowFilterChoices(_completion);
+            FilterChoices.SelectedItem = selected == null ? null : FilterChoices.Items.Cast<FilterChoice>()
+                .FirstOrDefault(c => c.Token == selected.Token && c.Label == selected.Label);
+            if (FilterChoices.SelectedItem != null)
+                FilterChoices.ScrollIntoView(FilterChoices.SelectedItem);
+        }
+
         private void ShowFilterChoices(Filter? target)
         {
             var rows = _unfilteredWindowList;

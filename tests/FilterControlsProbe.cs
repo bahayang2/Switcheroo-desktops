@@ -18,8 +18,9 @@ internal static class FilterControlsProbe
             Theme.Apply();
             var panel = new MainWindow();
             app.MainWindow = panel;
-            for (int i = 0; i < 2; i++)
-                new Window { Title = "Filter fixture " + i, Width = 220, Height = 90, ShowActivated = false }.Show();
+            var fixtures = Enumerable.Range(0, 2).Select(i =>
+                new Window { Title = "Filter fixture " + i, Width = 220, Height = 90, ShowActivated = false }).ToArray();
+            foreach (var fixture in fixtures) fixture.Show();
             ProbeProgram.ShowPanel(panel);
             var search = (TextBox)panel.FindName("tb");
             var tags = (WrapPanel)panel.FindName("FilterTags");
@@ -105,6 +106,36 @@ internal static class FilterControlsProbe
             Check(popup.IsOpen && !KeyHandled(Key.Tab) && !popup.IsOpen, "Tab must pass to rank navigation");
             Type("desktop:");
             Check(KeyHandled(Key.Escape) && !popup.IsOpen && search.Text == "desktop:", "Escape damaged query");
+            const string partial = "\"Filter fixture\" is:";
+            Type(partial);
+            object Choice(string token) => choices.Items.Cast<object>().Single(item =>
+                (string)item.GetType().GetProperty("Token").GetValue(item) == token);
+            int Count(string token)
+            {
+                var choice = Choice(token);
+                return (int)choice.GetType().GetProperty("Count").GetValue(choice);
+            }
+            void Refresh()
+            {
+                var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(search), 0, Key.F5)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                search.RaiseEvent(key);
+                Check(key.Handled, "Open filter suggestions blocked the F5 refresh command");
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            const string restored = "is:restored";
+            Check(popup.IsOpen && Count(restored) == 2, "Expected two restored fixture windows");
+            choices.SelectedItem = Choice(restored);
+            fixtures[1].Title = "Renamed";
+            Refresh();
+            Check(popup.IsOpen && Count(restored) == 1 && choices.SelectedItem == Choice(restored) &&
+                search.IsKeyboardFocused && search.Text == partial && search.CaretIndex == partial.Length,
+                $"F5 must refresh suggestions without losing selection or input: open={popup.IsOpen}, count={Count(restored)}");
+            fixtures[1].Title = "Filter fixture 1";
+            Type(partial + "re");
+            Refresh();
+            Check(popup.IsOpen && Count(restored) == 2 && choices.SelectedIndex == -1,
+                "F5 must not preselect an unselected partial completion");
             Type("app:Other app:pro");
             const BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
             var snapshot = typeof(MainWindow).GetField("_unfilteredWindowList", hidden);
@@ -124,11 +155,6 @@ internal static class FilterControlsProbe
             try
             {
                 open.Invoke(panel, new object[] { null });
-                int Count(string token)
-                {
-                    var choice = choices.Items.Cast<object>().Single(c => (string)c.GetType().GetProperty("Token").GetValue(c) == token);
-                    return (int)choice.GetType().GetProperty("Count").GetValue(choice);
-                }
                 Check(Count("app:Editor") == 3 && Count("app:\"Editor Pro\"") == 3 &&
                     Count("app:\"editor Pro Plus\"") == 1 && Count("app:App3") == 0,
                     "App counts must replace only the first app filter and include substring matches");

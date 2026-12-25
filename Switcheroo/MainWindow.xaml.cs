@@ -333,7 +333,7 @@ namespace Switcheroo
                 if (!e.IsRepeat)
                     MoveSelectionToAdjacentDesktop(key == Key.Left ? -1 : 1);
             }
-            else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsWindowActionOpen)
+            else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsRefreshBlocked)
             {
                 e.Handled = true;
                 if (!e.IsRepeat) LoadData(InitialFocus.NextItem);
@@ -1011,6 +1011,7 @@ namespace Switcheroo
             // Activate the calculated column
             SetActiveColumn(newActiveIndex, focus, false);
             UpdateSearchPresentation();
+            RefreshFilterChoices();
 
             long tAfterSetActiveColumn = sw.ElapsedMilliseconds;
 
@@ -2262,8 +2263,9 @@ namespace Switcheroo
             }
         }
 
-        private bool IsWindowActionOpen => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement || _editingSavedSearch ||
-            HelpPopup.IsOpen || FilterPopup.IsOpen;
+        private bool IsRefreshBlocked => _rowContextMenu?.IsOpen == true || _confirmingShortcutReplacement ||
+            _editingSavedSearch || HelpPopup.IsOpen;
+        private bool IsWindowActionOpen => IsRefreshBlocked || FilterPopup.IsOpen;
 
         private void MainWindow_OnLostFocus(object sender, EventArgs e)
         {
