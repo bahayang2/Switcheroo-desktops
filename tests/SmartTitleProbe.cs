@@ -142,9 +142,23 @@ internal static class SmartTitleProbe
                 "A literal prefix and alias must survive together with the original title.");
             var highlighter = new XamlHighlighter();
             var process = new TextBlock();
+            FormattedTextAttribute.SetFormattedText(process, " <Bold>甲</Bold><Bold>👩‍💻</Bold>  B ");
+            string ProcessText() => new TextRange(process.ContentStart, process.ContentEnd).Text;
+            Require(ProcessText() == " 甲👩‍💻  B " && process.Inlines.OfType<Bold>()
+                .Select(b => ((Run)b.Inlines.FirstInline).Text).SequenceEqual(new[] { "甲", "👩‍💻" }),
+                $"Adjacent matches must retain their boundaries and spaces: '{ProcessText()}', Text='{process.Text}'.");
+            foreach (string invalid in new[] { "<Bold>ok</Bold><Bold>open", "<Bold>x</Bold>]]>", "<Bold>\u0001</Bold>" })
+            {
+                FormattedTextAttribute.SetFormattedText(process, invalid);
+                Require(ProcessText() == invalid && !process.Inlines.OfType<Bold>().Any(),
+                    "Invalid markup must render in full without partial highlighting.");
+            }
+            search.Markup = "<Bold>one\r\ntwo</Bold> three";
+            Layout(1200);
+            Require(matched.Text == "one two three", "Preserve XML newline handling.");
             FormattedTextAttribute.SetFormattedText(process, highlighter.Highlight(
                 new[] { new Switcheroo.Core.Matchers.StringPart(literal) }));
-            Require(new TextRange(process.ContentStart, process.ContentEnd).Text == literal &&
+            Require(ProcessText() == literal &&
                 !process.Inlines.OfType<Bold>().Any(), "An unmatched field must retain literal tags.");
             search.Markup = highlighter.Highlight(new[] { new Switcheroo.Core.Matchers.StringPart(literal),
                 new Switcheroo.Core.Matchers.StringPart(" hit", true) });
