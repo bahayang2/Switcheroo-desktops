@@ -1725,7 +1725,7 @@ namespace Switcheroo
 
         private void FilterList(string query)
         {
-            var search = new WindowSearchQuery(query);
+            var search = ParseCurrentQuery(query);
             bool edited = _rankedQuery != query;
             if (edited)
             {

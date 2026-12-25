@@ -69,7 +69,7 @@ namespace Switcheroo
         private void EditKeywords(bool select)
         {
             FocusSearch();
-            var query = new WindowSearchQuery(tb.Text);
+            var query = ParseCurrentQuery(tb.Text);
             // One contiguous selection lets native editing and IME replace interleaved terms.
             string prefix = string.Concat(query.Filters.Select(filter => filter.Token + " "));
             string keywords = select ? query.Text : "";

@@ -15,6 +15,14 @@ namespace Switcheroo
         private sealed record FilterChoice(string Token, string Label, int? Count = null, Action Command = null);
         private Filter? _completion;
         private string _tagQuery;
+        private (string Text, WindowSearchQuery Parsed) _currentQuery;
+
+        private WindowSearchQuery ParseCurrentQuery(string query)
+        {
+            if (_currentQuery.Text != query)
+                _currentQuery = (query, new WindowSearchQuery(query));
+            return _currentQuery.Parsed;
+        }
 
         private void WireDesktopFilter(Border header, VirtualDesktop desktop)
         {
@@ -48,7 +56,7 @@ namespace Switcheroo
             var query = tb.Text;
             var token = "monitor:" + number;
             bool remove = false;
-            foreach (var filter in new WindowSearchQuery(query).Filters.Where(f => f.Kind == "monitor").Reverse())
+            foreach (var filter in ParseCurrentQuery(query).Filters.Where(f => f.Kind == "monitor").Reverse())
             {
                 remove |= filter.Token.Equals(token, StringComparison.OrdinalIgnoreCase);
                 query = WindowSearchQuery.Replace(query, filter, "", out _);
@@ -73,7 +81,7 @@ namespace Switcheroo
             _tagQuery = query;
             FilterPopup.IsOpen = false;
             FilterTags.Children.Clear();
-            var parsed = new WindowSearchQuery(query);
+            var parsed = ParseCurrentQuery(query);
             ClearSearchButton.Visibility = parsed.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             ClearAllFilters.Visibility = parsed.HasFilters ? Visibility.Visible : Visibility.Collapsed;
             foreach (var filter in parsed.Filters)
@@ -107,8 +115,8 @@ namespace Switcheroo
             FilterPopup.IsOpen = false;
         }
 
-        private static Filter FilterToEdit(string query, Filter? target, string token) =>
-            target ?? new WindowSearchQuery(query).Filters
+        private Filter FilterToEdit(string query, Filter? target, string token) =>
+            target ?? ParseCurrentQuery(query).Filters
                 .FirstOrDefault(f => token.StartsWith(f.Kind + ":", StringComparison.OrdinalIgnoreCase) &&
                     (f.Kind != "is" || f.Token[3..].Trim('"').Equals("pinned", StringComparison.OrdinalIgnoreCase)
                         == token.Equals("is:pinned", StringComparison.OrdinalIgnoreCase)),
@@ -135,7 +143,7 @@ namespace Switcheroo
         private void UpdateDesktopScopes(string query)
         {
             bool multiple = _desktopColumns.Count > 1;
-            var desktopFilters = new WindowSearchQuery(query).Filters.Where(f => f.Kind == "desktop").ToArray();
+            var desktopFilters = ParseCurrentQuery(query).Filters.Where(f => f.Kind == "desktop").ToArray();
             bool unknown = !_currentDesktopId.HasValue;
             foreach (var column in _desktopColumns)
                 column.Location.Visibility = multiple && column.Desktop.Id == _currentDesktopId
@@ -153,7 +161,7 @@ namespace Switcheroo
         {
             FocusSearch();
             var query = tb.Text;
-            foreach (var filter in new WindowSearchQuery(query).Filters.Where(f => f.Kind == "desktop").Reverse())
+            foreach (var filter in ParseCurrentQuery(query).Filters.Where(f => f.Kind == "desktop").Reverse())
                 query = WindowSearchQuery.Replace(query, filter, "", out _);
             var token = (sender as FrameworkElement)?.Tag as string;
             tb.Text = token == null ? query : WindowSearchQuery.Replace(query, new Filter(query.Length, "", ""), token, out _);
@@ -191,7 +199,7 @@ namespace Switcheroo
         {
             FilterRepairs.Children.Clear();
             if (query.Length == 0 || _matchCount != 0 || _unfilteredWindowList == null) return;
-            var search = new WindowSearchQuery(query);
+            var search = ParseCurrentQuery(query);
             if (!search.HasFilters) return;
             var candidates = TextCandidates(search.Text);
             foreach (var filter in search.Filters)
@@ -244,8 +252,10 @@ namespace Switcheroo
             var prefix = target?.Token[(target.Value.Kind.Length + 1)..].TrimStart('"') ?? "";
             var options = new List<FilterChoice>();
             var query = tb.Text;
-            var baseQuery = target is Filter editing ? WindowSearchQuery.Replace(query, editing, "", out _) : query;
-            var candidates = TextCandidates(new WindowSearchQuery(baseQuery).Text);
+            var baseQuery = target is Filter editing
+                ? new WindowSearchQuery(WindowSearchQuery.Replace(query, editing, "", out _))
+                : ParseCurrentQuery(query);
+            var candidates = TextCandidates(baseQuery.Text);
             void AddChoice(string token, string label)
             {
                 var updated = new WindowSearchQuery(WindowSearchQuery.Replace(query, FilterToEdit(query, target, token), token, out _));
@@ -296,9 +306,9 @@ namespace Switcheroo
             if (target == null || target.Value.Kind == "app")
             {
                 // Each app choice replaces the same token. Apply the other filters only once.
-                var otherFilters = new WindowSearchQuery(target == null
-                    ? WindowSearchQuery.Replace(query, FilterToEdit(query, null, "app:"), "", out _)
-                    : baseQuery);
+                var otherFilters = target == null
+                    ? new WindowSearchQuery(WindowSearchQuery.Replace(query, FilterToEdit(query, null, "app:"), "", out _))
+                    : baseQuery;
                 var counts = candidates.Where(row => MatchesFilters(otherFilters, row))
                     .Select(row => row.AppKey ?? row.ProcessTitle)
                     .Where(app => !string.IsNullOrEmpty(app))
