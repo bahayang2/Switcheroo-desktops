@@ -81,7 +81,10 @@ namespace Switcheroo
                 return;
             var previous = _tagQuery;
             _tagQuery = parsed;
-            FilterPopup.IsOpen = false;
+            // A moving caret will refresh or dismiss the completion in SelectionChanged.
+            if (FilterPopup.IsOpen && (_completion is not Filter active || !tb.IsKeyboardFocused ||
+                tb.SelectionLength != 0 || tb.CaretIndex == active.Start + active.Token.Length))
+                FilterPopup.IsOpen = false;
             ClearSearchButton.Visibility = parsed.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Each click captures the token's position as well as its text.
             if (previous != null && previous.Filters.SequenceEqual(parsed.Filters))
@@ -272,7 +275,6 @@ namespace Switcheroo
         {
             if (!tb.IsKeyboardFocused)
                 return;
-            // Tags may need to close the old popup before TextChanged, but results have not changed yet.
             UpdateFilterTags(tb.Text);
             if (tb.SelectionLength == 0 && tb.CaretIndex == tb.Text.Length && tb.Text.StartsWith('@')
                 && !TitleFormatter.Anonymize)

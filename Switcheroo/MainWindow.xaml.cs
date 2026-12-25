@@ -403,6 +403,13 @@ namespace Switcheroo
                 _helpEscape = false;
                 e.Handled = true;
             }
+            else if (key == Key.Escape && (HelpPopup.IsOpen || FilterPopup.IsOpen))
+            {
+                // The panel can receive Escape up without the matching key down.
+                if (HelpPopup.IsOpen) ToggleHelp();
+                else FilterPopup.IsOpen = false;
+                e.Handled = true;
+            }
             if (!e.Handled && (GetAppShortcutSlot(key).HasValue ||
                 (key == Key.LeftAlt && FinishAltTab(Keyboard.Modifiers.HasFlag(ModifierKeys.Control), fromWpf: true))))
                 e.Handled = true;

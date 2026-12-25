@@ -549,7 +549,22 @@ internal static class SearchUxProbe
             Check(!helpPopup.IsOpen && panel.IsVisible && search.Text == "README.md desktop:98765",
                 "Escape closes help without dismissing the panel or clearing the query");
             var completionPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("FilterPopup");
+            search.Text = "desktop:";
+            search.CaretIndex = search.Text.Length;
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            int opened = 0, closed = 0;
+            completionPopup.Opened += (_, _) => opened++;
+            completionPopup.Closed += (_, _) => closed++;
+            var source = PresentationSource.FromVisual(completionPopup.Child);
+            Check(completionPopup.IsOpen && source != null && search.IsKeyboardFocused, "Desktop completion has a visible source");
+            Press(Keys.C);
+            Check(search.Text.Equals("desktop:c", StringComparison.OrdinalIgnoreCase) && completionPopup.IsOpen &&
+                source == PresentationSource.FromVisual(completionPopup.Child) && opened == 0 && closed == 0,
+                $"Typing a longer prefix keeps the popup open (opened={opened}, closed={closed})");
+            // Finish any IME composition before replacing the search text programmatically.
+            Press(Keys.Space);
             Press(Keys.F1);
+            Check(helpPopup.IsOpen && !completionPopup.IsOpen, "Help opens after finishing the prefix");
             search.Text = "desktop:";
             search.CaretIndex = search.Text.Length;
             panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -559,7 +574,8 @@ internal static class SearchUxProbe
             Check(helpPopup.IsOpen && !completionPopup.IsOpen, "F1 replaces the completion popup");
             Press(Keys.Escape);
             Check(!helpPopup.IsOpen && !completionPopup.IsOpen && panel.IsVisible && search.Text == "desktop:",
-                "One Escape dismisses the only popup and preserves the query");
+                $"One Escape dismisses the only popup and preserves the query (help={helpPopup.IsOpen}, " +
+                $"completion={completionPopup.IsOpen}, panel={panel.IsVisible}, unchanged={search.Text == "desktop:"})");
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
             var emptyClear = (Button)panel.FindName("EmptyClearButton");

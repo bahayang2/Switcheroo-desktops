@@ -106,6 +106,18 @@ internal static class FilterControlsProbe
             Check(popup.IsOpen && !KeyHandled(Key.Tab) && !popup.IsOpen, "Tab must pass to rank navigation");
             Type("desktop:");
             Check(KeyHandled(Key.Escape) && !popup.IsOpen && search.Text == "desktop:", "Escape damaged query");
+            void ReleaseEscape()
+            {
+                var release = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(search), 0, Key.Escape)
+                    { RoutedEvent = Keyboard.PreviewKeyUpEvent };
+                search.RaiseEvent(release);
+                Check(release.Handled && !popup.IsOpen && panel.IsVisible && search.Text == "desktop:",
+                    "Escape release must not dismiss the panel or change the desktop query");
+            }
+            ReleaseEscape();
+            Click((Button)panel.FindName("AddFilterButton"));
+            Check(popup.IsOpen, "Desktop filter picker did not reopen");
+            ReleaseEscape();
             const string partial = "\"Filter fixture\" is:";
             Type(partial);
             object Choice(string token) => choices.Items.Cast<object>().Single(item =>
@@ -156,7 +168,11 @@ internal static class FilterControlsProbe
             {
                 Type("app:Ed");
                 var editorChoices = choices.ItemsSource;
-                Type("app:Edi");
+                search.SelectedText = "i";
+                Check(search.SelectedText == "i" && !popup.IsOpen, "Selecting text should close suggestions");
+                search.CaretIndex = search.Text.Length;
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Check(search.Text == "app:Edi", "Collapsing the selection lost the longer prefix");
                 Check(popup.IsOpen && choices.ItemsSource == editorChoices && choices.SelectedIndex == -1 &&
                     Count("app:Editor") == 4, "Equivalent suggestions should keep their list without preselection");
                 Check(KeyHandled(Key.Down) && KeyHandled(Key.Enter) && search.Text.Trim() == "app:Editor",
