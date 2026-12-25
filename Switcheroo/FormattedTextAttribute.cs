@@ -18,6 +18,7 @@
  * along with Switcheroo.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System.Collections.Generic;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -53,14 +54,23 @@ namespace Switcheroo
             }
 
             var formattedText = (string) e.NewValue ?? string.Empty;
+            textBlock.Inlines.Clear();
             if (!formattedText.Contains("<Bold>"))
             {
-                textBlock.Inlines.Clear();
                 textBlock.Inlines.Add(new Run(formattedText));
                 return;
             }
 
-            textBlock.Inlines.Clear();
+            foreach (var (text, bold) in ParseMarkup(formattedText))
+            {
+                var run = new Run(text);
+                textBlock.Inlines.Add(bold ? new Bold(run) : run);
+            }
+        }
+
+        internal static List<(string Text, bool Bold)> ParseMarkup(string formattedText)
+        {
+            var parts = new List<(string, bool)>();
             try
             {
                 // XamlHighlighter emits escaped text and <Bold> runs only.
@@ -78,12 +88,12 @@ namespace Switcheroo
                             case XmlNodeType.Element:
                                 if (reader.Name != "Bold" || reader.HasAttributes)
                                     throw new XmlException("Unexpected highlight markup.");
-                                textBlock.Inlines.Add(new Bold(new Run(reader.ReadString())));
+                                parts.Add((reader.ReadString(), true));
                                 break;
                             case XmlNodeType.Text:
                             case XmlNodeType.SignificantWhitespace:
                             case XmlNodeType.Whitespace:
-                                textBlock.Inlines.Add(new Run(reader.Value));
+                                parts.Add((reader.Value, false));
                                 break;
                             case XmlNodeType.EndElement:
                                 break;
@@ -95,9 +105,10 @@ namespace Switcheroo
             }
             catch (XmlException)
             {
-                textBlock.Inlines.Clear();
-                textBlock.Inlines.Add(new Run(formattedText));
+                parts.Clear();
+                parts.Add((formattedText, false));
             }
+            return parts;
         }
     }
 }

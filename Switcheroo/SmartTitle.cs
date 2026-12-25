@@ -56,19 +56,12 @@ namespace Switcheroo
             _text = Markup ?? "";
             if (_text.Contains("<Bold>"))
             {
-                // Reuse the same restricted fragment parser as process titles.
-                var parsed = new TextBlock();
-                FormattedTextAttribute.SetFormattedText(parsed, _text);
-                var decoded = new System.Text.StringBuilder();
-                foreach (Inline inline in parsed.Inlines)
+                var decoded = new System.Text.StringBuilder(_text.Length);
+                foreach (var (text, bold) in FormattedTextAttribute.ParseMarkup(_text))
                 {
-                    if (inline is Bold bold)
-                    {
-                        int start = decoded.Length;
-                        decoded.Append(((Run)bold.Inlines.FirstInline).Text);
-                        if (decoded.Length > start) _matches.Add((start, decoded.Length));
-                    }
-                    else decoded.Append(((Run)inline).Text);
+                    int start = decoded.Length;
+                    decoded.Append(text);
+                    if (bold && decoded.Length > start) _matches.Add((start, decoded.Length));
                 }
                 _text = decoded.ToString();
             }

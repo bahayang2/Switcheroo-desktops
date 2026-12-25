@@ -70,6 +70,11 @@ internal static class SmartTitleProbe
             titleLabel.TextWrapping = TextWrapping.NoWrap;
             Layout(1200);
             Require(((TextBlock)normal.Child).Text == title, "Widening must restore the original title.");
+            search.Markup = "Project <Bold>R&amp;D</Bold> — <Bold>2026</Bold>";
+            Layout(1200);
+            Require(matched.Text == "Project R&D — 2026" && matched.Inlines.OfType<Bold>()
+                .Select(b => ((Run)b.Inlines.FirstInline).Text).SequenceEqual(new[] { "R&D", "2026" }),
+                "Changing the title must replace both decoded highlight ranges.");
             search.DataContext = null;
             search.Markup = "Recycled";
             Layout(200);
