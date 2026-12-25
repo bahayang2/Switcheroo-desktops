@@ -412,6 +412,20 @@ internal static class SearchUxProbe
             Press(Keys.Escape);
             Check(!helpPopup.IsOpen && panel.IsVisible && search.Text == "README.md desktop:98765",
                 "Escape closes help without dismissing the panel or clearing the query");
+            var completionPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("FilterPopup");
+            Press(Keys.F1);
+            search.Text = "desktop:";
+            search.CaretIndex = search.Text.Length;
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(completionPopup.IsOpen, "Typing desktop: while help is open shows completion");
+            Check(!helpPopup.IsOpen, "Starting a filter completion replaces help");
+            Press(Keys.F1);
+            Check(helpPopup.IsOpen && !completionPopup.IsOpen, "F1 replaces the completion popup");
+            Press(Keys.Escape);
+            Check(!helpPopup.IsOpen && !completionPopup.IsOpen && panel.IsVisible && search.Text == "desktop:",
+                "One Escape dismisses the only popup and preserves the query");
+            search.Text = "README.md desktop:98765";
+            search.CaretIndex = search.Text.Length;
             var emptyClear = (Button)panel.FindName("EmptyClearButton");
             Press(Keys.Tab, reverse: true);
             Check(emptyClear.IsKeyboardFocused, "reverse Tab starts on clear search");

@@ -348,6 +348,8 @@ namespace Switcheroo
 
         private void PresentChoices(List<FilterChoice> options, bool selectFirst)
         {
+            if (options.Count > 0)
+                HelpPopup.IsOpen = false;
             FilterChoices.ItemsSource = options;
             FilterChoices.SelectedIndex = options.Count > 0 && selectFirst ? 0 : -1;
             FilterPopup.IsOpen = options.Count > 0;
