@@ -436,13 +436,13 @@ internal static class AppShortcutProbe
         options = new OptionsWindow { ShowActivated = false };
         slots = OpenOptions();
         Require(Equals(Property(slots[35].SelectedItem, "Key"), childKey), "reopened Options shows the saved app");
-        slots[35].SelectedIndex = 0;
+        await ClearLastAssignment();
         Click("Cancel");
         settings.Reload();
         Require(((StringCollection)settings[Setting])[35] == childKey, "Cancel does not save a cleared shortcut");
         options = new OptionsWindow { ShowActivated = false };
         slots = OpenOptions();
-        slots[35].SelectedIndex = 0;
+        await ClearLastAssignment();
         Click("Ok");
         settings.Reload();
         Require(((StringCollection)settings[Setting])[35] == "", "clear persists when saved");
@@ -453,6 +453,26 @@ internal static class AppShortcutProbe
         settings.Reload();
         Console.WriteLine("PASS: keyboard and button jump scroll and focus, draft retention, digit and letter slots, app name and icon, reassign, clear, cancel and reload");
 
+        async Task ClearLastAssignment()
+        {
+            var handle = Handle(options);
+            await Activate(options, handle);
+            var picker = slots[35];
+            picker.BringIntoView();
+            picker.Focus();
+            Require(AutomationProperties.GetHelpText(picker).Contains("Delete"), "assignment exposes the Delete command");
+            picker.IsDropDownOpen = true;
+            picker.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(picker), 0, Key.Delete)
+                { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+            Require(Equals(Property(picker.SelectedItem, "Key"), childKey), "Delete must not clear an open list");
+            picker.IsDropDownOpen = false;
+            picker.Focus();
+            await WaitFor(() => GetForegroundWindow() == handle && picker.IsKeyboardFocused &&
+                Keyboard.Modifiers == ModifierKeys.None && !picker.IsDropDownOpen, "Alt+Z assignment has focus before Delete");
+            Tap(Keys.Delete);
+            await WaitFor(() => IsUnassigned(picker) && picker.IsKeyboardFocused,
+                "Delete clears the focused assignment without moving focus");
+        }
         ComboBox[] OpenOptions()
         {
             options.Show();

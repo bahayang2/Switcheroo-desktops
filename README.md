@@ -61,7 +61,8 @@ Alt keeps the panel open instead of committing the current selection.
 
 Enable **Alt+Tab** under **Options → Controls**, then open **Options → App shortcuts**.
 Under **Jump to a key**, type a digit or letter and press **Enter** (or choose **Edit key**).
-Choose an app from that key’s drop-down, or pick **Not assigned** to clear it.
+Choose an app from that key’s drop-down. To clear the assignment, pick **Not assigned**
+or focus the app field with the list closed and press **Delete**.
 Open the app and click **Refresh open apps** if it is missing. Moving an app to a
 new key clears its previous slot. Click **OK** to save. To assign, change,
 or clear a shortcut without opening Options, right-click one of the application's

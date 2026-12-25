@@ -367,6 +367,18 @@ namespace Switcheroo
 
         private void JumpShortcut_Click(object sender, RoutedEventArgs e) => FocusShortcutAssignment();
 
+        private void ShortcutAppPicker_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Delete || Keyboard.Modifiers != ModifierKeys.None ||
+                sender is not System.Windows.Controls.ComboBox { IsDropDownOpen: false } picker)
+                return;
+
+            e.Handled = true;
+            // The item can still own keyboard focus just after its popup closes.
+            picker.Focus();
+            picker.SelectedIndex = 0; // Not assigned is always first.
+        }
+
         private void FocusShortcutAssignment()
         {
             if (ShortcutKeyPicker.SelectedItem is not ShortcutRow row)

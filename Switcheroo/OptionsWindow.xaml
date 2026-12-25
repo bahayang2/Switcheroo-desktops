@@ -235,6 +235,8 @@
                                                                       ItemsSource="{Binding Apps}"
                                                                       SelectedItem="{Binding SelectedApp, Mode=TwoWay}"
                                                                       TextSearch.TextPath="Name" AutomationProperties.Name="{Binding Label}"
+                                                                      AutomationProperties.HelpText="{DynamicResource Ui.ClearShortcutKey}"
+                                                                      PreviewKeyDown="ShortcutAppPicker_PreviewKeyDown"
                                                                       FocusVisualStyle="{StaticResource OptionsFocusVisual}">
                                                                 <ComboBox.ItemTemplate>
                                                                     <DataTemplate>
