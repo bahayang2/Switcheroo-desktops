@@ -1555,21 +1555,18 @@ namespace Switcheroo
             // The actual key pressed, ignoring modifiers. This is important for system keys like Alt+Left.
             var key = (e.Key == Key.System) ? e.SystemKey : e.Key;
 
-            // Toggle Anonymization with Alt + P
             if (key == Key.P && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
             {
-                 TitleFormatter.Anonymize = !TitleFormatter.Anonymize;
-                 ResetSavedSearchesForPrivacy();
-                 UpdateWindowPreview();
-                 TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
-                 
-                 // Refresh search results if active
-                 if (HasSearchQuery)
-                 {
-                     TextChanged(tb, null);
-                 }
-                 e.Handled = true;
-                 return;
+                e.Handled = true;
+                if (e.IsRepeat) return;
+
+                TitleFormatter.Anonymize = !TitleFormatter.Anonymize;
+                ResetSavedSearchesForPrivacy();
+                UpdateWindowPreview();
+                TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
+                if (HasSearchQuery)
+                    TextChanged(tb, null);
+                return;
             }
 
             // Alt+~ to rotate backwards through center and left columns

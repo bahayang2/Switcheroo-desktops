@@ -483,6 +483,26 @@ internal static class SearchUxProbe
                 try { Press(key); }
                 finally { control.Release(); }
             }
+            var alt = new KeyboardKey(Keys.LMenu);
+            var privacy = new KeyboardKey(Keys.P);
+            alt.Press();
+            try
+            {
+                try
+                {
+                    privacy.Press();
+                    panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    Check(TitleFormatter.Anonymize && ranked.Count == 0 && SystemWindow.ForegroundWindow.HWnd == panelHandle,
+                        "Alt+P masks the title and removes the real-title match");
+                    privacy.Press();
+                    panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    Check(TitleFormatter.Anonymize && ranked.Count == 0, "holding Alt+P keeps titles masked");
+                }
+                finally { privacy.Release(); }
+                Press(Keys.P);
+                Check(!TitleFormatter.Anonymize && Selected() == handles[0], "a new Alt+P press restores the match");
+            }
+            finally { alt.Release(); }
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
             var helpPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");
