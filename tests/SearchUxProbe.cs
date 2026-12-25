@@ -74,6 +74,31 @@ internal static class SearchUxProbe
                 Console.WriteLine("PASS: " + text);
             }
 
+            var content = (FrameworkElement)panel.Content;
+            double oldWidth = content.Width;
+            var oldAlignment = content.HorizontalAlignment;
+            content.HorizontalAlignment = HorizontalAlignment.Left;
+            content.Width = 820;
+            var tags = (WrapPanel)panel.FindName("FilterTags");
+            var tagScroll = (ScrollViewer)panel.FindName("TagScroll");
+            search.Text = term + string.Concat(Enumerable.Repeat(" app:Switcheroo", 21));
+            panel.UpdateLayout();
+            Check(tagScroll.ScrollableHeight > 0 && ranked.Count == 4, "Many filters overflow without hiding results");
+            ProcessHighlightsProbe.SaveImage(content, Path.Combine(directory, "filter-overflow.png"));
+            var beforeWheel = Selected();
+            ProbeProgram.WheelDown(tags.Children[0]);
+            panel.UpdateLayout();
+            Check(tagScroll.VerticalOffset > 0 && Selected() == beforeWheel,
+                "Wheel over overflowing tags scrolls the filters without changing the active window");
+            ProcessHighlightsProbe.SaveImage(content, Path.Combine(directory, "filter-scrolled.png"));
+            ((Button)tags.Children[^1]).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(tags.Children.Count == 20, "A filter on the last row can be removed");
+            search.Text = term + " app:Switcheroo";
+            panel.UpdateLayout();
+            ProbeProgram.WheelDown(tags.Children[0]);
+            Check(Selected() != beforeWheel, "Wheel over a single row of tags still navigates windows");
+            content.Width = oldWidth;
+            content.HorizontalAlignment = oldAlignment;
             var desks = new[] { new VirtualDesktop(Guid.NewGuid(), "2"), new VirtualDesktop(Guid.NewGuid(), "Home") };
             Call("RebuildDesktopColumns", (object)desks);
             var ids = (Dictionary<IntPtr, Guid?>)Field("_searchDesktopIds");

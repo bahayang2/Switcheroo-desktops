@@ -150,6 +150,17 @@ internal static class FilterControlsProbe
                 choices.SelectedIndex = choices.Items.Count - 2;
                 Check(KeyHandled(Key.PageDown) && choices.SelectedIndex == choices.Items.Count - 1 &&
                     search.Text == "app:Other app:pro" && popup.IsOpen, "Page Down must stop at the last choice without applying it");
+                const string keys = "abcdefgh";
+                rows.Clear();
+                rows.AddRange(Enumerable.Range(0, keys.Length).Select(i => Fixture(keys.Remove(i, 1))));
+                Type(string.Join(" ", keys.Select(key => $"app:{key}")) + " ");
+                var repairs = (StackPanel)panel.FindName("FilterRepairs");
+                var repairScroll = (ScrollViewer)panel.FindName("RepairScroll");
+                Check(repairs.Children.Count == keys.Length && repairScroll.ScrollableHeight > 0,
+                    "Expected one off-screen repair for each missing letter");
+                ProbeProgram.WheelDown(repairs.Children[0]);
+                panel.UpdateLayout();
+                Check(repairScroll.VerticalOffset > 0, "Wheel over filter repairs did not scroll the suggestions");
             }
             finally { snapshot.SetValue(panel, original); }
             Console.WriteLine("PASS: filter picker, counts, completion, keyboard routing and quoted tag removal");

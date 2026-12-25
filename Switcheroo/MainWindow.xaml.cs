@@ -589,7 +589,13 @@ namespace Switcheroo
 
         private void MainWindow_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
         {
-            NavigateWheel(e.Delta, Keyboard.Modifiers);
+            var modifiers = Keyboard.Modifiers;
+            if (modifiers == ModifierKeys.None && e.OriginalSource is Visual source &&
+                ((TagScroll.ScrollableHeight > 0 && TagScroll.IsAncestorOf(source)) ||
+                 (RepairScroll.ScrollableHeight > 0 && RepairScroll.IsAncestorOf(source))))
+                return;
+
+            NavigateWheel(e.Delta, modifiers);
             e.Handled = true;
         }
 

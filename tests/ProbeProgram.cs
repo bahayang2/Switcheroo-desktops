@@ -4,6 +4,7 @@ using System.Configuration;
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Threading;
 using Switcheroo;
 
@@ -24,6 +25,16 @@ internal static class ProbeProgram
             window => window.HWnd != IntPtr.Zero && Array.IndexOf(handles, window.HWnd) >= 0;
         typeof(AltTabHook).GetProperty("AcceptForeground", BindingFlags.Instance | BindingFlags.NonPublic)
             .SetValue(hook, ownsForeground);
+    }
+
+    internal static void WheelDown(UIElement target)
+    {
+        var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -360)
+            { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+        target.RaiseEvent(wheel);
+        if (wheel.Handled) return;
+        wheel.RoutedEvent = Mouse.MouseWheelEvent;
+        target.RaiseEvent(wheel);
     }
 
     internal static void ShowPanel(MainWindow panel, bool activate = true)
