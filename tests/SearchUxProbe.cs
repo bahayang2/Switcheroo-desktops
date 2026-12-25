@@ -245,6 +245,20 @@ internal static class SearchUxProbe
             Check(ranked.Count == 4 && ranked.Take(2).Select(row => row.HWnd).SequenceEqual(firstPage) &&
                 !firstPage.Contains(Selected()) && Selected() == ranked[2].HWnd,
                 "Tab keeps the first page stable and reaches a new tied result");
+            search.Text = term;
+            Call("CycleSearchResult", 1);
+            Check(Selected() == handles[1], "second result selected before a title change");
+            fixtures[1].Title = "No longer matches";
+            Call("CycleSearchResult", 1);
+            Check(ranked.Count == 3 && Selected() == handles[2],
+                "Tab reaches the next result when the last visible title stops matching");
+            fixtures[1].Title = term + " notes";
+            search.Text = "app:Switcheroo " + term;
+            fixtures[0].Title = "No longer matches";
+            Call("CycleSearchResult", -1);
+            Check(ranked.Count == 3 && Selected() == handles[3],
+                "reverse Tab wraps when the first visible title stops matching");
+            fixtures[0].Title = term;
             search.Text = "app:Switcheroo " + term + " desktop:98765";
             var repairs = (StackPanel)panel.FindName("FilterRepairs");
             panel.UpdateLayout();

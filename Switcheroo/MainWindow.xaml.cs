@@ -1872,8 +1872,15 @@ namespace Switcheroo
                     (int)Math.Min(_matchCount, (long)_resultLimit + Settings.Default.MaximumResultCount);
                 FilterList(tb.Text);
                 if (_rankedMatches.Count == 0) return;
-                index = _rankedMatches.FindIndex(row => row.HWnd == handle);
-                if (index < 0) return;
+                int updated = _rankedMatches.FindIndex(row => row.HWnd == handle);
+                if (updated < 0)
+                {
+                    // The selected title stopped matching. Its successor now occupies the old rank.
+                    int next = direction < 0 ? _rankedMatches.Count - 1 : index % _rankedMatches.Count;
+                    SelectSearchResult(_rankedMatches[next]);
+                    return;
+                }
+                index = updated;
             }
             SelectSearchResult(_rankedMatches[(index + direction + _rankedMatches.Count) % _rankedMatches.Count]);
         }
