@@ -88,20 +88,23 @@ namespace Switcheroo
                 Keyboard.Focus(tb);
         }
 
-        private void QuickSetting_Click(object sender, RoutedEventArgs e)
+        private void QuickSetting_Changed(object sender, RoutedEventArgs e)
         {
+            if (!IsInitialized) return;
             var button = (ToggleButton)sender;
-            DisarmQuickSettingGesture();
-
             var settings = Settings.Default;
             bool release = button == QuickAutoSwitch;
             string name = release ? nameof(Settings.AutoSwitch) : nameof(Settings.GroupAppWindows);
             bool previous = (bool)settings[name];
+            bool requested = button.IsChecked == true;
+            if (requested == previous) return; // Options, reload or rollback updated the binding.
+
+            DisarmQuickSettingGesture();
             var provider = ShortcutSettingsProvider;
             string error = provider?.WriteBlockReason;
             if (error == null && (!release || settings.AltTabHook))
             {
-                settings[name] = !previous;
+                settings[name] = requested;
                 try
                 {
                     settings.Save();

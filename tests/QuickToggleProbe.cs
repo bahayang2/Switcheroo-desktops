@@ -97,6 +97,20 @@ internal static class QuickToggleProbe
             RequireFlat("after ungrouping");
             RequireOpenSelection(a, "");
 
+            var groupProvider = (IToggleProvider)new ToggleButtonAutomationPeer(group).GetPattern(PatternInterface.Toggle);
+            automation.Toggle();
+            groupProvider.Toggle();
+            Drain(panel);
+            Require(auto.IsChecked == true && group.IsChecked == true && FixtureRows().Length == 1,
+                "automation applies grouping to the open panel");
+            VerifySaved(true, true);
+            groupProvider.Toggle();
+            automation.Toggle();
+            Drain(panel);
+            RequireFlat("after ungrouping via automation");
+            VerifySaved(false, false);
+            Console.WriteLine("PASS: automation applies and persists both quick settings in both directions");
+
             // Existing search presents individual matching windows, even when grouping is on.
             search.Text = Query;
             Drain(panel);

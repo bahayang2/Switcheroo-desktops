@@ -179,7 +179,8 @@
                                   IsChecked="{Binding AutoSwitch, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
                                   IsEnabled="{Binding AltTabHook, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
                                   AutomationProperties.Name="{DynamicResource Ui.SwitchOnAltRelease}"
-                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
+                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown"
+                                  Checked="QuickSetting_Changed" Unchecked="QuickSetting_Changed">
                         <ToggleButton.ToolTip>
                             <TextBlock>
                                 <TextBlock.Style>
@@ -204,7 +205,8 @@
                     <ToggleButton x:Name="QuickGroupWindows" Style="{StaticResource HeaderToggle}"
                                   IsChecked="{Binding GroupAppWindows, Source={x:Static settings:Settings.Default}, Mode=OneWay}"
                                   AutomationProperties.Name="{DynamicResource Ui.GroupWindows}" ToolTip="{DynamicResource Ui.GroupWindowsTip}"
-                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown" Click="QuickSetting_Click">
+                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown"
+                                  Checked="QuickSetting_Changed" Unchecked="QuickSetting_Changed">
                         <StackPanel Orientation="Horizontal">
                             <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
                                   Stroke="{Binding Foreground, ElementName=QuickGroupWindows}" StrokeThickness="1.5"
