@@ -1807,10 +1807,9 @@ namespace Switcheroo
             }
             else
             {
-                var matches = new WindowFilterer().Filter(context, search.Text).ToList();
-                _matchCount = matches.Count;
+                var matches = new WindowFilterer().FilterPage(context, search.Text, _resultLimit, out _matchCount);
                 var highlighter = new XamlHighlighter();
-                foreach (var match in matches.Take(_resultLimit))
+                foreach (var match in matches)
                 {
                     var row = match.AppWindow;
                     _rankedMatches.Add(row);

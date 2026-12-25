@@ -28,6 +28,8 @@ namespace Switcheroo.Core
     // Ranking needs every match, but only visible fields need text runs.
     internal struct HighlightParts(string text, bool[] hits)
     {
+        internal readonly string Text => text;
+
         public IList<StringPart> Parts
         {
             get

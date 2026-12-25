@@ -26,9 +26,38 @@ namespace Switcheroo.Core
 {
     public class WindowFilterer
     {
-        public IEnumerable<FilterResult<T>> Filter<T>(WindowFilterContext<T> context, string query) where T : IWindowText
+        public IEnumerable<FilterResult<T>> Filter<T>(WindowFilterContext<T> context, string query) where T : IWindowText =>
+            Rank(context, Parse(context, query), deferTitle: false);
+
+        public IEnumerable<FilterResult<T>> FilterPage<T>(WindowFilterContext<T> context, string query, int limit, out int count)
+            where T : IWindowText
         {
-            var (literal, terms, process) = Parse(context, query);
+            var parsed = Parse(context, query);
+            // A dotted query can use different terms per row, so keep those highlights inline.
+            bool deferTitle = parsed.Literal == null && limit != int.MaxValue &&
+                (context.Windows is not ICollection<T> rows || rows.Count > limit);
+            var ranked = Rank(context, parsed, deferTitle).ToList();
+            count = ranked.Count;
+            var page = ranked.Take(limit);
+            if (deferTitle)
+            {
+                // Use the text captured during ranking. A native window can change title between reads.
+                foreach (var result in page)
+                {
+                    var title = new Field(result.Title.Text, true);
+                    foreach (var term in parsed.Terms)
+                        if (!term.Exclude) title.Find(term);
+                    result.Title = title.Snapshot();
+                }
+            }
+            return page;
+        }
+
+        private static IEnumerable<FilterResult<T>> Rank<T>(WindowFilterContext<T> context,
+            (Term[] Literal, Term[] Terms, ProcessScope? Process) parsed, bool deferTitle)
+            where T : IWindowText
+        {
+            var (literal, terms, process) = parsed;
             return context.Windows.Select(window =>
             {
                 if (literal != null)
@@ -40,7 +69,7 @@ namespace Switcheroo.Core
                         return natural;
                     }
                 }
-                return Match(window, terms, process, ranked: true);
+                return Match(window, terms, process, ranked: true, deferTitle);
             })
                 .Where(match => match.Matched)
                 .OrderByDescending(match => match.Score)
@@ -101,7 +130,8 @@ namespace Switcheroo.Core
             }
         }
 
-        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, ProcessScope? process, bool ranked)
+        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, ProcessScope? process,
+            bool ranked, bool deferTitle = false)
             where T : IWindowText
         {
             var processTitle = window.ProcessTitle;
@@ -114,7 +144,7 @@ namespace Switcheroo.Core
                 score = app.Find(new Term(scope.Name, false, false));
                 if (score == 0) return default;
             }
-            var title = new Field(window.WindowTitle, ranked);
+            var title = new Field(window.WindowTitle, ranked && !deferTitle);
             var alias = new Field(window.WindowAlias, ranked);
             foreach (var term in terms)
             {
@@ -137,7 +167,7 @@ namespace Switcheroo.Core
         }
 
         // Keep one union of hit positions so overlapping words never duplicate text.
-        private struct Field(string value, bool ranked)
+        private struct Field(string value, bool highlight)
         {
             private bool[] _hits;
 
@@ -147,8 +177,7 @@ namespace Switcheroo.Core
                 int index = value.IndexOf(term.Text, StringComparison.OrdinalIgnoreCase);
                 if (index >= 0)
                 {
-                    if (!ranked) return 1;
-                    if (!term.Exclude)
+                    if (highlight && !term.Exclude)
                     {
                         _hits ??= new bool[value.Length];
                         for (int pos = index; pos >= 0; pos = value.IndexOf(term.Text, pos + term.Text.Length, StringComparison.OrdinalIgnoreCase))
@@ -157,7 +186,7 @@ namespace Switcheroo.Core
                     return index != 0 ? 2 : value.Length == term.Text.Length ? 4 : 3;
                 }
                 if (term.Literal || !FindSubsequence(term.Text, null)) return 0;
-                if (ranked)
+                if (highlight)
                 {
                     _hits ??= new bool[value.Length];
                     FindSubsequence(term.Text, _hits);
