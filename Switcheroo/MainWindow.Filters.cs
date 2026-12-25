@@ -136,6 +136,7 @@ namespace Switcheroo
         }
 
         private Guid? _currentDesktopId;
+        private bool _syncingDesktopScopes;
 
         private void RefreshDesktopLocation()
         {
@@ -156,13 +157,19 @@ namespace Switcheroo
                 ? Visibility.Visible : Visibility.Collapsed;
             ScopeHere.IsEnabled = ScopeOther.IsEnabled = !unknown;
             ScopeUnavailable.Visibility = unknown ? Visibility.Visible : Visibility.Collapsed;
-            ScopeAll.IsChecked = desktopFilters.Length == 0;
-            ScopeHere.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:current", StringComparison.OrdinalIgnoreCase));
-            ScopeOther.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:other", StringComparison.OrdinalIgnoreCase));
+            _syncingDesktopScopes = true;
+            try
+            {
+                ScopeAll.IsChecked = desktopFilters.Length == 0;
+                ScopeHere.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:current", StringComparison.OrdinalIgnoreCase));
+                ScopeOther.IsChecked = desktopFilters.Any(f => f.Token.Equals("desktop:other", StringComparison.OrdinalIgnoreCase));
+            }
+            finally { _syncingDesktopScopes = false; }
         }
 
-        private void DesktopScope_Click(object sender, RoutedEventArgs e)
+        private void DesktopScope_Changed(object sender, RoutedEventArgs e)
         {
+            if (_syncingDesktopScopes) return;
             FocusSearch();
             var query = tb.Text;
             foreach (var filter in ParseCurrentQuery(query).Filters.Where(f => f.Kind == "desktop").Reverse())

@@ -4,7 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using ManagedWinapi;
@@ -64,7 +67,7 @@ internal static class SearchUxProbe
                         $"The rank has a separate reading gap for {state} in {theme}");
                 }
                 var header = (FrameworkElement)((FrameworkElement)panel.FindName("HeaderActions")).Parent;
-                var privacyButton = (System.Windows.Controls.Primitives.ToggleButton)panel.FindName("QuickPrivacy");
+                var privacyButton = (ToggleButton)panel.FindName("QuickPrivacy");
                 double originalWidth = panel.Width;
                 privacyButton.IsChecked = true;
                 foreach (var width in new[] { 760, 240 })
@@ -159,8 +162,26 @@ internal static class SearchUxProbe
                 "repeated badge removes just the monitor");
             Check(Badge("2").ToolTip.ToString().Contains("1440"), "secondary display tooltip uses its own resolution");
             ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "monitor-badges.png"));
-            void Scope(string name) => ((System.Windows.Controls.Primitives.ToggleButton)panel.FindName(name))
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            ToggleButton ScopeButton(string name) => (ToggleButton)panel.FindName(name);
+            void Scope(string name) => typeof(ToggleButton).GetMethod("OnClick", hidden).Invoke(ScopeButton(name), null);
+            void ToggleScope(string name) => ((IToggleProvider)new ToggleButtonAutomationPeer(ScopeButton(name))
+                .GetPattern(PatternInterface.Toggle)).Toggle();
+            search.Text = term + " desktop:2";
+            ToggleScope("ScopeHere");
+            Check(search.Text.Trim() == term + " desktop:current" && ranked.Count == 2 &&
+                ranked.All(row => ids[row.HWnd] == desks[0].Id), "automation changes both the scope and visible results");
+            ToggleScope("ScopeHere");
+            Check(ScopeButton("ScopeHere").IsChecked == true && search.Text.Trim() == term + " desktop:current",
+                "reselecting the current scope keeps it checked");
+            ToggleScope("ScopeOther");
+            Check(ScopeButton("ScopeHere").IsChecked == false && search.Text.Trim() == term + " desktop:other",
+                "automation replaces only the desktop filter");
+            ToggleScope("ScopeAll");
+            Check(search.Text.Trim() == term && ranked.Count == 4 && ScopeButton("ScopeAll").IsChecked == true,
+                "automation clears the scope without losing keywords");
+            search.Text = term + " desktop:current desktop:2";
+            Check(search.Text == term + " desktop:current desktop:2" && ScopeButton("ScopeHere").IsChecked == true,
+                "syncing scope buttons preserves multiple typed desktop filters");
             search.Text = "\"" + term;
             Scope("ScopeHere");
             Check(search.Text == "desktop:current \"" + term && ranked.Count == 1 && ranked[0].HWnd == handles[1],
@@ -498,7 +519,7 @@ internal static class SearchUxProbe
             }
             var alt = new KeyboardKey(Keys.LMenu);
             var privacy = new KeyboardKey(Keys.P);
-            var privacyToggle = (System.Windows.Controls.Primitives.ToggleButton)panel.FindName("QuickPrivacy");
+            var privacyToggle = (ToggleButton)panel.FindName("QuickPrivacy");
             alt.Press();
             try
             {

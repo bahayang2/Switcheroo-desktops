@@ -332,9 +332,12 @@
             </Border>
               </DockPanel>
                     <WrapPanel x:Name="DesktopScopes" Margin="0,6,0,0" Visibility="Collapsed">
-                        <ToggleButton x:Name="ScopeAll" Content="{DynamicResource Ui.AllDesktops}" Style="{StaticResource HeaderToggle}" Focusable="False" Click="DesktopScope_Click"/>
-                        <ToggleButton x:Name="ScopeHere" Content="{DynamicResource Ui.CurrentDesktop}" Tag="desktop:current" Style="{StaticResource HeaderToggle}" Focusable="False" Click="DesktopScope_Click"/>
-                        <ToggleButton x:Name="ScopeOther" Content="{DynamicResource Ui.OtherDesktops}" Tag="desktop:other" Style="{StaticResource HeaderToggle}" Focusable="False" Click="DesktopScope_Click"/>
+                        <ToggleButton x:Name="ScopeAll" Content="{DynamicResource Ui.AllDesktops}" Style="{StaticResource HeaderToggle}"
+                                      Focusable="False" Checked="DesktopScope_Changed" Unchecked="DesktopScope_Changed"/>
+                        <ToggleButton x:Name="ScopeHere" Content="{DynamicResource Ui.CurrentDesktop}" Tag="desktop:current" Style="{StaticResource HeaderToggle}"
+                                      Focusable="False" Checked="DesktopScope_Changed" Unchecked="DesktopScope_Changed"/>
+                        <ToggleButton x:Name="ScopeOther" Content="{DynamicResource Ui.OtherDesktops}" Tag="desktop:other" Style="{StaticResource HeaderToggle}"
+                                      Focusable="False" Checked="DesktopScope_Changed" Unchecked="DesktopScope_Changed"/>
                         <TextBlock x:Name="ScopeUnavailable" Text="{DynamicResource Ui.UnknownDesktop}" TextWrapping="Wrap" VerticalAlignment="Center"
                                    Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
                     </WrapPanel>
