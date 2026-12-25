@@ -21,7 +21,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Switcheroo.Core.Matchers;
 
 namespace Switcheroo.Core
 {
@@ -133,7 +132,7 @@ namespace Switcheroo.Core
             if (!ranked) return (true, 0, null);
             return (true, score, new FilterResult<T>
             {
-                AppWindow = window, TitleParts = title.Parts(), ProcessParts = app.Parts(), AliasParts = alias.Parts()
+                AppWindow = window, Title = title.Snapshot(), Process = app.Snapshot(), Alias = alias.Snapshot()
             });
         }
 
@@ -181,18 +180,7 @@ namespace Switcheroo.Core
                 return true;
             }
 
-            public IList<StringPart> Parts()
-            {
-                if (_hits == null) return [new StringPart(value ?? "")];
-                var parts = new List<StringPart>();
-                for (int i = 0; i < value.Length;)
-                {
-                    int start = i++;
-                    while (i < value.Length && _hits[i] == _hits[start]) i++;
-                    parts.Add(new StringPart(value[start..i], _hits[start]));
-                }
-                return parts;
-            }
+            public HighlightParts Snapshot() => new(value ?? "", _hits);
         }
     }
 

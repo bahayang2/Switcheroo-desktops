@@ -23,11 +23,44 @@ using Switcheroo.Core.Matchers;
 
 namespace Switcheroo.Core
 {
+    // Ranking needs every match, but only visible fields need text runs.
+    internal struct HighlightParts(string text, bool[] hits)
+    {
+        public IList<StringPart> Parts
+        {
+            get
+            {
+                if (text == null) return field;
+                if (hits == null)
+                    Parts = [new StringPart(text)];
+                else
+                {
+                    var parts = new List<StringPart>();
+                    for (int i = 0; i < text.Length;)
+                    {
+                        int start = i++;
+                        while (i < text.Length && hits[i] == hits[start]) i++;
+                        parts.Add(new StringPart(text[start..i], hits[start]));
+                    }
+                    Parts = parts;
+                }
+                return field;
+            }
+            set
+            {
+                field = value;
+                text = null;
+                hits = null;
+            }
+        }
+    }
+
     public class FilterResult<T> where T : IWindowText
     {
+        internal HighlightParts Title, Process, Alias;
         public T AppWindow { get; set; }
-        public IList<StringPart> TitleParts { get; set; }
-        public IList<StringPart> ProcessParts { get; set; }
-        public IList<StringPart> AliasParts { get; set; }
+        public IList<StringPart> TitleParts { get => Title.Parts; set => Title.Parts = value; }
+        public IList<StringPart> ProcessParts { get => Process.Parts; set => Process.Parts = value; }
+        public IList<StringPart> AliasParts { get => Alias.Parts; set => Alias.Parts = value; }
     }
 }
