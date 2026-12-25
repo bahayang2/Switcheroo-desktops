@@ -205,6 +205,7 @@ namespace Switcheroo
             public Border Header { get; }
             public Border HeaderIndicator { get; }
             public TextBlock Location { get; }
+            public bool IsActive { get; set; }
         }
 
         /// =================================
@@ -1170,25 +1171,27 @@ namespace Switcheroo
                 visibleIndex = 0;
             }
 
-            foreach (var listBox in _listBoxes)
-            {
-                listBox.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
-            }
-
             if (_activeColumnIndex != visibleIndex)
                 ClearAppShortcut();
             _activeColumnIndex = visibleIndex;
             var currentListBox = _visibleListBoxes[_activeColumnIndex];
 
-            currentListBox.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ActiveColumnBrush");
             foreach (var column in _desktopColumns)
             {
                 bool active = column.ListBox == currentListBox;
+                if (column.IsActive == active) continue;
+                column.IsActive = active;
                 column.Header.SetResourceReference(PanelBorder.BackgroundProperty, active ? "ActiveColumnBrush" : "ControlBackgroundBrush");
                 if (active)
+                {
+                    column.ListBox.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, "ActiveColumnBrush");
                     column.HeaderIndicator.SetResourceReference(PanelBorder.BackgroundProperty, "AccentBrush");
+                }
                 else
+                {
+                    column.ListBox.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
                     column.HeaderIndicator.ClearValue(PanelBorder.BackgroundProperty);
+                }
             }
             UpdateWindowActionsButton();
 

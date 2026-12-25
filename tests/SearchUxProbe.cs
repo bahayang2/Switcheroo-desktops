@@ -218,8 +218,31 @@ internal static class SearchUxProbe
             search.Text = term;
             Check(ranked.Select(row => row.HWnd).SequenceEqual(handles) && Selected() == handles[0],
                 "exact, prefix, contains, fuzzy ranking selects the other desktop");
+            void CheckActiveColumn(int selected)
+            {
+                var columns = ((System.Collections.IEnumerable)Field("_desktopColumns")).Cast<object>().ToArray();
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    var column = columns[i];
+                    object Get(string key) => column.GetType().GetProperty(key).GetValue(column);
+                    bool active = i == selected;
+                    var brush = panel.FindResource(active ? "ActiveColumnBrush" : "ControlBackgroundBrush");
+                    Check(((Border)Get("Header")).Background == brush &&
+                        ((Border)Get("HeaderIndicator")).Background == (active ? panel.FindResource("AccentBrush") : null) &&
+                        (((ListBox)Get("ListBox")).Background == panel.FindResource("ActiveColumnBrush")) == active,
+                        $"Only desktop {selected + 1} is highlighted: column {i + 1}");
+                }
+            }
+            CheckActiveColumn(1);
+            ProbeProgram.Settings["Theme"] = "Light";
+            Theme.Apply();
+            panel.UpdateLayout();
+            CheckActiveColumn(1);
+            ProbeProgram.Settings["Theme"] = "Dark";
+            Theme.Apply();
             Call("CycleSearchResult", 1);
             Call("FilterList", term);
+            CheckActiveColumn(0);
             Check(Selected() == handles[1] && ((TextBlock)panel.FindName("SearchRank")).Text == "2 / 4",
                 "Tab crosses columns and refresh preserves the manual rank");
             Call("CycleSearchResult", -1);
