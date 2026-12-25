@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Switcheroo.Core;
-using Switcheroo.Core.Matchers;
 
 namespace Switcheroo
 {
@@ -37,11 +36,25 @@ namespace Switcheroo
         // Formats titles for display, applying highlighting and stripping common suffixes
         public static void FormatTitlesForDisplay(List<AppWindowViewModel> windows)
         {
-            var processGroups = windows.GroupBy(w => w.ProcessTitle).ToList();
-            foreach (var group in processGroups)
+            foreach (var group in windows.GroupBy(w => w.ProcessTitle))
             {
-                var windowsInGroup = group.ToList();
-                var titles = windowsInGroup.Select(w => w.WindowTitle).ToList();
+                var process = group.Key;
+                if (process.All(c => !char.IsLetter(c) || char.IsUpper(c)) ||
+                    process.All(c => !char.IsLetter(c) || char.IsLower(c)))
+                    process = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(process.ToLower());
+                process = XamlHighlighter.Literal(process);
+
+                if (Anonymize)
+                {
+                    foreach (var window in group)
+                    {
+                        window.FormattedTitle = GetFakeTitle(window.HWnd.ToInt32());
+                        window.FormattedProcessTitle = process;
+                    }
+                    continue;
+                }
+
+                var titles = group.Select(w => w.WindowTitle).ToList();
                 var commonSuffix = titles
                     .Select(t =>
                     {
@@ -53,36 +66,18 @@ namespace Switcheroo
                     .FirstOrDefault(g => g.Count() > titles.Count / 2)?.Key;
                 var originals = commonSuffix != null && titles.Count > 1 ? titles.ToHashSet(StringComparer.Ordinal) : null;
 
-                for (var i = 0; i < windowsInGroup.Count; i++)
+                int i = 0;
+                foreach (var window in group)
                 {
-                    var window = windowsInGroup[i];
-                    if (Anonymize)
+                    var displayTitle = titles[i++];
+                    if (commonSuffix != null && displayTitle.EndsWith(commonSuffix, StringComparison.Ordinal))
                     {
-                        window.FormattedTitle = GetFakeTitle(window.HWnd.ToInt32());
+                        var prefix = displayTitle[..^commonSuffix.Length].TrimEnd();
+                        if (prefix.Length > 0 && originals?.Contains(prefix) != true)
+                            displayTitle = prefix;
                     }
-                    else
-                    {
-                        // Determine display title for window:
-                        var displayTitle = titles[i];
-                        if (commonSuffix != null && displayTitle.EndsWith(commonSuffix, StringComparison.Ordinal))
-                        {
-                            var prefix = displayTitle.Substring(0, displayTitle.Length - commonSuffix.Length).TrimEnd();
-                            if (prefix.Length > 0 && originals?.Contains(prefix) != true)
-                                displayTitle = prefix;
-                        }
-
-                        window.FormattedTitle = displayTitle;
-                    }
-
-                    // Determine process title for window:
-                    var processTitleToShow = window.ProcessTitle;
-                    
-                    // If process title is all caps or all lower caps, convert to title case for better readability
-                    if (processTitleToShow.All(c => !char.IsLetter(c) || char.IsUpper(c)) || 
-                        processTitleToShow.All(c => !char.IsLetter(c) || char.IsLower(c)))
-                        processTitleToShow = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(processTitleToShow.ToLower());
-
-                    window.FormattedProcessTitle = XamlHighlighter.Literal(processTitleToShow);
+                    window.FormattedTitle = displayTitle;
+                    window.FormattedProcessTitle = process;
                 }
             }
         }

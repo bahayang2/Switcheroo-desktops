@@ -76,6 +76,7 @@ internal static class PanelRegressionProbe
                 var row = new AppWindowViewModel(new AppWindow(fixtures[0]));
                 var source = HwndSource.FromHwnd(row.HWnd);
                 var original = windows[0].Title;
+                var wasAnonymous = TitleFormatter.Anonymize;
                 int reads = 0;
                 IntPtr Count(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
                 {
@@ -93,9 +94,20 @@ internal static class PanelRegressionProbe
                         if (reads != 1 || row.FormattedTitle != title)
                             throw new InvalidOperationException($"Reads={reads}, display={row.FormattedTitle}");
                     }
+                    var process = row.FormattedProcessTitle;
+                    TitleFormatter.Anonymize = true;
+                    reads = 0;
+                    TitleFormatter.FormatTitlesForDisplay([row]);
+                    if (reads != 0 || row.FormattedTitle != TitleFormatter.GetFakeTitle(row.HWnd.ToInt32()) ||
+                        row.FormattedProcessTitle != process)
+                        throw new InvalidOperationException($"Anonymous display read {reads} native titles or changed the process label.");
+                    TitleFormatter.Anonymize = false;
+                    TitleFormatter.FormatTitlesForDisplay([row]);
+                    if (row.FormattedTitle != "Renamed") throw new InvalidOperationException("Real title was not restored.");
                 }
                 finally
                 {
+                    TitleFormatter.Anonymize = wasAnonymous;
                     source.RemoveHook(Count);
                     windows[0].Title = original;
                 }
