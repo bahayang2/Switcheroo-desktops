@@ -199,27 +199,50 @@ namespace Switcheroo
             next.BringIntoView();
         }
 
+        private int[] CountFilterRepairs(WindowSearchQuery search)
+        {
+            if (search.Filters.Count == 1)
+                return [TextCandidates(search.Text, _unfilteredWindowList).Length];
+
+            // Filters are conjunctive: only a row failing exactly one token can be recovered.
+            var conditions = search.Filters.Select(f => new WindowSearchQuery(f.Token)).ToArray();
+            var counts = new int[conditions.Length];
+            var pending = new Dictionary<AppWindowViewModel, int>();
+            foreach (var row in _unfilteredWindowList)
+            {
+                int failed = -1;
+                for (int i = 0; i < conditions.Length; i++)
+                {
+                    if (MatchesFilters(conditions[i], row)) continue;
+                    if (failed >= 0)
+                    {
+                        failed = -1;
+                        break;
+                    }
+                    failed = i;
+                }
+                if (failed < 0) continue;
+                if (search.Text.Length == 0) counts[failed]++;
+                else pending.Add(row, failed);
+            }
+            if (pending.Count != 0)
+                foreach (var row in TextCandidates(search.Text, pending.Keys))
+                    counts[pending[row]]++;
+            return counts;
+        }
+
         private void ShowFilterRepairs(string query)
         {
             FilterRepairs.Children.Clear();
             if (query.Length == 0 || _matchCount != 0 || _unfilteredWindowList == null) return;
             var search = ParseCurrentQuery(query);
             if (!search.HasFilters) return;
-            var repairs = search.Filters.Select(filter => (filter,
-                reduced: new WindowSearchQuery(WindowSearchQuery.Replace(query, filter, "", out _)))).ToArray();
-            // A window that fails every single-filter repair need not supply a native title.
-            bool Recoverable(AppWindowViewModel row)
+            var counts = CountFilterRepairs(search);
+            for (int i = 0; i < counts.Length; i++)
             {
-                foreach (var repair in repairs)
-                    if (MatchesFilters(repair.reduced, row)) return true;
-                return false;
-            }
-            var candidates = TextCandidates(search.Text, repairs.Length > 1 && search.Text.Length != 0
-                ? _unfilteredWindowList.Where(Recoverable) : _unfilteredWindowList);
-            foreach (var (filter, reduced) in repairs)
-            {
-                int count = candidates.Count(row => MatchesFilters(reduced, row));
+                int count = counts[i];
                 if (count == 0) continue;
+                var filter = search.Filters[i];
                 var text = string.Format(UiStrings.Get("Remove {0} · {1} results"), filter.Token, count);
                 var button = new Button
                 {

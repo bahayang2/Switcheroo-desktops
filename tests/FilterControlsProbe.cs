@@ -161,6 +161,18 @@ internal static class FilterControlsProbe
                 ProbeProgram.WheelDown(repairs.Children[0]);
                 panel.UpdateLayout();
                 Check(repairScroll.VerticalOffset > 0, "Wheel over filter repairs did not scroll the suggestions");
+
+                rows.Clear();
+                rows.AddRange(new[] { "Beta Pro", "Alpha Pro", "Alpha Pro", "Alpha Beta", "Unrelated" }.Select(Fixture));
+                Type("app:Pro app:Beta app:\"Pro\" app:Alpha ");
+                var fixes = repairs.Children.Cast<Button>().ToArray();
+                Check(fixes.Length == 2 && fixes[0].ToolTip.ToString().Contains("app:Beta · 2 ") &&
+                    fixes[1].ToolTip.ToString().Contains("app:Alpha · 1 "),
+                    "Removing one duplicate cannot fix both failures; preserve counts and token order");
+                Click(fixes[0]);
+                Check(search.Text.Trim() == "app:Pro app:\"Pro\" app:Alpha" &&
+                    (int)typeof(MainWindow).GetField("_matchCount", hidden).GetValue(panel) == 2,
+                    "Applying the repair must restore the advertised rows and keep both equivalent filters");
             }
             finally { snapshot.SetValue(panel, original); }
             Console.WriteLine("PASS: filter picker, counts, completion, keyboard routing and quoted tag removal");
