@@ -193,6 +193,12 @@ internal static class PanelRegressionProbe
                     if (rows[0].FormattedTitle != windows[0].Title || rows[1].FormattedTitle != "Summary" ||
                         rows[2].FormattedTitle != "Report")
                         throw new InvalidOperationException("A shared suffix must not turn two windows into Report.");
+                    windows[2].Title = "Report  - Editor";
+                    TitleFormatter.FormatTitlesForDisplay(rows);
+                    if (rows[0].FormattedTitle != "Report" || rows[1].FormattedTitle != "Summary" ||
+                        rows[2].FormattedTitle != windows[2].Title)
+                        throw new InvalidOperationException("Extra separator space collapsed distinct titles: " +
+                            string.Join(", ", rows.Select(row => row.FormattedTitle)));
                 }
                 finally
                 {

@@ -72,8 +72,8 @@ namespace Switcheroo
                     var displayTitle = titles[i++];
                     if (commonSuffix != null && displayTitle.EndsWith(commonSuffix, StringComparison.Ordinal))
                     {
-                        var prefix = displayTitle[..^commonSuffix.Length].TrimEnd();
-                        if (prefix.Length > 0 && originals?.Contains(prefix) != true)
+                        var prefix = displayTitle[..^commonSuffix.Length];
+                        if (prefix.Length > 0 && !char.IsWhiteSpace(prefix[^1]) && originals?.Contains(prefix) != true)
                             displayTitle = prefix;
                     }
                     window.FormattedTitle = displayTitle;
