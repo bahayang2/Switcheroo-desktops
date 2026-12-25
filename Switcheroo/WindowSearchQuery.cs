@@ -91,6 +91,9 @@ namespace Switcheroo
             var match = Completion.Match(query[..caret]);
             if (!match.Success)
                 return null;
+            // Whitespace inside a quoted name is not a token boundary.
+            if (caret < query.Length && query[match.Groups["value"].Index] == '"')
+                return null;
             var kind = match.Groups["kind"];
             if (query[..kind.Index].Count(c => c == '"') % 2 != 0)
                 return null;

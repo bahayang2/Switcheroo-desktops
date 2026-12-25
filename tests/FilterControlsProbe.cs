@@ -52,6 +52,17 @@ internal static class FilterControlsProbe
             Type("fixture desktop:");
             Check(popup.IsOpen && KeyHandled(Key.Enter) && search.Text.Trim() == "fixture desktop:1",
                 "Desktop completion failed");
+            const string prefix = "fixture desktop:\"cur";
+            Type(prefix);
+            Check(popup.IsOpen, "Unfinished quoted desktop lost its suggestions");
+            Type(prefix + " rent\" is:pinned");
+            search.CaretIndex = prefix.Length;
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Check(!popup.IsOpen, "Completion can replace half of a quoted name at its inner space");
+            Type("fixture desktop: is:pinned");
+            search.CaretIndex = "fixture desktop:".Length;
+            Check(popup.IsOpen && KeyHandled(Key.Enter) && search.Text == "fixture desktop:1 is:pinned",
+                "Completing a token before another filter damaged its neighbor");
             Type("fixture app:\"Two Words\" is:pinned desktop:1");
             Check(tags.Children.Count == 3, "Quoted filter tags failed");
             Click((Button)tags.Children[0]);
