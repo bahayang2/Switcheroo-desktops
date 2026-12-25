@@ -872,6 +872,7 @@ namespace Switcheroo
                 .Select((app, digit) => (app, digit)).Where(slot => slot.app != null)
                 .ToDictionary(slot => slot.app, slot => slot.digit, AppShortcuts.AppComparer);
             PruneWindowPreferences();
+            var previousWindows = _unfilteredWindowList;
             _unfilteredWindowList = (_sameAppWindows ?? new WindowFinder().GetWindows()).Select(window =>
             {
                 var vm = new AppWindowViewModel(window);
@@ -914,6 +915,12 @@ namespace Switcheroo
                     unmatchedWindows.Add(window);
                 }
             }
+
+            // A same-app gesture intentionally omits other live windows.
+            if (previousWindows != null && _sameAppWindows == null)
+                foreach (var previous in previousWindows)
+                    if (!_searchDesktopIds.ContainsKey(previous.HWnd))
+                        WindowHandleToIconConverter.Forget(previous);
 
             if (unmatchedWindows.Count > 0 && _desktopColumns.Count > 0)
             {
@@ -2202,6 +2209,7 @@ namespace Switcheroo
                     column.Windows.Remove(window);
             }
             _unfilteredWindowList.Remove(window);
+            WindowHandleToIconConverter.Forget(window);
             _sameAppWindows?.Remove(window.AppWindow);
             _searchDesktopIds.Remove(window.HWnd);
             return true;

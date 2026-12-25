@@ -78,6 +78,7 @@ internal static class PanelRegressionProbe
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
             Check("icon and executable caches ignore a former window owner", IconOwner);
             Check("both shell icon sizes release their handles", ShellIconLifetime);
+            Check("reloading retires icons only for departed windows", RetireIcons);
             Check("a reloaded search removes the closed window by identity", Reload);
             Check("a later selection survives completion of an earlier close", Reselect);
             Check("column wheel input cannot advance the window selection", MixedWheel);
@@ -243,6 +244,37 @@ internal static class PanelRegressionProbe
                 finally { window.ExtendedStyle = original; }
             }
 
+            void RetireIcons()
+            {
+                var loader = new WindowHandleToIconConverter();
+                var cache = System.Runtime.Caching.MemoryCache.Default;
+                var live = loader.Convert(fixtures[0], null, null, null);
+                var batch = Enumerable.Range(0, 32).Select(i => new Window
+                {
+                    Title = $"Transient icon {i}", Width = 60, Height = 60, Left = -16000,
+                    ShowActivated = false, ShowInTaskbar = false
+                }).ToArray();
+                foreach (var item in batch) item.Show();
+                var handles = batch.Select(item => new WindowInteropHelper(item).Handle).ToArray();
+                int Cached() => handles.Count(handle =>
+                    cache.Contains($"IconImage-{handle}-{Environment.ProcessId}-shortCache") ||
+                    cache.Contains($"IconImage-{handle}-{Environment.ProcessId}-longCache"));
+                try
+                {
+                    ProbeProgram.LoadPanel(panel);
+                    var listed = ((List<AppWindowViewModel>)Field("_unfilteredWindowList")).Select(row => row.HWnd).ToHashSet();
+                    if (!handles.All(listed.Contains)) throw new InvalidOperationException("The icon fixtures were not enumerated.");
+                    foreach (var handle in handles) loader.Convert(handle, null, null, null);
+                    if (Cached() != handles.Length) throw new InvalidOperationException("Incomplete icon warm-up.");
+                }
+                finally { foreach (var item in batch) item.Close(); }
+                ProbeProgram.LoadPanel(panel);
+                int retained = Cached();
+                Console.WriteLine($"Departed window icons retained={retained}/{handles.Length}");
+                if (retained != 0 || live == null || loader.Convert(fixtures[0], null, null, null) != live)
+                    throw new InvalidOperationException("A retired icon survived or a live icon was evicted.");
+            }
+
             void IconOwner()
             {
                 var fixture = new Window { Title = "Icon owner", ShowActivated = false };
@@ -289,6 +321,9 @@ internal static class PanelRegressionProbe
             {
                 var first = SearchFixtures().First();
                 var fixture = windows[Array.IndexOf(fixtures, first.HWnd)];
+                var loader = new WindowHandleToIconConverter();
+                if (loader.Convert(first.HWnd, null, null, null) == null)
+                    throw new InvalidOperationException("Expected an icon before close.");
                 int requests = 0;
                 AppWindowViewModel replacement = null;
                 fixture.Closing += (_, _) =>
@@ -298,6 +333,8 @@ internal static class PanelRegressionProbe
                     replacement = Rows().SingleOrDefault(row => row.HWnd == first.HWnd);
                 };
                 Close(new[] { first });
+                if (System.Runtime.Caching.MemoryCache.Default.Contains($"IconImage-{first.HWnd}-{Environment.ProcessId}-longCache"))
+                    throw new InvalidOperationException("Closing a reloaded row left a stale icon.");
                 if (requests != 1 || replacement == null || replacement == first ||
                     !first.AppWindow.IsClosedOrHidden || Rows().Any(row => row.HWnd == first.HWnd))
                     throw new InvalidOperationException($"Reload: requests={requests}, visible={fixture.IsVisible}, " +

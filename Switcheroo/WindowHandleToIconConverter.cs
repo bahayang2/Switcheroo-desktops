@@ -37,6 +37,13 @@ namespace Switcheroo
             _iconToBitmapConverter = new IconToBitmapImageConverter();
         }
 
+        internal static void Forget(AppWindowViewModel row)
+        {
+            var key = $"IconImage-{row.HWnd}-{row.OriginalProcessId}";
+            MemoryCache.Default.Remove(key + "-shortCache");
+            MemoryCache.Default.Remove(key + "-longCache");
+        }
+
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
             if (value is not IntPtr handle || handle == IntPtr.Zero)
