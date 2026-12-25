@@ -285,6 +285,7 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Path Width="16" Height="16" Stretch="Uniform" StrokeThickness="1.5"
                           Stroke="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -300,16 +301,16 @@
                             <KeyBinding Command="local:MainWindow.ScrollListDownCommand" Key="Tab" />
                         </TextBox.InputBindings>
                     </TextBox>
-                    <TextBlock x:Name="SearchRank" Grid.Column="1" IsHitTestVisible="False" Margin="4,0"
+                    <TextBlock x:Name="SearchRank" Grid.Column="2" IsHitTestVisible="False" Margin="12,0,6,0"
                                HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
                                Foreground="{DynamicResource SecondaryTextBrush}"/>
                     <TextBlock x:Name="SearchPlaceholder" Grid.Column="1" IsHitTestVisible="False"
                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                FontSize="16" Foreground="{DynamicResource SecondaryTextBrush}" Text="{DynamicResource Ui.SearchWindows}"/>
-                    <Button x:Name="ClearSearchButton" Grid.Column="2" Margin="0,0,4,0" VerticalAlignment="Center"
+                    <Button x:Name="ClearSearchButton" Grid.Column="3" Margin="0,0,4,0" VerticalAlignment="Center"
                             Style="{StaticResource PaletteButton}" Content="×" FontSize="16" Visibility="Collapsed"
                                        ToolTip="{DynamicResource Ui.ClearKeywords}" AutomationProperties.Name="{DynamicResource Ui.ClearKeywords}" Click="ClearKeywords_Click"/>
-                    <Button x:Name="WindowActionsButton" Grid.Column="3" Margin="0,0,4,0" VerticalAlignment="Center"
+                    <Button x:Name="WindowActionsButton" Grid.Column="4" Margin="0,0,4,0" VerticalAlignment="Center"
                             Style="{StaticResource PaletteButton}" Content="⋯" FontSize="16" IsEnabled="False"
                             ToolTip="{DynamicResource Ui.WindowActionsTip}" AutomationProperties.Name="{DynamicResource Ui.WindowActions}" Click="WindowActions_Click"/>
                 </Grid>

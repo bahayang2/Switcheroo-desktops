@@ -33,6 +33,7 @@ internal static class SearchUxProbe
             fixtures[1].WindowState = WindowState.Minimized;
             ProbeProgram.ShowPanel(panel, activate: false);
             var search = (TextBox)panel.FindName("tb");
+            var rankLabel = (TextBlock)panel.FindName("SearchRank");
             foreach (var theme in new[] { "Light", "Dark" })
             {
                 ProbeProgram.Settings["Theme"] = theme;
@@ -59,6 +60,8 @@ internal static class SearchUxProbe
                     string state = query == term ? "match" : query.Contains(':') ? "filter" : "empty";
                     ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content,
                         Path.Combine(directory, $"{state}-{theme}.png"));
+                    Check(rankLabel.IsVisible && rankLabel.TranslatePoint(new Point(), search).X - search.ActualWidth >= 8,
+                        $"The rank has a separate reading gap for {state} in {theme}");
                 }
             }
             Console.WriteLine("PASS: captured panel states");
@@ -84,6 +87,14 @@ internal static class SearchUxProbe
             search.Text = term + string.Concat(Enumerable.Repeat(" app:Switcheroo", 21));
             panel.UpdateLayout();
             Check(tagScroll.ScrollableHeight > 0 && ranked.Count == 4, "Many filters overflow without hiding results");
+            panel.Activate();
+            Call("FocusSearch");
+            Check(search.IsKeyboardFocused, "The long query has keyboard focus before moving its caret");
+            search.CaretIndex = search.Text.Length;
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            Console.WriteLine($"Caret={search.CaretIndex}/{search.Text.Length} offset={search.HorizontalOffset} gap={rankLabel.TranslatePoint(new Point(), search).X - search.ActualWidth}");
+            Check(search.HorizontalOffset > 0 && rankLabel.TranslatePoint(new Point(), search).X >= search.ActualWidth + 8,
+                "The end of a long query scrolls clear of the rank");
             ProcessHighlightsProbe.SaveImage(content, Path.Combine(directory, "filter-overflow.png"));
             var beforeWheel = Selected();
             ProbeProgram.WheelDown(tags.Children[0]);
@@ -548,6 +559,10 @@ internal static class SearchUxProbe
             ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "clear-keywords.png"));
             ((Button)panel.FindName("ClearAllFilters")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Check(search.Text == "" && search.IsKeyboardFocused, "clear all resets the search");
+            panel.UpdateLayout();
+            var actions = (Button)panel.FindName("WindowActionsButton");
+            Check(!rankLabel.IsVisible && Math.Abs(actions.TranslatePoint(new Point(), search).X - search.ActualWidth) <= 1,
+                "An empty query reclaims the rank and clear-button width");
             search.Text = "README.md";
             var left = new KeyboardKey(Keys.Left);
             search.Text = "README.md project";

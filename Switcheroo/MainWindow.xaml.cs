@@ -1937,11 +1937,7 @@ namespace Switcheroo
                 var handle = GetSelectedWindowHandle();
                 int rank = _rankedMatches.FindIndex(row => row.HWnd == handle) + 1;
                 SearchRank.Text = $"{rank} / {_matchCount}";
-                SearchRank.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                tb.Margin = new Thickness(0, 0, SearchRank.DesiredSize.Width, 0);
             }
-            else
-                tb.ClearValue(MarginProperty);
         }
 
         private void OnEnterPressed(object sender, ExecutedRoutedEventArgs e)
