@@ -11,7 +11,7 @@ namespace Switcheroo
     {
         private static readonly Regex Tokens = new(@"(?:[^\s""]|""[^""]*"")+|\S+", RegexOptions.NonBacktracking);
         private readonly List<string> _apps = new();
-        private readonly List<string> _desktops = new();
+        private readonly List<(int? Number, string Name)> _desktops = new();
         private bool _here, _elsewhere;
         internal bool RelativeDesktop => _here || _elsewhere;
         private readonly List<string> _monitors = new();
@@ -53,7 +53,7 @@ namespace Switcheroo
                     case "desktop":
                         if (value.Equals("desktop:current", StringComparison.OrdinalIgnoreCase)) _here = true;
                         else if (value.Equals("desktop:other", StringComparison.OrdinalIgnoreCase)) _elsewhere = true;
-                        else _desktops.Add(operand);
+                        else _desktops.Add(DesktopTarget(value));
                         break;
                     case "monitor": _monitors.Add(operand); break;
                     case "is" when operand.Equals("pinned", StringComparison.OrdinalIgnoreCase): _pinnedOnly = true; break;
@@ -70,6 +70,14 @@ namespace Switcheroo
         internal string Text { get; }
         internal bool HasFilters => Filters.Count != 0;
         internal bool HasDesktopFilter => RelativeDesktop || _desktops.Count != 0;
+
+        internal static (int? Number, string Name) DesktopTarget(string token)
+        {
+            var operand = token["desktop:".Length..];
+            // Parse before removing quotes: desktop:"2" is a name, not a column.
+            return int.TryParse(operand, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+                ? (number, null) : (null, operand.Trim('"'));
+        }
 
         // Include an unfinished quoted name while editing, without changing how searches parse it.
         private static readonly Regex Completion = new(
@@ -129,9 +137,13 @@ namespace Switcheroo
                 if (app == null || !_apps.All(term => app.Contains(term, StringComparison.OrdinalIgnoreCase)))
                     return false;
             }
-            return _desktops.All(term => int.TryParse(term, NumberStyles.None, CultureInfo.InvariantCulture, out int number)
-                ? number == displayNumber
-                : string.Equals(desktop?.Name, term, StringComparison.OrdinalIgnoreCase));
+            foreach (var target in _desktops)
+            {
+                if (target.Number is int number ? number != displayNumber
+                    : !string.Equals(desktop?.Name, target.Name, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            return true;
         }
     }
 }

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Configuration;
-using System.Globalization;
 using System.Linq;
 using System.Text.Json;
 using Switcheroo.Core;
@@ -70,9 +69,9 @@ namespace Switcheroo
         // Keep the user's spelling and quoted names, but bind positions to the original desktop.
         private static int Index(string token, List<VirtualDesktop> desktops)
         {
-            var operand = token["desktop:".Length..].Trim('"');
-            if (!int.TryParse(operand, NumberStyles.None, CultureInfo.InvariantCulture, out int number))
-                return desktops.FindIndex(d => string.Equals(d.Name, operand, StringComparison.OrdinalIgnoreCase));
+            var target = WindowSearchQuery.DesktopTarget(token);
+            if (target.Number is not int number)
+                return desktops.FindIndex(d => string.Equals(d.Name, target.Name, StringComparison.OrdinalIgnoreCase));
             return number > 0 && number <= desktops.Count ? number - 1 : -1;
         }
 

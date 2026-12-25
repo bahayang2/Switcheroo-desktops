@@ -63,7 +63,7 @@ internal static class SearchUxProbe
                 Console.WriteLine("PASS: " + text);
             }
 
-            var desks = new[] { new VirtualDesktop(Guid.NewGuid(), "Work"), new VirtualDesktop(Guid.NewGuid(), "Home") };
+            var desks = new[] { new VirtualDesktop(Guid.NewGuid(), "2"), new VirtualDesktop(Guid.NewGuid(), "Home") };
             Call("RebuildDesktopColumns", (object)desks);
             var ids = (Dictionary<IntPtr, Guid?>)Field("_searchDesktopIds");
             for (int i = 0; i < handles.Length; i++)
@@ -102,6 +102,12 @@ internal static class SearchUxProbe
             void Scope(string name) => ((System.Windows.Controls.Primitives.ToggleButton)panel.FindName(name))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             search.Text = term + " desktop:2";
+            Check(ranked.Count == 2 && ranked.All(row => ids[row.HWnd] == desks[1].Id),
+                "bare desktop number selects the second column");
+            search.Text = term + " desktop:\"2\"";
+            Check(ranked.Count == 2 && ranked.All(row => ids[row.HWnd] == desks[0].Id),
+                "quoted desktop number selects the first column named 2");
+            search.Text = term + " desktop:2";
             Scope("ScopeHere");
             Check(search.Text.Trim() == term + " desktop:current" && ranked.Count == 2 &&
                 ranked.All(row => ids[row.HWnd] == desks[0].Id), "current scope replaces a fixed desktop without dropping text");
@@ -130,6 +136,11 @@ internal static class SearchUxProbe
             string Resolve(object saved, params VirtualDesktop[] desktops) =>
                 (string)savedType.GetMethod("Resolve", hidden).Invoke(saved, new object[] { desktops.ToList() });
             var savedScope = Save("desktop:current desktop:2", desks);
+            const string numericName = "desktop:\"2\"";
+            Check(Resolve(Save(numericName, desks), desks.Reverse().ToArray()) == numericName,
+                "saved numeric desktop name follows its desktop after reordering");
+            var oldNumber = Activator.CreateInstance(savedType, "legacy", numericName, new[] { desks[1].Id });
+            Check(Resolve(oldNumber, desks) == "desktop:2", "legacy quoted positions retain the original desktop ID");
             Check(Resolve(savedScope, desks.Reverse().ToArray()) == "desktop:current desktop:1",
                 "saved relative filters follow the panel while fixed filters follow IDs");
             var reserved = new VirtualDesktop(Guid.NewGuid(), "Current");

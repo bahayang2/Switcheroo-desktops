@@ -80,7 +80,8 @@ and **Alt+S** enters search when S is unassigned. **F3** opens search even when 
 Use the shared search box for ordinary title/app matching, or combine text
 with `app:chrome`, `desktop:2`, and `is:pinned`. The filters are case-insensitive
 and combine with each other. Desktop numbers follow the left-to-right desktop
-order; use `desktop:"Work projects"` to match a desktop name instead. Existing
+order; use `desktop:"Work projects"` to match a desktop name instead.
+`desktop:"2"` selects a desktop named **2**, even if it is not the second column. Existing
 `process.title` search syntax is still supported. Use `.report` to search for
 “report” only in windows with the same process name as the foreground app.
 
