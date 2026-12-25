@@ -209,9 +209,28 @@ internal static class VisualCaptureProbe
                 var itemHost = (ItemsControl)options.FindName("AppShortcutRows");
                 Require(itemHost.Items.Count >= 10 && IsVisibleThrough(itemHost, options),
                     "Production Options shortcuts tab did not render the fixture list.");
-                var scroller = Descendants<ScrollViewer>(options).FirstOrDefault(view => view.IsVisible && view.ScrollableHeight > 0);
-                if (scroller != null)
-                    Log(FormattableString.Invariant($"shortcuts_viewport_dip={scroller.ViewportHeight:F2} scrollable_dip={scroller.ScrollableHeight:F2}"));
+                var scroller = (ScrollViewer)options.FindName("ShortcutListScroll");
+                var page = (ScrollViewer)options.FindName("ShortcutPageScroll");
+                var language = ProbeProgram.AppAssembly.GetType("Switcheroo.UiStrings", true)
+                    .GetMethod("Apply", BindingFlags.Static | BindingFlags.NonPublic);
+                foreach (string locale in new[] { "zh-TW", "en" })
+                {
+                    language.Invoke(null, [locale]);
+                    foreach (int height in new[] { 250, 760, 640 })
+                    {
+                        options.Height = height;
+                        Finish(options);
+                        Log(FormattableString.Invariant($"shortcuts {locale} height={options.ActualHeight} viewport={scroller.ViewportHeight} outer={page.ScrollableHeight}"));
+                        Require(scroller.ViewportHeight >= 159 && scroller.ScrollableHeight > 0,
+                            "Shortcut assignments lost their independent scroll area.");
+                        if (height == 250)
+                            Require(page.ScrollableHeight > 0, "Short pages must scroll to the assignment help.");
+                        else if (options.ActualHeight >= 639 && options.ActualWidth >= 539)
+                            Require(page.ScrollableHeight <= 1 && scroller.ViewportHeight >= 190,
+                                "The assignment list must use spare space without pushing the help offscreen.");
+                        if (height == 640 && locale == "zh-TW") SaveWindow(options, "options-shortcuts-zh");
+                    }
+                }
             }
             finally { options.Close(); }
 

@@ -43,6 +43,13 @@ using MouseWheelEventArgs = System.Windows.Input.MouseWheelEventArgs;
 
 namespace Switcheroo
 {
+    internal sealed class ShortcutScrollViewer : System.Windows.Controls.ScrollViewer
+    {
+        // Request only the minimum in the unbounded page; the star row grants any spare height.
+        protected override Size MeasureOverride(Size constraint) =>
+            base.MeasureOverride(new Size(constraint.Width, Math.Min(constraint.Height, MinHeight)));
+    }
+
     public partial class OptionsWindow : Window
     {
         private readonly HotKey _hotkey;

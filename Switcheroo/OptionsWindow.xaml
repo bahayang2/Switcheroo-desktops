@@ -160,14 +160,23 @@
             </TabItem>
             <TabItem Header="{DynamicResource Ui.AppShortcutsTab}">
                 <ScrollViewer x:Name="ShortcutPageScroll" Style="{StaticResource OptionsPage}">
-                    <StackPanel x:Name="AppShortcutOptions" Margin="4,8,4,0" Loaded="AppShortcutOptions_Loaded">
+                    <Grid x:Name="AppShortcutOptions" Margin="4,8,4,0" Loaded="AppShortcutOptions_Loaded">
                         <Border Style="{StaticResource OptionsCard}">
-                            <StackPanel>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <TextBlock Style="{StaticResource OptionsHeading}" Text="{DynamicResource Ui.AppAssignments}"/>
-                                <TextBlock Style="{StaticResource OptionsHelp}">
+                                <TextBlock Grid.Row="1" Style="{StaticResource OptionsHelp}">
                                     <Run Text="{DynamicResource Ui.OpenSwitcherWith}"/><Bold>Alt+Tab</Bold><Run Text="{DynamicResource Ui.HoldAltAppShortcutHelp}"/>
                                 </TextBlock>
-                                <TextBlock Margin="0,4,0,0">
+                                <TextBlock Grid.Row="2" Margin="0,4,0,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource OptionsHelp}">
                                             <Setter Property="Text" Value="{DynamicResource Ui.AppShortcutsActive}"/>
@@ -180,10 +189,10 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <Label x:Name="ShortcutKeyLabel" Target="{Binding ElementName=ShortcutKeyPicker}" Content="{DynamicResource Ui.JumpToKey}"
+                                <Label Grid.Row="3" x:Name="ShortcutKeyLabel" Target="{Binding ElementName=ShortcutKeyPicker}" Content="{DynamicResource Ui.JumpToKey}"
                                        FontWeight="SemiBold" Padding="0" Margin="0,8,0,4"
                                        Foreground="{DynamicResource PrimaryTextBrush}"/>
-                                <WrapPanel>
+                                <WrapPanel Grid.Row="4">
                                     <ComboBox x:Name="ShortcutKeyPicker" MinWidth="80" MinHeight="28" Margin="0,0,8,8"
                                               DisplayMemberPath="Label" SelectedValuePath="Digit" InputMethod.IsInputMethodEnabled="False" MaxDropDownHeight="240"
                                               AutomationProperties.LabeledBy="{Binding ElementName=ShortcutKeyLabel}"
@@ -196,9 +205,9 @@
                                             Click="RefreshShortcutApps_Click" FocusVisualStyle="{StaticResource OptionsFocusVisual}"/>
                                 </WrapPanel>
                                 <!-- Keep all 36 assignments in one draft and scroll this list independently at default size. -->
-                                <Border BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
-                                    <ScrollViewer x:Name="ShortcutListScroll" AutomationProperties.Name="{DynamicResource Ui.AppShortcutAssignments}"
-                                                  MaxHeight="160" Focusable="False" VerticalScrollBarVisibility="Auto"
+                                <Border Grid.Row="5" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1" CornerRadius="4">
+                                    <local:ShortcutScrollViewer x:Name="ShortcutListScroll" AutomationProperties.Name="{DynamicResource Ui.AppShortcutAssignments}"
+                                                  MinHeight="160" Focusable="False" VerticalScrollBarVisibility="Auto"
                                                   HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="ShortcutListScroll_PreviewMouseWheel">
                                         <ItemsControl x:Name="AppShortcutRows" Margin="4">
                                             <ItemsControl.Resources>
@@ -246,14 +255,14 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                    </ScrollViewer>
+                                    </local:ShortcutScrollViewer>
                                 </Border>
-                                <TextBlock Style="{StaticResource OptionsHelp}" Margin="0,8,0,0">
+                                <TextBlock Grid.Row="6" Style="{StaticResource OptionsHelp}" Margin="0,8,0,0">
                                     <Run Text="{DynamicResource Ui.ChooseBeforeNotAssigned}"/><Bold><Run Text="{DynamicResource Ui.NotAssigned}"/></Bold><Run Text="{DynamicResource Ui.ClearAssignmentHelp}"/>
                                 </TextBlock>
-                            </StackPanel>
+                            </Grid>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                 </ScrollViewer>
             </TabItem>
             <TabItem x:Name="AppearanceTab" Header="{DynamicResource Ui.AppearanceTab}">
