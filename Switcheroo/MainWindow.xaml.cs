@@ -1772,8 +1772,7 @@ namespace Switcheroo
                 foreach (var row in rows.Take(_resultLimit))
                 {
                     _rankedMatches.Add(row);
-                    row.FormattedTitle = TitleFormatter.Anonymize
-                        ? TitleFormatter.GetFakeTitle(row.HWnd.ToInt32()) : row.WindowTitle;
+                    row.FormattedTitle = row.WindowTitle;
                     row.FormattedProcessTitle = XamlHighlighter.Literal(row.ProcessTitle);
                 }
             }
@@ -1786,15 +1785,10 @@ namespace Switcheroo
                 {
                     var row = match.AppWindow;
                     _rankedMatches.Add(row);
-                    if (TitleFormatter.Anonymize)
-                        row.FormattedTitle = TitleFormatter.GetFakeTitle(row.HWnd.ToInt32());
-                    else
-                    {
-                        IEnumerable<StringPart> parts = match.TitleParts;
-                        if (row.WindowAlias != null)
-                            parts = match.AliasParts.Append(new StringPart(" — ")).Concat(parts);
-                        row.SetSearchTitle(highlighter.Highlight(parts));
-                    }
+                    IEnumerable<StringPart> parts = match.TitleParts;
+                    if (row.WindowAlias != null)
+                        parts = match.AliasParts.Append(new StringPart(" — ")).Concat(parts);
+                    row.SetSearchTitle(highlighter.Highlight(parts));
                     row.FormattedProcessTitle = highlighter.Highlight(match.ProcessParts);
                 }
             }

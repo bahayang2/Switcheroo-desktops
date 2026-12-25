@@ -148,7 +148,9 @@ After a 250 ms pause, hovering over or selecting a row previews that window.
 Adjust the delay and width or turn off previews in **Options → Advanced**.
 Preview titles use up to three lines. Hover over the row title for the full text.
 Minimized windows show their title and application instead. Anonymizing
-the panel disables previews and hides aliases.
+the panel disables previews and hides aliases. While anonymous, search and
+filter suggestions use the displayed substitute titles and application names,
+not the original window titles. **Copy Window Title** copies the substitute.
 
 Under **Options → Appearance**, enable **Group windows from the same app** to
 collapse windows of that app on each desktop to one row. The row represents the

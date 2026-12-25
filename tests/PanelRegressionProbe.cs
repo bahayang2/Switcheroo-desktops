@@ -101,9 +101,22 @@ internal static class PanelRegressionProbe
                     if (reads != 0 || row.FormattedTitle != TitleFormatter.GetFakeTitle(row.HWnd.ToInt32()) ||
                         row.FormattedProcessTitle != process)
                         throw new InvalidOperationException($"Anonymous display read {reads} native titles or changed the process label.");
+                    var search = new WindowFilterer();
+                    var context = new WindowFilterContext<AppWindowViewModel> { Windows = new[] { row } };
+                    const string real = "\"Renamed - Editor\"";
+                    var masked = $"\"{row.FormattedTitle}\"";
+                    bool visible = search.Filter(context, real).Any();
+                    bool suggested = search.Candidates(context, real).Any();
+                    if (visible || suggested || reads != 0)
+                        throw new InvalidOperationException($"Anonymous real-title match={visible}, candidate={suggested}, reads={reads}.");
+                    if (!search.Filter(context, masked).Any() || !search.Candidates(context, masked).Any()
+                        || row.WindowTitle != row.FormattedTitle || reads != 0)
+                        throw new InvalidOperationException("Anonymous queries must search only the displayed substitute and process.");
                     TitleFormatter.Anonymize = false;
                     TitleFormatter.FormatTitlesForDisplay([row]);
                     if (row.FormattedTitle != "Renamed") throw new InvalidOperationException("Real title was not restored.");
+                    if (!search.Filter(context, real).Any() || !search.Candidates(context, real).Any())
+                        throw new InvalidOperationException("Real-title matching did not resume.");
                 }
                 finally
                 {

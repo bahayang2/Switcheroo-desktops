@@ -48,7 +48,7 @@ namespace Switcheroo
                 {
                     foreach (var window in group)
                     {
-                        window.FormattedTitle = GetFakeTitle(window.HWnd.ToInt32());
+                        window.FormattedTitle = window.WindowTitle;
                         window.FormattedProcessTitle = process;
                     }
                     continue;

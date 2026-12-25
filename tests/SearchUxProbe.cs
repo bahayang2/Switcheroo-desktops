@@ -195,6 +195,13 @@ internal static class SearchUxProbe
                 Call("FilterList", search.Text);
                 Check(reads.Values.All(count => count == 0) && ranked.Count == 2,
                     "anonymous filter-only query does not read native titles");
+                var substitute = ranked[0].FormattedTitle;
+                search.Text = $"\"{substitute}\"";
+                Check(ranked.Any(row => row.FormattedTitle == $"<Bold>{substitute}</Bold>"),
+                    "anonymous queries highlight the displayed substitute");
+                search.Text = $"\"{term}\"";
+                Check(ranked.Count == 0 && reads.Values.All(count => count == 0),
+                    "anonymous keyword searches do not match or read real titles");
             }
             finally
             {

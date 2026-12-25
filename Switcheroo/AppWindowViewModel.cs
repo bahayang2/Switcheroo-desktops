@@ -26,10 +26,10 @@ namespace Switcheroo
 
         #region IWindowText Members
 
-        public string WindowTitle
-        {
-            get { return AppWindow.Title; }
-        }
+        private string _anonymousTitle;
+        public string WindowTitle => TitleFormatter.Anonymize
+            ? (_anonymousTitle ??= TitleFormatter.GetFakeTitle(HWnd.ToInt32()))
+            : AppWindow.Title;
 
         public string ProcessTitle
         {

@@ -75,8 +75,7 @@ namespace Switcheroo
                 IsPinned = row.IsPinned;
                 _checked = IsEnabled = !IsPinned;
                 // Search markup, real captions and aliases must never leak into anonymous text or tooltips.
-                Title = TitleFormatter.Anonymize ? TitleFormatter.GetFakeTitle(row.HWnd.ToInt32())
-                    : row.WindowAlias == null ? row.WindowTitle : $"{row.WindowAlias} — {row.WindowTitle}";
+                Title = row.WindowAlias == null ? row.WindowTitle : $"{row.WindowAlias} — {row.WindowTitle}";
             }
 
             internal AppWindowViewModel Row { get; }
