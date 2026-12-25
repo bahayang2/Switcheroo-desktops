@@ -81,7 +81,8 @@ Use the shared search box for ordinary title/app matching, or combine text
 with `app:chrome`, `desktop:2`, and `is:pinned`. The filters are case-insensitive
 and combine with each other. Desktop numbers follow the left-to-right desktop
 order; use `desktop:"Work projects"` to match a desktop name instead. Existing
-`process.title` search syntax is still supported.
+`process.title` search syntax is still supported. Use `.report` to search for
+“report” only in windows with the same process name as the foreground app.
 
 Type words in any order to match the window title, alias and process together.
 For example, `chrome github -issues` excludes windows containing “issues”.

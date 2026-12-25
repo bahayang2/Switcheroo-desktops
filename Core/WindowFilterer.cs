@@ -57,14 +57,16 @@ namespace Switcheroo.Core
                 Match(window, terms, process, ranked: false).Matched);
         }
 
-        private static (Term[] Literal, Term[] Terms, string Process) Parse<T>(WindowFilterContext<T> context, string query)
+        private readonly record struct ProcessScope(string Name, bool Foreground);
+
+        private static (Term[] Literal, Term[] Terms, ProcessScope? Process) Parse<T>(WindowFilterContext<T> context, string query)
             where T : IWindowText
         {
             query = query.Trim();
             // A leading dot always scopes to the foreground process. An embedded
             // dot may instead belong to a filename, version or hostname.
             int dot = query.IndexOf('.');
-            string process = null;
+            ProcessScope? process = null;
             Term[] literal = null;
             if (dot >= 0 && !query.StartsWith('-') && !query[..dot].Any(c => c == '"' || char.IsWhiteSpace(c)))
             {
@@ -73,9 +75,10 @@ namespace Switcheroo.Core
                     literal = ParseTerms(query).ToArray();
                     literal[0] = literal[0] with { Literal = true };
                 }
-                process = dot == 0
+                var name = dot == 0
                     ? context.ForegroundWindowProcessTitle ?? context.GetForegroundWindowProcessTitle?.Invoke() ?? ""
                     : query[..dot];
+                process = new ProcessScope(name, dot == 0);
                 query = query[(dot + 1)..];
             }
             return (literal, ParseTerms(query).ToArray(), process);
@@ -99,14 +102,17 @@ namespace Switcheroo.Core
             }
         }
 
-        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, string process, bool ranked)
+        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, ProcessScope? process, bool ranked)
             where T : IWindowText
         {
-            var app = new Field(window.ProcessTitle, ranked);
+            var processTitle = window.ProcessTitle;
+            var app = new Field(processTitle, ranked);
             int score = 0;
-            if (!string.IsNullOrEmpty(process))
+            if (process is { Name.Length: > 0 } scope)
             {
-                score = app.Find(new Term(process, false, false));
+                if (scope.Foreground && !scope.Name.Equals(processTitle, StringComparison.OrdinalIgnoreCase))
+                    return default;
+                score = app.Find(new Term(scope.Name, false, false));
                 if (score == 0) return default;
             }
             var title = new Field(window.WindowTitle, ranked);
