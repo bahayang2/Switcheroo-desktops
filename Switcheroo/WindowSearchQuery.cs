@@ -106,6 +106,13 @@ namespace Switcheroo
 
         internal static string Replace(string query, Filter filter, string replacement, out int caret)
         {
+            // Appending inside an unfinished phrase would make the new filter literal.
+            if (filter.Token.Length == 0 && replacement.Length != 0 && query.Count(c => c == '"') % 2 != 0)
+            {
+                var updated = replacement + " " + query;
+                caret = updated.Length;
+                return updated;
+            }
             var before = query[..filter.Start].TrimEnd();
             var after = query[(filter.Start + filter.Token.Length)..].TrimStart();
             if (before.Length != 0 && (replacement.Length != 0 || after.Length != 0))

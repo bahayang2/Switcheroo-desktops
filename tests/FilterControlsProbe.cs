@@ -45,6 +45,13 @@ internal static class FilterControlsProbe
             Check(KeyHandled(Key.Enter) && search.Text.Trim() == "is:pinned", "Pinned picker failed");
             Type("\"notes is:pinned desktop:1");
             Check(tags.Children.Count == 0 && !popup.IsOpen, "An unfinished phrase applied its contents as filters");
+            Click((Button)panel.FindName("AddFilterButton"));
+            Check(KeyHandled(Key.Enter) && tags.Children.Count == 1 &&
+                search.Text == "is:pinned \"notes is:pinned desktop:1" && search.CaretIndex == search.Text.Length,
+                "An explicit filter was swallowed by an unfinished phrase");
+            search.Undo();
+            Check(search.Text == "\"notes is:pinned desktop:1" && tags.Children.Count == 0,
+                "Undo did not restore the original unfinished phrase");
             Type("app:Editor -\"notes is:minimized");
             Check(tags.Children.Count == 1, "An unfinished exclusion applied a state filter");
             Type("app:\"Two Words is:pinned");

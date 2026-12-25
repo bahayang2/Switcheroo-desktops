@@ -112,6 +112,13 @@ internal static class SearchUxProbe
             ProcessHighlightsProbe.SaveImage((FrameworkElement)panel.Content, Path.Combine(directory, "monitor-badges.png"));
             void Scope(string name) => ((System.Windows.Controls.Primitives.ToggleButton)panel.FindName(name))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            search.Text = "\"" + term;
+            Scope("ScopeHere");
+            Check(search.Text == "desktop:current \"" + term && ranked.Count == 1 && ranked[0].HWnd == handles[1],
+                "Desktop scope applies outside an unfinished phrase");
+            Badge("2").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(search.Text == "monitor:2 desktop:current \"" + term && ranked.Count == 1,
+                "Monitor badge applies outside an unfinished phrase");
             search.Text = term + " desktop:2";
             Check(ranked.Count == 2 && ranked.All(row => ids[row.HWnd] == desks[1].Id),
                 "bare desktop number selects the second column");
