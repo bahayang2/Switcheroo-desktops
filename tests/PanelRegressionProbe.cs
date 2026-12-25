@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ManagedWinapi.Windows;
 using Switcheroo;
@@ -26,13 +27,23 @@ internal static class PanelRegressionProbe
         var finder = new WindowIconFinder();
         var extract = typeof(WindowIconFinder).GetMethod("ExtractIconFromPath", Hidden);
         var convert = new IconToBitmapImageConverter();
-        void LoadPair()
+        void LoadPair(bool checkPixels = false)
         {
             foreach (var size in new[] { WindowIconSize.Small, WindowIconSize.Large })
             {
-                using var icon = (System.Drawing.Icon)extract.Invoke(finder, [Environment.ProcessPath, size]);
-                if (icon == null || convert.Convert(icon).PixelWidth != icon.Width)
-                    throw new InvalidOperationException($"Invalid {size} shell icon.");
+                BitmapSource image;
+                using (var icon = (System.Drawing.Icon)extract.Invoke(finder, [Environment.ProcessPath, size]))
+                {
+                    image = convert.Convert(icon);
+                    if (image == null || !image.IsFrozen || image.PixelWidth != icon.Width || image.PixelHeight != icon.Height)
+                        throw new InvalidOperationException($"Invalid {size} shell icon.");
+                }
+                if (!checkPixels) continue;
+                var pixels = new int[image.PixelWidth * image.PixelHeight];
+                new FormatConvertedBitmap(image, System.Windows.Media.PixelFormats.Pbgra32, null, 0)
+                    .CopyPixels(pixels, image.PixelWidth * 4, 0);
+                if (!pixels.Any(p => p != 0))
+                    throw new InvalidOperationException($"Empty {size} image after releasing the shell icon.");
             }
         }
         int Count()
@@ -42,7 +53,7 @@ internal static class PanelRegressionProbe
             int count = GetGuiResources(process.Handle, 1); // GR_USEROBJECTS
             return count > 0 ? count : throw new InvalidOperationException("Unable to measure USER objects.");
         }
-        LoadPair();
+        LoadPair(checkPixels: true);
         int before = Count();
         for (int i = 0; i < 64; i++) LoadPair();
         int after = Count();

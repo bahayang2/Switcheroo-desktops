@@ -55,7 +55,7 @@ namespace Switcheroo
             var key = $"IconImage-{handle}-{pid}";
             var shortCacheKey = key + "-shortCache";
             var longCacheKey = key + "-longCache";
-            var iconImage = MemoryCache.Default.Get(shortCacheKey) as BitmapImage;
+            var iconImage = MemoryCache.Default.Get(shortCacheKey) as BitmapSource;
             if (iconImage == null)
             {
                 // Console.WriteLine($"[DEBUG] Cache miss for window icon: {handle}");

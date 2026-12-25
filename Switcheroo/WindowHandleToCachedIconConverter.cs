@@ -35,7 +35,7 @@ namespace Switcheroo
             int pid = new AppWindow(handle).ProcessId;
             if (pid == 0) return null;
             var key = $"IconImage-{handle}-{pid}-longCache";
-            return MemoryCache.Default.Get(key) as BitmapImage;
+            return MemoryCache.Default.Get(key) as BitmapSource;
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
