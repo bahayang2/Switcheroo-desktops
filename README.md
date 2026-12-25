@@ -125,6 +125,9 @@ desktop filters but keeps the rest of your search. Quote a literal name such as
 no matches and the panel explains why.
 
 Long titles keep both ends, or prioritize the highlighted text during a search.
+Outside search, a suffix such as ` - Editor` is hidden when it appears in more
+than half of that app's windows, unless the shortened title would match another
+window's full title.
 Hover over the title to see the full name even with previews off. Anonymous mode
 suppresses this tooltip.
 Click a filter tag to remove it.

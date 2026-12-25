@@ -38,6 +38,7 @@ internal static class PanelRegressionProbe
             ProbeProgram.ShowPanel(panel, activate: false);
             var failures = 0;
             Check("formatting reads a title once per pass and picks up renames", TitleReads);
+            Check("title suffixes require a strict majority and preserve distinct names", TitleSuffixes);
             Check("row notifications preserve property names and order", RowNotifications);
             Check("Alt+Tab respects tool, no-activate and explicit app flags", WindowFlags);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
@@ -97,6 +98,30 @@ internal static class PanelRegressionProbe
                 {
                     source.RemoveHook(Count);
                     windows[0].Title = original;
+                }
+            }
+
+            void TitleSuffixes()
+            {
+                var originals = windows.Take(3).Select(w => w.Title).ToArray();
+                var rows = fixtures.Take(3).Select(h => new AppWindowViewModel(new AppWindow(h))).ToList();
+                try
+                {
+                    windows[0].Title = "Report - Editor";
+                    windows[1].Title = "Summary - Preview";
+                    TitleFormatter.FormatTitlesForDisplay(rows.Take(2).ToList());
+                    if (rows[0].FormattedTitle != windows[0].Title || rows[1].FormattedTitle != windows[1].Title)
+                        throw new InvalidOperationException("A tied suffix was removed.");
+                    windows[1].Title = "Summary - Editor";
+                    windows[2].Title = "Report";
+                    TitleFormatter.FormatTitlesForDisplay(rows);
+                    if (rows[0].FormattedTitle != windows[0].Title || rows[1].FormattedTitle != "Summary" ||
+                        rows[2].FormattedTitle != "Report")
+                        throw new InvalidOperationException("A shared suffix must not turn two windows into Report.");
+                }
+                finally
+                {
+                    for (int i = 0; i < originals.Length; i++) windows[i].Title = originals[i];
                 }
             }
 

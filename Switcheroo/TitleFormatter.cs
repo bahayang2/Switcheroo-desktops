@@ -43,14 +43,15 @@ namespace Switcheroo
                 var windowsInGroup = group.ToList();
                 var titles = windowsInGroup.Select(w => w.WindowTitle).ToList();
                 var commonSuffix = titles
-                    .Select(t => t.Contains(" - ") ? t.Substring(t.LastIndexOf(" - ")) : null)
-                    .Where(s => !string.IsNullOrEmpty(s))
+                    .Select(t =>
+                    {
+                        int index = t.LastIndexOf(" - ", StringComparison.Ordinal);
+                        return index >= 0 ? t[index..] : null;
+                    })
+                    .Where(s => s != null)
                     .GroupBy(s => s)
-                    .OrderByDescending(g => g.Count())
-                    .FirstOrDefault()?.Key;
-                                    
-                if (commonSuffix != null && titles.Count(t => t.EndsWith(commonSuffix)) < titles.Count / 2.0)
-                    commonSuffix = null;
+                    .FirstOrDefault(g => g.Count() > titles.Count / 2)?.Key;
+                var originals = commonSuffix != null && titles.Count > 1 ? titles.ToHashSet(StringComparer.Ordinal) : null;
 
                 for (var i = 0; i < windowsInGroup.Count; i++)
                 {
@@ -63,10 +64,10 @@ namespace Switcheroo
                     {
                         // Determine display title for window:
                         var displayTitle = titles[i];
-                        if (commonSuffix != null && displayTitle.EndsWith(commonSuffix))
+                        if (commonSuffix != null && displayTitle.EndsWith(commonSuffix, StringComparison.Ordinal))
                         {
                             var prefix = displayTitle.Substring(0, displayTitle.Length - commonSuffix.Length).TrimEnd();
-                            if (prefix.Length > 0)
+                            if (prefix.Length > 0 && originals?.Contains(prefix) != true)
                                 displayTitle = prefix;
                         }
 
