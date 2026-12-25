@@ -57,20 +57,7 @@ namespace Switcheroo.Core
             (Term[] Literal, Term[] Terms, ProcessScope? Process) parsed, bool deferTitle)
             where T : IWindowText
         {
-            var (literal, terms, process) = parsed;
-            return context.Windows.Select(window =>
-            {
-                if (literal != null)
-                {
-                    var natural = Match(window, literal, null, ranked: true);
-                    if (natural.Matched)
-                    {
-                        natural.Score += 20 * terms.Length + 5;
-                        return natural;
-                    }
-                }
-                return Match(window, terms, process, ranked: true, deferTitle);
-            })
+            return context.Windows.Select(window => Match(window, parsed, ranked: true, deferTitle))
                 .Where(match => match.Matched)
                 .OrderByDescending(match => match.Score)
                 .ThenBy(match => context.RecentIndex?.Invoke(match.Result.AppWindow) ?? 0)
@@ -79,10 +66,8 @@ namespace Switcheroo.Core
 
         public IEnumerable<T> Candidates<T>(WindowFilterContext<T> context, string query) where T : IWindowText
         {
-            var (literal, terms, process) = Parse(context, query);
-            return context.Windows.Where(window =>
-                (literal != null && Match(window, literal, null, ranked: false).Matched) ||
-                Match(window, terms, process, ranked: false).Matched);
+            var parsed = Parse(context, query);
+            return context.Windows.Where(window => Match(window, parsed, ranked: false).Matched);
         }
 
         private readonly record struct ProcessScope(string Name, bool Foreground);
@@ -130,40 +115,57 @@ namespace Switcheroo.Core
             }
         }
 
-        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window, Term[] terms, ProcessScope? process,
-            bool ranked, bool deferTitle = false)
+        private static (bool Matched, int Score, FilterResult<T> Result) Match<T>(T window,
+            (Term[] Literal, Term[] Terms, ProcessScope? Process) parsed, bool ranked, bool deferTitle = false)
             where T : IWindowText
         {
             var processTitle = window.ProcessTitle;
-            var app = new Field(processTitle, ranked);
-            int score = 0;
-            if (process is { Name.Length: > 0 } scope)
+            (string Title, string Alias)? text = null;
+            if (parsed.Literal != null)
             {
-                if (scope.Foreground && !scope.Name.Equals(processTitle, StringComparison.OrdinalIgnoreCase))
-                    return default;
-                score = app.Find(new Term(scope.Name, false, false));
-                if (score == 0) return default;
-            }
-            var title = new Field(window.WindowTitle, ranked && !deferTitle);
-            var alias = new Field(window.WindowAlias, ranked);
-            foreach (var term in terms)
-            {
-                if (!ranked)
+                var natural = MatchTerms(parsed.Literal, null);
+                if (natural.Matched)
                 {
-                    bool found = title.Find(term) != 0 || alias.Find(term) != 0 || (process == null && app.Find(term) != 0);
-                    if (term.Exclude == found) return default;
-                    continue;
+                    natural.Score += 20 * parsed.Terms.Length + 5;
+                    return natural;
                 }
-                int rank = Math.Max(title.Find(term), alias.Find(term));
-                if (process == null) rank = Math.Max(rank, app.Find(term));
-                if (term.Exclude ? rank != 0 : rank == 0) return default;
-                score += rank * 5;
             }
-            if (!ranked) return (true, 0, null);
-            return (true, score, new FilterResult<T>
+            return MatchTerms(parsed.Terms, parsed.Process);
+
+            (bool Matched, int Score, FilterResult<T> Result) MatchTerms(Term[] terms, ProcessScope? process)
             {
-                AppWindow = window, Title = title.Snapshot(), Process = app.Snapshot(), Alias = alias.Snapshot()
-            });
+                var app = new Field(processTitle, ranked);
+                int score = 0;
+                if (process is { Name.Length: > 0 } scope)
+                {
+                    if (scope.Foreground && !scope.Name.Equals(processTitle, StringComparison.OrdinalIgnoreCase))
+                        return default;
+                    score = app.Find(new Term(scope.Name, false, false));
+                    if (score == 0) return default;
+                }
+                // Both readings of a dotted query must see the same native title, but not share hits.
+                var snapshot = text ??= (window.WindowTitle, window.WindowAlias);
+                var title = new Field(snapshot.Title, ranked && !deferTitle);
+                var alias = new Field(snapshot.Alias, ranked);
+                foreach (var term in terms)
+                {
+                    if (!ranked)
+                    {
+                        bool found = title.Find(term) != 0 || alias.Find(term) != 0 || (process == null && app.Find(term) != 0);
+                        if (term.Exclude == found) return default;
+                        continue;
+                    }
+                    int rank = Math.Max(title.Find(term), alias.Find(term));
+                    if (process == null) rank = Math.Max(rank, app.Find(term));
+                    if (term.Exclude ? rank != 0 : rank == 0) return default;
+                    score += rank * 5;
+                }
+                if (!ranked) return (true, 0, null);
+                return (true, score, new FilterResult<T>
+                {
+                    AppWindow = window, Title = title.Snapshot(), Process = app.Snapshot(), Alias = alias.Snapshot()
+                });
+            }
         }
 
         // Keep one union of hit positions so overlapping words never duplicate text.

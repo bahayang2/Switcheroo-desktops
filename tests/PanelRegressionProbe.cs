@@ -117,6 +117,18 @@ internal static class PanelRegressionProbe
                     if (row.FormattedTitle != "Renamed") throw new InvalidOperationException("Real title was not restored.");
                     if (!search.Filter(context, real).Any() || !search.Candidates(context, real).Any())
                         throw new InvalidOperationException("Real-title matching did not resume.");
+                    const string dotted = "Probes.Renamed";
+                    reads = 0;
+                    var hit = search.FilterPage(context, dotted, 1, out int count).Single();
+                    int pageReads = reads;
+                    reads = 0;
+                    var candidate = search.Candidates(context, dotted).Single();
+                    if (pageReads != 1 || reads != 1 || count != 1 || candidate != row ||
+                        hit.TitleParts.Single(p => p.IsMatch).Value != "Renamed")
+                        throw new InvalidOperationException($"Dotted search: page reads={pageReads}, suggestion reads={reads}.");
+                    reads = 0;
+                    if (search.Candidates(context, "NoSuchProcessHere.\"Renamed\"").Any() || reads != 0)
+                        throw new InvalidOperationException("Process rejection must precede native title reads.");
                 }
                 finally
                 {
