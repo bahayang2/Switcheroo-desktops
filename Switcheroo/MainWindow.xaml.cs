@@ -158,6 +158,29 @@ namespace Switcheroo
             return new SilentWindowAutomationPeer(this);
         }
 
+        // Both column layouts use non-virtualizing panels. Reuse only detached row shells,
+        // not the windows or selection that occupied them before a search.
+        private sealed class DesktopListBox : PerformanceListBox
+        {
+            private readonly Stack<ListBoxItem> _spareRows = new();
+
+            protected override void ClearContainerForItemOverride(DependencyObject element, object item)
+            {
+                base.ClearContainerForItemOverride(element, item);
+                if (_spareRows.Count < 24 && element is ListBoxItem row && !row.IsSelected &&
+                    !row.IsKeyboardFocusWithin && !row.IsMouseCaptureWithin && row.ContextMenu?.IsOpen != true)
+                    _spareRows.Push(row);
+            }
+
+            protected override DependencyObject GetContainerForItemOverride()
+            {
+                while (_spareRows.TryPop(out var row))
+                    if (row.Parent == null && VisualTreeHelper.GetParent(row) == null)
+                        return row;
+                return base.GetContainerForItemOverride();
+            }
+        }
+
         private class DesktopColumn
         {
             public DesktopColumn(VirtualDesktop desktop, ObservableCollection<AppWindowViewModel> windows, PerformanceListBox listBox,
@@ -735,7 +758,7 @@ namespace Switcheroo
                 DockPanel.SetDock(header, Dock.Top);
                 panel.Children.Add(header);
 
-                var listBox = new PerformanceListBox
+                var listBox = new DesktopListBox
                 {
                     Name = "ListBoxDesktop" + i,
                     Style = ColumnsGrid.TryFindResource("ColumnListBoxStyle") as Style,

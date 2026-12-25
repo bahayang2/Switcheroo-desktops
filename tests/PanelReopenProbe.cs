@@ -174,7 +174,16 @@ internal static class PanelReopenProbe
                         var item = list.Items[row];
                         var handle = RowHandle(item);
                         if (owned.Contains(handle))
-                            current.Add(handle, (item, list.ItemContainerGenerator.ContainerFromIndex(row)));
+                        {
+                            var tile = (ListBoxItem)list.ItemContainerGenerator.ContainerFromIndex(row);
+                            Require(tile.Content == item && tile.DataContext == item &&
+                                tile.IsSelected == list.SelectedItems.Contains(item),
+                                "A tile retained another window's content or selection.");
+                            var title = AppShortcutProbe.Visuals<SmartTitle>(tile).Single();
+                            Require(title.Markup == ((AppWindowViewModel)item).FormattedTitle,
+                                "A tile displayed another window's title.");
+                            current.Add(handle, (item, tile));
+                        }
                     }
                     if (scenario == "one-row")
                         Require(((AppWindowViewModel)current[handles[2]].Item).FormattedTitle == fixtures[2].Title,
@@ -211,8 +220,20 @@ internal static class PanelReopenProbe
                     Drain();
                     double actionMs = timer.Elapsed.TotalMilliseconds;
                     if (searchOnly)
+                    {
+                        fixtures[3].Title = $"Restored document {i}";
+                        if (i > 0)
+                            Require(((AppWindowViewModel)current[handles[3]].Item).FormattedTitle == $"Restored document {i - 1}",
+                                "A window excluded by search reopened with a stale title.");
                         Require(list.Items.Cast<object>().Select(RowHandle).Where(owned.Contains).SequenceEqual(new[] { handles[0] }),
                             "Search did not isolate the matching fixture.");
+                        foreach (var handle in handles.Skip(1).Take(5))
+                        {
+                            var removed = (ListBoxItem)current[handle].Container;
+                            Require(removed.Content is not AppWindowViewModel && removed.DataContext is not AppWindowViewModel,
+                                "A detached row still holds the previous window.");
+                        }
+                    }
 
                     if (i >= Warmups)
                     {
