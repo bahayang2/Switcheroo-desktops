@@ -36,7 +36,7 @@ namespace Switcheroo
 
             using (var memory = new MemoryStream())
             {
-                var bitmap = icon.ToBitmap();
+                using var bitmap = icon.ToBitmap();
                 bitmap.Save(memory, ImageFormat.Png);
                 memory.Position = 0;
                 var bitmapImage = new BitmapImage();

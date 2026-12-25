@@ -17,6 +17,39 @@ internal static class PanelRegressionProbe
 {
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetGuiResources(IntPtr process, int flags);
+
+    private static void ShellIconLifetime()
+    {
+        using var process = System.Diagnostics.Process.GetCurrentProcess();
+        var finder = new WindowIconFinder();
+        var extract = typeof(WindowIconFinder).GetMethod("ExtractIconFromPath", Hidden);
+        var convert = new IconToBitmapImageConverter();
+        void LoadPair()
+        {
+            foreach (var size in new[] { WindowIconSize.Small, WindowIconSize.Large })
+            {
+                using var icon = (System.Drawing.Icon)extract.Invoke(finder, [Environment.ProcessPath, size]);
+                if (icon == null || convert.Convert(icon).PixelWidth != icon.Width)
+                    throw new InvalidOperationException($"Invalid {size} shell icon.");
+            }
+        }
+        int Count()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            int count = GetGuiResources(process.Handle, 1); // GR_USEROBJECTS
+            return count > 0 ? count : throw new InvalidOperationException("Unable to measure USER objects.");
+        }
+        LoadPair();
+        int before = Count();
+        for (int i = 0; i < 64; i++) LoadPair();
+        int after = Count();
+        Console.WriteLine($"Shell icons=128 USER before={before} after={after}");
+        if (after > before + 4) throw new InvalidOperationException("Shell icon handles accumulated.");
+    }
+
     internal static int Run()
     {
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -44,6 +77,7 @@ internal static class PanelRegressionProbe
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
             Check("icon and executable caches ignore a former window owner", IconOwner);
+            Check("both shell icon sizes release their handles", ShellIconLifetime);
             Check("a reloaded search removes the closed window by identity", Reload);
             Check("a later selection survives completion of an earlier close", Reselect);
             Check("column wheel input cannot advance the window selection", MixedWheel);

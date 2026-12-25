@@ -52,7 +52,7 @@ namespace Switcheroo
             if (iconImage == null)
             {
                 // Console.WriteLine($"[DEBUG] Cache miss for window icon: {handle}");
-                var icon = ShouldUseSmallTaskbarIcons() ? window.SmallWindowIcon : window.LargeWindowIcon;
+                using var icon = ShouldUseSmallTaskbarIcons() ? window.SmallWindowIcon : window.LargeWindowIcon;
                 iconImage = _iconToBitmapConverter.Convert(icon) ?? new BitmapImage();
                 if (window.ProcessId != pid) return null;
                 MemoryCache.Default.Set(shortCacheKey, iconImage, DateTimeOffset.Now.AddSeconds(60));

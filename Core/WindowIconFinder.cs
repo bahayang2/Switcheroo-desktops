@@ -75,9 +75,9 @@ namespace Switcheroo.Core
 
                     if (response != IntPtr.Zero)
                     {
-                        icon = Icon.FromHandle(response);
-                        // Clone so we don't depend on the window handle lifespan for this GDI object
-                        if (icon != null) icon = (Icon)icon.Clone();
+                        // The window owns this handle. Only the clone belongs to us.
+                        using var borrowed = Icon.FromHandle(response);
+                        icon = (Icon)borrowed.Clone();
                     }
                 }
 
@@ -135,9 +135,14 @@ namespace Switcheroo.Core
 
                 if (res != IntPtr.Zero && shinfo.hIcon != IntPtr.Zero)
                 {
-                    using (var tempIcon = Icon.FromHandle(shinfo.hIcon))
+                    try
                     {
+                        using var tempIcon = Icon.FromHandle(shinfo.hIcon);
                         return (Icon)tempIcon.Clone();
+                    }
+                    finally
+                    {
+                        WinApi.DestroyIcon(shinfo.hIcon);
                     }
                 }
             }
