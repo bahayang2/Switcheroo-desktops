@@ -48,7 +48,7 @@ internal static class SearchUxProbe
                 help.UpdateLayout();
                 var hints = ((StackPanel)help.Child).Children.OfType<TextBlock>().Select(t => t.Text).ToArray();
                 Check(popup.IsOpen && hints.Any(s => s.Contains(theme == "Light" ? "adjacent column" : "相鄰欄位")) &&
-                    new[] { "Ctrl+L", "F5", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
+                    new[] { "Ctrl+L", "F5", "F8", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
                     $"help explains column navigation, editing and privacy in {theme}");
                 ProcessHighlightsProbe.SaveImage(help, Path.Combine(directory, $"help-{theme}.png"));
                 popup.IsOpen = false;

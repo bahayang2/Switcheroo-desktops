@@ -47,7 +47,7 @@ Keep Switcheroo open           | `Ctrl`            | Hold while releasing `Alt` 
 Wrap selected titles           | `F2`              | Toggle up to two lines for selected window titles.
 Launch Explorer                | `Alt + E`         | Opens a new File Explorer window.
 Launch current process         | `Alt + N`         | Launches a new instance of the currently selected window's process.
-Anonymize window titles        | `Alt + P`         | Toggles anonymization of window titles for privacy during screen sharing or screenshots.
+Anonymize window titles        | `F8` or `Alt + P` | Hide or restore window titles. Use `F8` in the Alt+Tab panel, where `P` is an app shortcut. Releasing Alt after `F8` keeps the panel open.
 
 ### Quick settings
 

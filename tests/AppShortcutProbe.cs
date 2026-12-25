@@ -266,6 +266,24 @@ internal static class AppShortcutProbe
                 await Release(bh);
                 Console.WriteLine("PASS: native Alt+Tab, Z and 0 routing, MRU cycle, deferred foreground switch");
 
+                await Activate(c);
+                await OpenFrom(c);
+                await Select(Keys.Z, bh);
+                Tap(Keys.F8);
+                await WaitFor(() => TitleFormatter.Anonymize && search.IsEnabled, "F8 masks while holding Alt");
+                var masked = Rows().Single(row => row.HWnd == bh);
+                Require(IsPanelForeground() && Selected() == bh && masked.FormattedTitle == TitleFormatter.GetFakeTitle(bh.ToInt32()),
+                    "F8 preserves the shortcut selection but hides its real title");
+                alt.Release();
+                held = false;
+                await Task.Delay(120);
+                Require(IsPanelForeground() && Selected() == bh, "privacy cancels the pending shortcut on Alt release");
+                Tap(Keys.F8);
+                await WaitFor(() => !TitleFormatter.Anonymize && masked.FormattedTitle == b.Title, "plain F8 restores titles");
+                hide(null);
+                await WaitFor(() => !panel.IsVisible, "panel hidden after the privacy gesture");
+                Console.WriteLine("PASS: F8 masks during Alt+Tab, disarms Alt release and restores titles");
+
                 await Activate(b, bh);
                 await OpenFrom(bh);
                 var ordinarySelection = Selected();

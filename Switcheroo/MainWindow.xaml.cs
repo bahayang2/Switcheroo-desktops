@@ -1555,11 +1555,13 @@ namespace Switcheroo
             // The actual key pressed, ignoring modifiers. This is important for system keys like Alt+Left.
             var key = (e.Key == Key.System) ? e.SystemKey : e.Key;
 
-            if (key == Key.P && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+            if ((key == Key.P && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt)) ||
+                (key == Key.F8 && Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Alt))
             {
                 e.Handled = true;
                 if (e.IsRepeat) return;
 
+                DisarmQuickSettingGesture();
                 TitleFormatter.Anonymize = !TitleFormatter.Anonymize;
                 ResetSavedSearchesForPrivacy();
                 UpdateWindowPreview();
