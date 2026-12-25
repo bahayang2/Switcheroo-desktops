@@ -277,6 +277,9 @@ namespace Switcheroo
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var modifiers = Keyboard.Modifiers;
+            // The IME can consume Escape down but leave the panel a normal Escape up.
+            if (e.ImeProcessedKey == Key.Escape)
+                _suppressEscapeRelease = true;
             if (EmptySearchState.IsKeyboardFocusWithin)
             {
                 RoutedCommand command = (key, modifiers) switch
@@ -338,11 +341,11 @@ namespace Switcheroo
                 e.Handled = true;
                 if (!e.IsRepeat) LoadData(InitialFocus.NextItem);
             }
-            else if ((key == Key.F1 && panelFunctionKey) || (key == Key.Escape && (HelpPopup.IsOpen || _helpEscape)))
+            else if ((key == Key.F1 && panelFunctionKey) || (key == Key.Escape && (HelpPopup.IsOpen || _suppressEscapeRelease)))
             {
                 e.Handled = true;
                 if (key == Key.Escape)
-                    _helpEscape = true;
+                    _suppressEscapeRelease = true;
                 if (!e.IsRepeat && (key == Key.F1 || HelpPopup.IsOpen))
                     ToggleHelp();
             }
@@ -398,9 +401,9 @@ namespace Switcheroo
                     e.Handled = true;
                 }
             }
-            if (key == Key.Escape && _helpEscape)
+            if (_suppressEscapeRelease && (key == Key.Escape || e.ImeProcessedKey == Key.Escape))
             {
-                _helpEscape = false;
+                _suppressEscapeRelease = false;
                 e.Handled = true;
             }
             else if (key == Key.Escape && (HelpPopup.IsOpen || FilterPopup.IsOpen))
@@ -1474,7 +1477,7 @@ namespace Switcheroo
             _openedByAltTab = false;
             _suppressAltRelease = false;
             _enterCommitsWindow = false;
-            _helpEscape = false;
+            _suppressEscapeRelease = false;
             HelpPopup.IsOpen = false;
             ClearAppShortcut();
             _rowWheelRemainder = _columnWheelRemainder = 0;

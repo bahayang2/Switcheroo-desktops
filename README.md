@@ -39,7 +39,7 @@ Keyboard and search help       | `F1`              | Also available from **Help*
 Actions for the selected window | `Shift + F10`    | Same menu as right-clicking a window.
 Switch to selected window      | `Enter`           | Or release `Alt` if opened with `Alt + Tab` and `_altTabAutoSwitch` is enabled in _Options_. Note: independently from `_altTabAutoSwitch`, pressing and release `Alt` will select the currently highlighted window and switch to it.
 Close selected window          | `Alt or Ctrl + W` |
-Dismiss Switcheroo             | `Esc or Alt + Q`  |
+Dismiss Switcheroo             | `Esc or Alt + Q`  | If your input method uses `Esc` to cancel composition, the panel stays open.
 Up and down in list            | `Up` / `Down`     | Also works with `Alt + J` / `Alt + K` and when holding `Alt`. Also works with mouse wheel.
 Navigate columns               | `Left` / `Right`  | Also works when holding `Alt`. `Alt+Shift+Wheel` to scroll columns.
 Cycle most common apps         | `Alt + ~`         |

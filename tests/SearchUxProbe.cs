@@ -540,6 +540,25 @@ internal static class SearchUxProbe
                     Selected() == handles[0], "a new Alt+P press restores the match");
             }
             finally { alt.Release(); }
+            bool composing = false, canceled = false;
+            void TrackComposition(object sender, System.Windows.Input.KeyEventArgs e)
+            {
+                composing |= e.ImeProcessedKey == System.Windows.Input.Key.C;
+                canceled |= e.ImeProcessedKey == System.Windows.Input.Key.Escape;
+            }
+            search.Text = "README.md ";
+            search.CaretIndex = search.Text.Length;
+            search.PreviewKeyDown += TrackComposition;
+            Press(Keys.C);
+            if (composing)
+            {
+                Press(Keys.Escape);
+                Check(canceled && panel.IsVisible && search.IsKeyboardFocused && search.Text == "README.md ",
+                    $"IME Escape cancels composition without dismissing search (IME={canceled}, visible={panel.IsVisible})");
+            }
+            else
+                Console.WriteLine("SKIP: active keyboard did not start IME composition");
+            search.PreviewKeyDown -= TrackComposition;
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
             var helpPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");

@@ -22,7 +22,7 @@ namespace Switcheroo
     {
         private readonly HashSet<(Guid Desktop, string App)> _expandedAppGroups = new();
         private bool _confirmingShortcutReplacement;
-        private bool _helpEscape;
+        private bool _suppressEscapeRelease;
 
         private bool HasSearchQuery => tb.IsEnabled && !string.IsNullOrWhiteSpace(tb.Text);
         private bool HasAltSearchAssignment =>

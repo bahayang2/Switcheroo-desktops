@@ -437,7 +437,7 @@ namespace Switcheroo
             {
                 case Key.Escape:
                     FilterPopup.IsOpen = false;
-                    _helpEscape = true;
+                    _suppressEscapeRelease = true;
                     return true;
                 case Key.Up:
                 case Key.Down:
