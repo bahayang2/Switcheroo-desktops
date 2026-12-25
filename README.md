@@ -90,6 +90,8 @@ For example, `chrome github -issues` excludes windows containing “issues”.
 Use double quotes for a literal phrase, such as `"Visual Studio"`. In the
 **+ Filter** menu, save the current query or manage existing searches. Type
 `@` to choose a saved search. Anonymous mode hides saved searches.
+**Ctrl+Z** and **Ctrl+Y** undo and redo search edits within the open panel.
+Refreshing keeps this history; reopening the panel clears it.
 
 Editing the query selects the best match across desktops. Exact matches
 come before prefixes, substrings and fuzzy matches; recent windows win ties.

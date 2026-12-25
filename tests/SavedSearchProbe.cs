@@ -95,6 +95,18 @@ internal static class SavedSearchProbe
             Check((string)settings["SavedSearches"] == stored, "Typing or applying persisted a query");
             KeyHandled(Key.Escape);
             search.AppendText(" ");
+            ProbeProgram.LoadPanel(panel);
+            Idle();
+            Check(search.CanUndo && search.Text == query + " ", "Refreshing must preserve the active edit");
+            typeof(MainWindow).GetMethod("HideWindow", hidden).Invoke(panel, new object[] { null });
+            ProbeProgram.ShowPanel(panel);
+            Idle();
+            Check(search.Text == "", "New panel should start with an empty query");
+            search.Undo();
+            Check(search.Text == "" && !search.CanUndo && !search.CanRedo, "Undo recovered the previous panel's search");
+            Type("@");
+            Check(KeyHandled(Key.Enter) && search.Text == query, "Saved search unavailable after reopening");
+            search.AppendText(" ");
             TitleFormatter.Anonymize = true;
             typeof(MainWindow).GetMethod("ResetSavedSearchesForPrivacy", hidden).Invoke(panel, null);
             Check(search.Text == "" && tags.Children.Count == 0 && !search.CanUndo && !search.CanRedo,

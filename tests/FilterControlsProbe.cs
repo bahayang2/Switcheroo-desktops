@@ -70,6 +70,12 @@ internal static class FilterControlsProbe
             Click((Button)tags.Children[0]);
             Check(search.Text == "fixture is:pinned desktop:1" && tags.Children.Count == 2,
                 "Removal damaged adjacent terms");
+            search.Undo();
+            Check(search.Text == "fixture app:\"Two Words\" is:pinned desktop:1" && tags.Children.Count == 3,
+                "Undo must restore the entire quoted filter without losing neighboring terms");
+            search.Redo();
+            Check(search.Text == "fixture is:pinned desktop:1" && tags.Children.Count == 2,
+                "Redo must remove only the same filter");
             Type("app:");
             Check(popup.IsOpen && !KeyHandled(Key.Tab) && !popup.IsOpen, "Tab must pass to rank navigation");
             Type("desktop:");

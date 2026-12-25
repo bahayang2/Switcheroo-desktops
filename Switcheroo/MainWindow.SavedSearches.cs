@@ -19,8 +19,13 @@ namespace Switcheroo
             // Edits can retain parts of a saved query. Undo can restore it even after Clear().
             if (_usedSavedSearch || tb.Text.StartsWith('@'))
                 tb.Clear();
+            ResetSearchHistory();
+        }
+
+        private void ResetSearchHistory()
+        {
             _usedSavedSearch = false;
-            if (tb.IsUndoEnabled)
+            if (tb.IsUndoEnabled && (tb.CanUndo || tb.CanRedo))
             {
                 tb.IsUndoEnabled = false;
                 tb.IsUndoEnabled = true;

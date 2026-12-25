@@ -908,7 +908,7 @@ namespace Switcheroo
                 tb.Clear();
                 tb.TextChanged += TextChanged;
                 if (!isReload)
-                    _usedSavedSearch = false;
+                    ResetSearchHistory();
                 _rankedMatches.Clear();
                 _rankedQuery = null;
                 ShowRemainingButton.Visibility = Visibility.Collapsed;
