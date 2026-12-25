@@ -36,12 +36,30 @@ namespace Switcheroo
             {
                 var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 var items = JsonSerializer.Deserialize<List<SavedSearch>>(data);
-                return items?.Where(item => item?.DesktopIds != null && Valid(item.Name, item.Query) &&
-                    (item.DesktopIds.Length == DesktopFilters(item.Query).Count(FixedDesktop) ||
-                     item.DesktopIds.Length == DesktopFilters(item.Query).Count()) && names.Add(item.Name.Trim()))
+                return items?.Where(item => item?.DesktopIds != null && Valid(item.Name, item.Query))
+                    .Select(item => item.RestoreBindings())
+                    .Where(item => item != null && names.Add(item.Name.Trim()))
                     .Take(Limit).ToList() ?? [];
             }
             catch (JsonException) { return []; }
+        }
+
+        private SavedSearch RestoreBindings()
+        {
+            var filters = DesktopFilters(Query).ToArray();
+            if (DesktopIds.Length == filters.Count(FixedDesktop)) return this;
+            var legacy = DesktopIds.Length == filters.Length ? this : null;
+            // Older versions recognized filters after an unfinished phrase. Keep their desktop IDs.
+            if (Query.Count(c => c == '"') % 2 == 0) return legacy;
+            int start = Query.LastIndexOf('"') + 1;
+            var first = new WindowSearchQuery(Query[start..]).Filters.FirstOrDefault(f => f.Start > 0);
+            if (first.Start == 0) return legacy;
+            var repaired = Query.Insert(start + first.Start - 1, "\"");
+            if (!Valid(Name, repaired))
+                repaired = Query.Remove(start - 1, 1);
+            var restored = DesktopFilters(repaired).ToArray();
+            return DesktopIds.Length == restored.Count(FixedDesktop) || DesktopIds.Length == restored.Length
+                ? this with { Query = repaired } : legacy;
         }
 
         internal static bool Write(List<SavedSearch> items)

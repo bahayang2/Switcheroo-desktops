@@ -9,7 +9,8 @@ namespace Switcheroo
 {
     internal sealed class WindowSearchQuery
     {
-        private static readonly Regex Tokens = new(@"(?:[^\s""]|""[^""]*"")+|\S+", RegexOptions.NonBacktracking);
+        // An open quote consumes the rest of the input, just as it does for keyword matching.
+        private static readonly Regex Tokens = new(@"(?:[^\s""]|""[^""]*""?)+", RegexOptions.NonBacktracking);
         private readonly List<string> _apps = new();
         private readonly List<(int? Number, string Name)> _desktops = new();
         private bool _here, _elsewhere;

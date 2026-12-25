@@ -146,6 +146,12 @@ internal static class SavedSearchProbe
             });
             settings.Reload();
             Check((string)settings["SavedSearches"] == "[]", "Delete did not persist");
+            settings["SavedSearches"] = "[{\"Name\":\"Old\",\"Query\":\"\\\"notes desktop:1\",\"DesktopIds\":[\"" +
+                Guid.NewGuid() + "\"]}]";
+            Type("@Old");
+            Check(popup.IsOpen, "A legacy search with an unfinished phrase disappeared");
+            Dialog(0, dialog => Check(!string.IsNullOrEmpty(((TextBlock)dialog.FindName("Status")).Text),
+                "Legacy search lost its binding to a deleted desktop"));
             settings["SavedSearches"] = "[{\"Name\":\"Lost\",\"Query\":\"desktop:1\",\"DesktopIds\":[\"" +
                 Guid.NewGuid() + "\"]}]";
             Type("@Lost");

@@ -154,6 +154,19 @@ internal static class SearchUxProbe
             Check(Resolve(oldNumber, desks) == "desktop:2", "legacy quoted positions retain the original desktop ID");
             Check(Resolve(savedScope, desks.Reverse().ToArray()) == "desktop:current desktop:1",
                 "saved relative filters follow the panel while fixed filters follow IDs");
+            var savedData = ProbeProgram.Settings["SavedSearches"];
+            try
+            {
+                ProbeProgram.Settings["SavedSearches"] =
+                    "[{\"Name\":\"prior\",\"Query\":\"desktop:current \\\"notes desktop:2\",\"DesktopIds\":[\"" +
+                    desks[1].Id + "\"]}]";
+                var restored = (System.Collections.IList)savedType.GetMethod("Read", BindingFlags.NonPublic | BindingFlags.Static)
+                    .Invoke(null, null);
+                Check(restored.Count == 1 &&
+                    Resolve(restored[0], desks.Reverse().ToArray()) == "desktop:current \"notes\" desktop:1",
+                    "A legacy unfinished phrase keeps its fixed desktop rather than rebinding current");
+            }
+            finally { ProbeProgram.Settings["SavedSearches"] = savedData; }
             var reserved = new VirtualDesktop(Guid.NewGuid(), "Current");
             var legacy = Activator.CreateInstance(savedType, "legacy", "desktop:current", new[] { reserved.Id });
             Check(Resolve(Save("desktop:\"Current\"", reserved), reserved) == "desktop:\"Current\"" &&

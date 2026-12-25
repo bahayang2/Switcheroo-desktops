@@ -43,6 +43,14 @@ internal static class FilterControlsProbe
             Check(popup.IsOpen && choices.Items.Count >= 3, "Filter picker lacks choices");
             Check(KeyHandled(Key.PageUp) && choices.SelectedIndex == 0, "Page Up must stop at the first choice");
             Check(KeyHandled(Key.Enter) && search.Text.Trim() == "is:pinned", "Pinned picker failed");
+            Type("\"notes is:pinned desktop:1");
+            Check(tags.Children.Count == 0 && !popup.IsOpen, "An unfinished phrase applied its contents as filters");
+            Type("app:Editor -\"notes is:minimized");
+            Check(tags.Children.Count == 1, "An unfinished exclusion applied a state filter");
+            Type("app:\"Two Words is:pinned");
+            Check(tags.Children.Count == 0, "An unfinished app name created a nested filter");
+            Type("\"notes is:pinned\" desktop:1");
+            Check(tags.Children.Count == 1, "Closing a phrase did not resume filter parsing");
             Type("app:\"Two Words\" is:pinned ");
             var appTag = tags.Children[0];
             var clear = (Button)panel.FindName("ClearSearchButton");
