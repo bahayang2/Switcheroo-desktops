@@ -80,6 +80,31 @@ internal static class SmartTitleProbe
             Require(matched.Text == "Project R&D — 2026" && matched.Inlines.OfType<Bold>()
                 .Select(b => ((Run)b.Inlines.FirstInline).Text).SequenceEqual(new[] { "R&D", "2026" }),
                 "Changing the title must replace both decoded highlight ranges.");
+            const string hits = "<Bold>R&amp;D</Bold> — <Bold>2026</Bold>";
+            foreach (var (before, after) in new[] { (title, title), ("", title), (title, "") })
+            {
+                search.Markup = before + hits + after;
+                Layout(260);
+                Require(matched.Text.StartsWith('…') == (before != "") && matched.Text.EndsWith('…') == (after != "")
+                    && matched.Inlines.OfType<Bold>().Select(b => ((Run)b.Inlines.FirstInline).Text)
+                        .SequenceEqual(new[] { "R&D", "2026" }),
+                    "Trimming context must retain both hits and mark only clipped ends.");
+                Layout(1800);
+                Require(matched.Text == before + "R&D — 2026" + after, "Widening must restore both sides of a match.");
+            }
+            matched.LineHeight = 17;
+            matched.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            matched.TextWrapping = TextWrapping.Wrap;
+            search.Markup = title + hits + title;
+            Layout(210);
+            Require(matched.DesiredSize.Height is > 18 and <= 35 && matched.Text.Contains("R&D — 2026")
+                && matched.Text.StartsWith('…') && matched.Text.EndsWith('…'),
+                "Two-line trimming must keep both matches and clip the surrounding text.");
+            matched.TextWrapping = TextWrapping.NoWrap;
+            search.Markup = "<Bold>R&amp;D</Bold>" + title + "<Bold>2026</Bold>";
+            Layout(125);
+            Require(matched.Text.StartsWith("R&D") && matched.Text.EndsWith('…') && !matched.Text.Contains("2026"),
+                "Distant matches must fall back to clipping around the first hit.");
             search.DataContext = null;
             search.Markup = "Recycled";
             Layout(200);

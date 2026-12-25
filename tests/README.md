@@ -181,6 +181,15 @@ observed by the real enumerator. Reuse compares references across consecutive
 opens for matching owned rows; container counts consider only realized pairs.
 The probe sends no input and reports neither window titles nor handles.
 
+Run `& $probe panel --benchmark-input` to measure edits with the panel already
+open. It alternates two queries for six warmups and 32 measured edits per case.
+`stable` keeps six results, `subset` alternates six and one, and `reorder`
+changes the top match while keeping six. Each case runs with short titles
+and with 360 characters of padding on each side. The probe reports median
+UI-thread allocations and elapsed milliseconds from setting the search text
+through layout and dispatcher idle, not physical keyboard or display latency.
+Keep desktop contents, monitor scaling and panel width constant between runs.
+
 For `alt-held-pin`, the probe opens its own panel: do **not** press Alt+Tab.
 Hold left Alt, right-click a fixture row that is not already at the top, and
 click **Pin** while still holding Alt. Keep Alt held until the first `PASS`.

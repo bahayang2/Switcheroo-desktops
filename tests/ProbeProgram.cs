@@ -87,6 +87,8 @@ internal static class ProbeProgram
                     return RunDesktop((_, path) => PanelBehaviorProbe.Run(path, true));
                 case ["panel", "--benchmark-reopen"]:
                     return RunDesktop((_, _) => PanelReopenProbe.Run());
+                case ["panel", "--benchmark-input"]:
+                    return RunDesktop((_, _) => PanelReopenProbe.Run(typing: true));
                 case ["panel", "--benchmark-highlight"]:
                     return RunDesktop((_, _) => PanelHighlightProbe.Run());
                 case ["panel", "--capture", var directory]:
@@ -143,7 +145,7 @@ internal static class ProbeProgram
                 case ["desktops", "--same-desktop"]:
                     return RunDesktop((_, _) => DesktopParityProbe.Run(false));
                 default:
-                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --capture <directory>] | panel-regressions | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions [--quick-toggles] | appearance-preview | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
+                    Console.Error.WriteLine("Usage: Switcheroo.Probes.exe settings [--verify-deployed <copied-settings>] | panel [--two-column | --benchmark | --benchmark-reopen | --benchmark-input | --capture <directory>] | panel-regressions | process-highlights [--capture <directory>] | marker-layout [--capture <directory>] | alt-held-pin | tray | startup-link | hook | app-shortcuts [--plain-alt-tab] | window-actions [--quick-toggles] | appearance-preview | alt-tab-callback | alt-tab-foreground | alt-tab-trace <settings-path> | desktops [--same-desktop | --move-window]");
                     return 1;
             }
         }

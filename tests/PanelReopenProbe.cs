@@ -18,7 +18,7 @@ internal static class PanelReopenProbe
     private const int Warmups = 6;
     private const int Samples = 32;
 
-    internal static int Run()
+    internal static int Run(bool typing = false)
     {
         var settings = ProbeProgram.Settings;
         settings["TwoColumnLayout"] = true;
@@ -64,6 +64,58 @@ internal static class PanelReopenProbe
             // WindowFinder still enumerates and loads the live desktop, including ambient windows.
             foreach (var handle in handles.Take(6).Reverse())
                 Raise(handle);
+
+            if (typing)
+            {
+                var ranked = (List<AppWindowViewModel>)type.GetField("_rankedMatches", Hidden).GetValue(panel);
+                foreach (int length in new[] { 0, 360 })
+                {
+                    var padding = new string('w', length);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        string pair = i % 2 == 0 ? "amber o-pal" : "a-mber opal";
+                        fixtures[i].Title = $"{padding} {SearchTerm} {pair} batch{i} {padding}";
+                    }
+                    load.Invoke(panel, loadArguments);
+                    panel.Show();
+                    panel.Opacity = 1;
+                    search.IsEnabled = true;
+                    panel.UpdateLayout();
+                    Drain();
+                    MeasureInput("stable", SearchTerm[..^1], SearchTerm);
+                    MeasureInput("subset", SearchTerm, SearchTerm + " batch1");
+                    MeasureInput("reorder", SearchTerm + " amber", SearchTerm + " opal");
+                    hide.Invoke(panel, hideArguments);
+                    Drain();
+
+                    void MeasureInput(string scenario, string a, string b)
+                    {
+                        var samples = new List<double>(Samples);
+                        var bytes = new List<double>(Samples);
+                        for (int i = -Warmups; i < Samples; i++)
+                        {
+                            var query = (i & 1) == 0 ? a : b;
+                            long before = GC.GetAllocatedBytesForCurrentThread();
+                            long start = Stopwatch.GetTimestamp();
+                            search.Text = query;
+                            panel.UpdateLayout();
+                            Drain();
+                            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                            Require(ranked.Count == (scenario == "subset" && query == b ? 1 : 6)
+                                && ranked.All(row => owned.Contains(row.HWnd)), $"Unexpected results for {scenario}.");
+                            if (scenario == "reorder")
+                                Require(Array.IndexOf(handles, ranked[0].HWnd) % 2 == (i & 1), "Top match did not change.");
+                            if (i < 0) continue;
+                            samples.Add(elapsed);
+                            bytes.Add(allocated);
+                        }
+                        Console.WriteLine(FormattableString.Invariant(
+                            $"PANEL_INPUT scenario={scenario} padding={length} n={Samples} median_ms={Median(samples):F3} median_bytes={Median(bytes)}"));
+                    }
+                }
+                return 0;
+            }
 
             Measure("unchanged", _ => { }, _ => handles.Take(6));
             Measure("reordered", i => Raise(handles[(i & 1) == 0 ? 1 : 0]),

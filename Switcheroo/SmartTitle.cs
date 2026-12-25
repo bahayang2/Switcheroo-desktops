@@ -120,6 +120,15 @@ namespace Switcheroo
                 while (Offset(last) < _matches[^1].End) last++;
             }
 
+            var prefix = _matches.Count > 0 ? label.Inlines.FirstInline as Run : null;
+            var suffix = _matches.Count > 0 ? label.Inlines.LastInline as Run : null;
+            Run leading = null, trailing = null;
+            bool allMatchesVisible = true;
+            static void SetText(Run run, string text)
+            {
+                if (run.Text != text) run.Text = text;
+            }
+
             Size Show(int keep)
             {
                 if (_matches.Count == 0 || keep == 0)
@@ -130,6 +139,25 @@ namespace Switcheroo
                 {
                     // Grow from the first match toward the last, then add context.
                     int start = Math.Clamp(first - Math.Max(0, keep - (last - first)) / 2, 0, count - keep);
+                    // While all matches fit, only the two surrounding runs change between measurements.
+                    if (allMatchesVisible && keep >= last - first)
+                    {
+                        // Preserve separate ellipsis runs so kerning matches the final clipped layout.
+                        if (prefix != null)
+                        {
+                            SetText(prefix, _text[Offset(start).._matches[0].Start]);
+                            if (leading == null) label.Inlines.InsertBefore(prefix, leading = new Run());
+                            SetText(leading, start > 0 ? "…" : "");
+                        }
+                        if (suffix != null)
+                        {
+                            SetText(suffix, _text[_matches[^1].End..Offset(start + keep)]);
+                            if (trailing == null) label.Inlines.Add(trailing = new Run());
+                            SetText(trailing, start + keep < count ? "…" : "");
+                        }
+                        return Measure();
+                    }
+                    allMatchesVisible = false;
                     label.Inlines.Clear();
                     if (start > 0) label.Inlines.Add(new Run("…"));
                     Append(Offset(start), Offset(start + keep));
