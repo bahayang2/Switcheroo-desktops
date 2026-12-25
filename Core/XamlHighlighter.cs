@@ -20,7 +20,8 @@
 
 using System.Collections.Generic;
 using System.Linq;
-using System.Xml.Linq;
+using System.Text;
+using System.Xml;
 using Switcheroo.Core.Matchers;
 
 namespace Switcheroo.Core
@@ -31,24 +32,27 @@ namespace Switcheroo.Core
         {
             if (stringParts == null) return string.Empty;
 
-            if (stringParts.All(p => !p.IsMatch))
-            {
-                return string.Join("", stringParts.Select(p => p.Value).ToArray());
-            }
+            var parts = stringParts as IList<StringPart> ?? stringParts.ToArray();
+            if (parts.Count == 1 && !parts[0].IsMatch) return parts[0].Value ?? "";
+            if (parts.All(p => !p.IsMatch)) return string.Concat(parts.Select(p => p.Value));
 
-            var xDocument = new XDocument(new XElement("Root"));
-            foreach (var stringPart in stringParts)
+            var markup = new StringBuilder();
+            try
             {
-                if (stringPart.IsMatch)
+                foreach (var part in parts)
                 {
-                    xDocument.Root.Add(new XElement("Bold", stringPart.Value));
+                    var text = XmlConvert.VerifyXmlChars(part.Value ?? "");
+                    if (part.IsMatch) markup.Append("<Bold>");
+                    markup.Append(text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;"));
+                    if (part.IsMatch) markup.Append("</Bold>");
                 }
-                else
-                {
-                    xDocument.Root.Add(new XText(stringPart.Value));
-                }
+                return markup.ToString();
             }
-            return string.Join("", xDocument.Root.Nodes().Select(x => x.ToString()).ToArray());
+            catch (XmlException)
+            {
+                // Native window titles can contain characters that XML cannot represent.
+                return string.Concat(parts.Select(p => p.Value));
+            }
         }
     }
 }

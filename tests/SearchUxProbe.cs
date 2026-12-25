@@ -263,6 +263,10 @@ internal static class SearchUxProbe
             search.Clear();
             Check(!(bool)Call("HasWindowShortcut", 7) && ((System.Collections.IDictionary)Field("_windowPreferences")).Count == 0,
                 "closed windows release temporary preferences");
+            fixtures[0].Title = "ControlTitle & notes\u0001";
+            search.Text = "ControlTitle";
+            Check(ranked.Single(row => row.HWnd == handles[0]).FormattedTitle == fixtures[0].Title,
+                "native title with an XML control character remains searchable as plain text");
             fixtures[0].Title = "README.md - github.com - v9.3.1.14";
             fixtures[1].Title = "Switcheroo.notes";
             fixtures[3].Title = "notes";
