@@ -63,6 +63,19 @@ internal static class SearchUxProbe
                     Check(rankLabel.IsVisible && rankLabel.TranslatePoint(new Point(), search).X - search.ActualWidth >= 8,
                         $"The rank has a separate reading gap for {state} in {theme}");
                 }
+                var header = (FrameworkElement)((FrameworkElement)panel.FindName("HeaderActions")).Parent;
+                var privacyButton = (System.Windows.Controls.Primitives.ToggleButton)panel.FindName("QuickPrivacy");
+                double originalWidth = panel.Width;
+                privacyButton.IsChecked = true;
+                foreach (var width in new[] { 760, 240 })
+                {
+                    panel.Width = width;
+                    panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    panel.UpdateLayout();
+                    ProcessHighlightsProbe.SaveImage(header, Path.Combine(directory, $"privacy-{theme}-{width}.png"));
+                }
+                panel.Width = originalWidth;
+                privacyButton.IsChecked = false;
             }
             Console.WriteLine("PASS: captured panel states");
             const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
@@ -485,6 +498,7 @@ internal static class SearchUxProbe
             }
             var alt = new KeyboardKey(Keys.LMenu);
             var privacy = new KeyboardKey(Keys.P);
+            var privacyToggle = (System.Windows.Controls.Primitives.ToggleButton)panel.FindName("QuickPrivacy");
             alt.Press();
             try
             {
@@ -492,7 +506,8 @@ internal static class SearchUxProbe
                 {
                     privacy.Press();
                     panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-                    Check(TitleFormatter.Anonymize && ranked.Count == 0 && SystemWindow.ForegroundWindow.HWnd == panelHandle,
+                    Check(TitleFormatter.Anonymize && privacyToggle.IsChecked == true &&
+                        ranked.Count == 0 && SystemWindow.ForegroundWindow.HWnd == panelHandle,
                         "Alt+P masks the title and removes the real-title match");
                     privacy.Press();
                     panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -500,7 +515,8 @@ internal static class SearchUxProbe
                 }
                 finally { privacy.Release(); }
                 Press(Keys.P);
-                Check(!TitleFormatter.Anonymize && Selected() == handles[0], "a new Alt+P press restores the match");
+                Check(!TitleFormatter.Anonymize && privacyToggle.IsChecked == false &&
+                    Selected() == handles[0], "a new Alt+P press restores the match");
             }
             finally { alt.Release(); }
             search.Text = "README.md desktop:98765";

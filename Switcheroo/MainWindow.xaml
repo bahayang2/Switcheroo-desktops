@@ -213,6 +213,19 @@
                         </StackPanel>
                     </ToggleButton>
                     </StackPanel>
+                    <ToggleButton x:Name="QuickPrivacy" Style="{StaticResource HeaderToggle}"
+                                  AutomationProperties.Name="{DynamicResource Ui.QuickPrivacy}"
+                                  AutomationProperties.AcceleratorKey="F8"
+                                  ToolTip="{DynamicResource Ui.QuickPrivacyTip}"
+                                  Checked="QuickPrivacy_Changed" Unchecked="QuickPrivacy_Changed"
+                                  PreviewMouseLeftButtonDown="QuickSetting_MouseDown">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                                  Stroke="{Binding Foreground, ElementName=QuickPrivacy}" StrokeThickness="1.5"
+                                  StrokeLineJoin="Round" Data="M2,3 L18,17 M8,4.4 Q15,3 19,10 Q18,12 16,13.5 M13,15.5 Q6,18 1,10 Q2,8 4,6.5 M7,10 A3,3 0 0 0 10,13 M10,7 A3,3 0 0 1 13,10"/>
+                            <TextBlock x:Name="PrivacyLabel" Margin="5,0,0,0" Text="{DynamicResource Ui.QuickPrivacy}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <Button x:Name="ShowHelpTextBlock" Content="{DynamicResource Ui.Help}"
                         Style="{StaticResource PaletteButton}" Click="ShowHelp_Click"
                         ToolTip="{DynamicResource Ui.KeyboardSearchHelpTip}" AutomationProperties.Name="{DynamicResource Ui.KeyboardSearchHelp}"/>

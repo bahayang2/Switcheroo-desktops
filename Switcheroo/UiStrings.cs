@@ -15,6 +15,8 @@ namespace Switcheroo
             ("AltReleaseTip", "Switch to the selected window when you release Alt after Alt+Tab.", "按下 Alt+Tab 後，放開 Alt 即切換到選取的視窗。"),
             ("AltReleaseDisabledTip", "Enable the Alt+Tab replacement in Options → Controls to use this setting.", "請在「選項 → 操作」啟用 Alt+Tab 替代功能，即可使用此設定。"),
             ("GroupWindows", "Group windows", "群組視窗"),
+            ("QuickPrivacy", "Hide titles", "隱藏標題"),
+            ("QuickPrivacyTip", "Mask window titles for screen sharing (F8). App names stay visible.", "分享畫面時隱藏視窗標題（F8）。應用程式名稱仍會顯示。"),
             ("GroupWindowsTip", "Group windows from the same app on each desktop.", "在各個桌面，將相同應用程式的視窗歸為一組。"),
             ("Help", "Help", "說明"),
             ("KeyboardSearchHelpTip", "Keyboard and search help (F1)", "鍵盤操作與搜尋說明（F1）"),

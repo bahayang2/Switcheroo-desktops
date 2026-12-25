@@ -51,11 +51,14 @@ Anonymize window titles        | `F8` or `Alt + P` | Hide or restore window titl
 
 ### Quick settings
 
-The switcher header has two quick settings next to **Help**: **Switch on Alt release**
+The switcher header has two saved settings: **Switch on Alt release**
 (available when the Alt+Tab replacement is enabled) and **Group windows**.
 They save the same preferences as Options. Grouping updates the open list;
 search results still show individual windows. Adjusting a setting while holding
 Alt keeps the panel open instead of committing the current selection.
+
+**Hide titles** mirrors `F8` and stays checked while titles are masked.
+Application names remain visible. This privacy choice lasts only for this session.
 
 ### App shortcuts
 

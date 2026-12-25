@@ -1561,13 +1561,7 @@ namespace Switcheroo
                 e.Handled = true;
                 if (e.IsRepeat) return;
 
-                DisarmQuickSettingGesture();
-                TitleFormatter.Anonymize = !TitleFormatter.Anonymize;
-                ResetSavedSearchesForPrivacy();
-                UpdateWindowPreview();
-                TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
-                if (HasSearchQuery)
-                    TextChanged(tb, null);
+                QuickPrivacy.IsChecked = !TitleFormatter.Anonymize;
                 return;
             }
 

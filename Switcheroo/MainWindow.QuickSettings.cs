@@ -16,12 +16,13 @@ namespace Switcheroo
             bool narrow = e.NewSize.Width < 320;
             DockPanel.SetDock(HeaderActions, narrow ? Dock.Bottom : Dock.Right);
             HeaderActions.Margin = narrow ? new Thickness(0, 4, 0, 0) : new Thickness();
-            var labels = e.NewSize.Width >= 525 ? Visibility.Visible : Visibility.Collapsed;
-            AutoSwitchLabel.Visibility = GroupWindowsLabel.Visibility = labels;
+            var labels = e.NewSize.Width >= 640 ? Visibility.Visible : Visibility.Collapsed;
+            AutoSwitchLabel.Visibility = GroupWindowsLabel.Visibility = PrivacyLabel.Visibility = labels;
         }
 
         private void RefreshQuickSettingsAccess()
         {
+            QuickPrivacy.IsChecked = TitleFormatter.Anonymize;
             string blocked = ShortcutSettingsProvider?.WriteBlockReason;
             QuickSettings.IsEnabled = blocked == null;
             QuickSettings.ToolTip = blocked;
@@ -70,6 +71,21 @@ namespace Switcheroo
                 FocusSearch();
                 _suppressAltRelease = true;
             }
+        }
+
+        private void QuickPrivacy_Changed(object sender, RoutedEventArgs e)
+        {
+            bool hide = QuickPrivacy.IsChecked == true;
+            if (hide == TitleFormatter.Anonymize) return;
+            DisarmQuickSettingGesture();
+            TitleFormatter.Anonymize = hide;
+            ResetSavedSearchesForPrivacy();
+            UpdateWindowPreview();
+            TitleFormatter.FormatTitlesForDisplay(_unfilteredWindowList);
+            if (HasSearchQuery)
+                TextChanged(tb, null);
+            if (tb.IsEnabled && InputManager.Current.MostRecentInputDevice is MouseDevice)
+                Keyboard.Focus(tb);
         }
 
         private void QuickSetting_Click(object sender, RoutedEventArgs e)

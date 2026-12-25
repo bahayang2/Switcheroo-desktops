@@ -41,6 +41,7 @@ internal static class QuickToggleProbe
             Drain(panel);
             var auto = Named<ToggleButton>(panel, "QuickAutoSwitch");
             var group = Named<ToggleButton>(panel, "QuickGroupWindows");
+            var privacy = Named<ToggleButton>(panel, "QuickPrivacy");
             var search = Named<TextBox>(panel, "tb");
             var columns = Named<Grid>(panel, "ColumnsGrid");
             Require(!auto.IsEnabled && group.IsEnabled, "only AutoSwitch is unavailable without the Alt+Tab hook");
@@ -63,6 +64,22 @@ internal static class QuickToggleProbe
             var list = Lists().Single(column => column.Items.OfType<AppWindowViewModel>().Any(row => row.HWnd == a));
             list.SelectedItem = FixtureRows().Single(row => row.HWnd == b);
             RequireFlat("before grouping");
+            Click(privacy);
+            Drain(panel);
+            Require(privacy.IsChecked == true && TitleFormatter.Anonymize &&
+                FixtureRows().All(row => row.FormattedTitle == TitleFormatter.GetFakeTitle(row.HWnd.ToInt32())),
+                "the header hides both window titles");
+            Click(privacy);
+            Drain(panel);
+            Require(privacy.IsChecked == false && !TitleFormatter.Anonymize && FixtureRows().Any(row => row.FormattedTitle == Query),
+                "the header restores the original titles");
+            var privacyProvider = (IToggleProvider)new ToggleButtonAutomationPeer(privacy).GetPattern(PatternInterface.Toggle);
+            privacyProvider.Toggle();
+            Drain(panel);
+            Require(privacy.IsChecked == true && TitleFormatter.Anonymize, "automation masks titles, not just the button");
+            privacyProvider.Toggle();
+            Drain(panel);
+            Require(privacy.IsChecked == false && !TitleFormatter.Anonymize, "automation restores titles");
             Click(group);
             Drain(panel);
             Require(group.IsChecked == true, "the grouping button displays the newly saved state");
@@ -159,7 +176,7 @@ internal static class QuickToggleProbe
                 var autoSwitchArmed = type.GetField("_altTabAutoSwitch", Hidden);
                 var release = type.GetMethod("AltTabReleased", Hidden).CreateDelegate<Action<bool>>(panel);
                 Click(autoToggle); // Arm future gestures through the real setting.
-                foreach (var (toggle, releaseQueued) in new[] { (groupToggle, false), (autoToggle, true) })
+                foreach (var (toggle, releaseQueued) in new[] { (privacy, false), (privacy, true), (groupToggle, false), (autoToggle, true) })
                 {
                     // Keep the replay side-effect free even if the regression tries to commit.
                     foreach (var visibleList in Lists())
@@ -199,12 +216,13 @@ internal static class QuickToggleProbe
         var help = Named<Button>(panel, "ShowHelpTextBlock");
         var theme = Named<Button>(panel, "QuickTheme");
         var title = Named<Grid>(panel, "HeaderTitle");
+        var privacy = Named<ToggleButton>(panel, "QuickPrivacy");
         foreach (int width in new[] { 760, 240 })
         {
             panel.Width = width;
             Drain(panel);
             Require(Math.Abs(panel.ActualWidth - width) <= 1, $"the panel is laid out at {width} DIPs");
-            var buttons = new FrameworkElement[] { auto, group, help, theme };
+            var buttons = new FrameworkElement[] { auto, group, privacy, help, theme };
             var surface = Bounds(Named<Border>(panel, "Border"));
             var items = buttons.Append(title).ToArray();
             for (int i = 0; i < items.Length; i++)
@@ -221,7 +239,7 @@ internal static class QuickToggleProbe
                         $"{width} DIPs: {items[i].Name} {current} does not overlap {previous.Name} {Bounds(previous)}");
                 }
             }
-            foreach (var toggle in new[] { auto, group })
+            foreach (var toggle in new[] { auto, group, privacy })
             {
                 Require(Visuals<Path>(toggle).Any(icon => icon.IsVisible && icon.ActualWidth > 0 && icon.ActualHeight > 0),
                     $"{width} DIPs: {toggle.Name} has a rendered icon");
