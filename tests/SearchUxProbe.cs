@@ -40,6 +40,17 @@ internal static class SearchUxProbe
                 ProbeProgram.AppAssembly.GetType("Switcheroo.UiStrings")
                     .GetMethod("Apply", BindingFlags.NonPublic | BindingFlags.Static)
                     .Invoke(null, new object[] { theme == "Light" ? "en" : "zh-TW" });
+                var help = (Border)panel.FindName("HelpPanel");
+                var popup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");
+                ((Button)panel.FindName("ShowHelpTextBlock")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                help.UpdateLayout();
+                var hints = ((StackPanel)help.Child).Children.OfType<TextBlock>().Select(t => t.Text).ToArray();
+                Check(popup.IsOpen && hints.Any(s => s.Contains(theme == "Light" ? "adjacent column" : "相鄰欄位")) &&
+                    new[] { "Ctrl+L", "F5", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
+                    $"help explains column navigation, editing and privacy in {theme}");
+                ProcessHighlightsProbe.SaveImage(help, Path.Combine(directory, $"help-{theme}.png"));
+                popup.IsOpen = false;
                 foreach (var query in new[] { term, term + "Unavailable", "app:Switcheroo " + term })
                 {
                     search.Text = query;
@@ -389,6 +400,12 @@ internal static class SearchUxProbe
             }
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
+            var helpPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");
+            Press(Keys.F1);
+            Check(helpPopup.IsOpen, "F1 opens keyboard help");
+            Press(Keys.Escape);
+            Check(!helpPopup.IsOpen && panel.IsVisible && search.Text == "README.md desktop:98765",
+                "Escape closes help without dismissing the panel or clearing the query");
             var emptyClear = (Button)panel.FindName("EmptyClearButton");
             Press(Keys.Tab, reverse: true);
             Check(emptyClear.IsKeyboardFocused, "reverse Tab starts on clear search");

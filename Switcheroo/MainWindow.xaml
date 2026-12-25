@@ -243,13 +243,16 @@
                         <TextBlock Text="{DynamicResource Ui.MoveBetweenWindows}" FontWeight="SemiBold"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SelectAndSwitchHelp}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.ChangeDesktopHelp}"/>
-                        <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.SearchAndActions}" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SearchAndActionsHelp}"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.CloseAndDismissHelp}"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SavedSearchHint}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.JumpHint}"/>
-                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.TermSearchHint}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.BringHereHelp}"/>
+                        <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.SearchAndActions}" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.SearchAndActionsHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.EditSearchHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.RefreshAndPrivacyHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.CloseAndDismissHelp}"/>
                         <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.NarrowResults}" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SavedSearchHint}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.TermSearchHint}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap"
                                    Text="{DynamicResource Ui.SearchSyntaxHelp}"/>
                     </StackPanel>
