@@ -35,6 +35,7 @@ internal static class SmartTitleProbe
             var normal = Add(title);
             var search = Add("Archive of prior quarterly reports — <Bold>R&amp;D</Bold> — version history and detailed notes.xlsx");
             var unicode = Add(string.Concat(Enumerable.Repeat(cluster, 40)));
+            var accent = Add("Caf<Bold>e\u0301</Bold> — <Bold>👩‍💻</Bold> — report");
             void Layout(double width)
             {
                 card.Measure(new Size(width, double.PositiveInfinity));
@@ -56,6 +57,10 @@ internal static class SmartTitleProbe
             var remainder = ((TextBlock)unicode.Child).Text.Replace(cluster, "").Replace("e\u0301", "")
                 .Replace("\U0001F469\u200D\U0001F4BB", "");
             Require(remainder == "…", "Trimming split a grapheme cluster.");
+            var accentLabel = (TextBlock)accent.Child;
+            var rendered = new TextRange(accentLabel.ContentStart, accentLabel.ContentEnd).Text;
+            Require(rendered == "Cafe\u0301 — 👩‍💻 — report",
+                $"Highlighted graphemes must survive rendering: '{rendered}'");
             Require(normal.FullTitle == fixture.Title, "The tooltip must include the original application suffix.");
             ProcessHighlightsProbe.SaveImage(card,
                 @"C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild\tests\captures\after\smart-title.png");

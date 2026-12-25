@@ -169,13 +169,15 @@ namespace Switcheroo.Core
             private bool FindSubsequence(string text, bool[] hits)
             {
                 int next = 0;
-                for (int i = 0; i < text.Length; i++)
+                for (int i = 0; i < text.Length;)
                 {
-                    int offset = value.AsSpan(next).IndexOf(text.AsSpan(i, 1), StringComparison.OrdinalIgnoreCase);
+                    int length = char.IsSurrogatePair(text, i) ? 2 : 1;
+                    int offset = value.AsSpan(next).IndexOf(text.AsSpan(i, length), StringComparison.OrdinalIgnoreCase);
                     if (offset < 0) return false;
                     next += offset;
-                    if (hits != null) hits[next] = true;
-                    next++;
+                    if (hits != null) hits.AsSpan(next, length).Fill(true);
+                    next += length;
+                    i += length;
                 }
                 return true;
             }

@@ -267,6 +267,10 @@ internal static class SearchUxProbe
             search.Text = "ControlTitle";
             Check(ranked.Single(row => row.HWnd == handles[0]).FormattedTitle == fixtures[0].Title,
                 "native title with an XML control character remains searchable as plain text");
+            fixtures[0].Title = "Cafe\u0301 👩‍💻";
+            search.Text = "e 💻";
+            Check(ranked.Single(row => row.HWnd == handles[0]).FormattedTitle == "Caf<Bold>e\u0301</Bold> <Bold>👩‍💻</Bold>",
+                "partial accent and emoji matches highlight entire graphemes");
             fixtures[0].Title = "README.md - github.com - v9.3.1.14";
             fixtures[1].Title = "Switcheroo.notes";
             fixtures[3].Title = "notes";

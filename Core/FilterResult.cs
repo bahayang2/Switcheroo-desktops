@@ -18,7 +18,9 @@
  * along with Switcheroo.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Switcheroo.Core.Matchers;
 
 namespace Switcheroo.Core
@@ -35,6 +37,9 @@ namespace Switcheroo.Core
                     Parts = [new StringPart(text)];
                 else
                 {
+                    // A WPF font change inside a grapheme can split a combining mark or joined emoji.
+                    if (!System.Text.Ascii.IsValid(text) || text.Contains('\r'))
+                        ExpandGraphemes(text, hits);
                     var parts = new List<StringPart>();
                     for (int i = 0; i < text.Length;)
                     {
@@ -51,6 +56,17 @@ namespace Switcheroo.Core
                 field = value;
                 text = null;
                 hits = null;
+            }
+        }
+
+        private static void ExpandGraphemes(string value, bool[] matches)
+        {
+            for (int i = 0; i < value.Length;)
+            {
+                int length = StringInfo.GetNextTextElementLength(value.AsSpan(i));
+                var cluster = matches.AsSpan(i, length);
+                if (length > 1 && cluster.Contains(true)) cluster.Fill(true);
+                i += length;
             }
         }
     }
