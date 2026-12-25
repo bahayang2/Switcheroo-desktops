@@ -117,6 +117,7 @@ internal static class PanelReopenProbe
                 return 0;
             }
 
+            var retired = new List<WeakReference>();
             Measure("unchanged", _ => { }, _ => handles.Take(6));
             Measure("reordered", i => Raise(handles[(i & 1) == 0 ? 1 : 0]),
                 i => (i & 1) == 0 ? new[] { handles[1], handles[0] }.Concat(handles.Skip(2).Take(4)) : handles.Take(6));
@@ -132,6 +133,13 @@ internal static class PanelReopenProbe
                     extra.Hide();
             }, i => (i & 1) == 0 ? new[] { handles[^1] }.Concat(handles.Take(6)) : handles.Take(6));
             Measure("search", _ => { }, _ => handles.Take(6), searchOnly: true);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Drain();
+            GC.Collect();
+            int alive = retired.Count(reference => reference.IsAlive);
+            Console.WriteLine($"PANEL_RETENTION retired_models_alive={alive}/{retired.Count}");
+            Require(retired.Count > 0 && alive == 0, "Earlier panel snapshots are still reachable.");
             return 0;
 
             void Measure(string scenario, Action<int> prepare, Func<int, IEnumerable<IntPtr>> expected, bool searchOnly = false)
@@ -260,6 +268,10 @@ internal static class PanelReopenProbe
                         }
                     }
                     previousSource = currentSource;
+                    // Skip the newest snapshots: the hidden panel still owns its current rows.
+                    if (i < Warmups)
+                        foreach (var row in current.Values)
+                            retired.Add(new WeakReference(row.Item));
                     previous = current;
                     hide.Invoke(panel, hideArguments);
                     Drain();

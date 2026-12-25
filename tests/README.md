@@ -179,6 +179,9 @@ foreground activation time. Navigation uses `NextItem`; search times a
 textbox edit in separate reopen cycles. `rows` includes any ambient windows
 observed by the real enumerator. Reuse compares references across consecutive
 opens for matching owned rows; container counts consider only realized pairs.
+After timing, the probe forces collection and reports `retired_models_alive`
+for earlier fixture view models tracked by weak references. It fails if any
+survive. Reused row containers and the panel's current models are not leaks.
 The probe sends no input and reports neither window titles nor handles.
 
 Run `& $probe panel --benchmark-input` to measure edits with the panel already
