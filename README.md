@@ -146,6 +146,7 @@ Change the key or disable this shortcut under **Options → Controls**.
 
 After a 250 ms pause, hovering over or selecting a row previews that window.
 Adjust the delay and width or turn off previews in **Options → Advanced**.
+Preview titles use up to three lines. Hover over the row title for the full text.
 Minimized windows show their title and application instead. Anonymizing
 the panel disables previews and hides aliases.
 

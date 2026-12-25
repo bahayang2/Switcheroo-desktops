@@ -48,7 +48,14 @@ namespace Switcheroo
 
             var app = new TextBlock { Text = row.ProcessTitle, FontWeight = FontWeights.SemiBold };
             app.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
-            var title = new TextBlock { Text = row.WindowTitle, TextWrapping = TextWrapping.Wrap };
+            var title = new TextBlock
+            {
+                Text = row.WindowTitle, TextWrapping = TextWrapping.Wrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                LineStackingStrategy = LineStackingStrategy.BlockLineHeight
+            };
+            title.LineHeight = Math.Ceiling(title.FontSize * 1.5);
+            title.MaxHeight = title.LineHeight * 3;
             var labels = new StackPanel { Children = { app, title } };
             labels.Measure(new Size(Width - 24, double.PositiveInfinity));
             double caption = Math.Min(availableHeight, Math.Ceiling(labels.DesiredSize.Height) + 24);

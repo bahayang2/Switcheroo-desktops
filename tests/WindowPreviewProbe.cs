@@ -64,6 +64,22 @@ internal static class WindowPreviewProbe
                 !preview.ShowInTaskbar && preview.Width <= 240 && Thumbnail(preview) != IntPtr.Zero,
                 "A non-activating DWM preview respects the configured width.");
             Require(Labels(preview).Contains(second.Title), "The settled fixture is previewed.");
+            TitleFormatter.Anonymize = true;
+            type.GetMethod("UpdateWindowPreview", Hidden).Invoke(panel, null);
+            Require(Preview() == null && !preview.IsVisible && Thumbnail(preview) == IntPtr.Zero,
+                "Anonymizing immediately releases a visible preview.");
+            TitleFormatter.Anonymize = false;
+            var transient = Fixture("Closing before preview");
+            var closed = new AppWindowViewModel(new AppWindow(new WindowInteropHelper(transient).Handle));
+            type.GetMethod("ScheduleWindowPreview", Hidden).Invoke(panel, new object[] { closed });
+            transient.Close();
+            Pump();
+            Require(Preview() == null, "Closing a pending source prevents a stale preview.");
+            Select(b);
+            Pump();
+            preview = Preview();
+            Require(preview?.IsVisible == true && Thumbnail(preview) != IntPtr.Zero,
+                "A valid selection resumes previews after cancellation.");
             first.WindowState = WindowState.Minimized;
             Select(a);
             Require(!preview.IsVisible && Thumbnail(preview) == IntPtr.Zero, "Retargeting releases the thumbnail.");
@@ -77,6 +93,19 @@ internal static class WindowPreviewProbe
             Pump();
             Require(Preview() == null, "Anonymizing cancels pending previews.");
             TitleFormatter.Anonymize = false;
+            second.Title = string.Concat(Enumerable.Repeat("文件 文件 工作報表 Quarterly report — ", 128));
+            Select(b);
+            Pump();
+            var longPreview = Preview();
+            var caption = ((StackPanel)longPreview.Content).Children.OfType<StackPanel>().Single()
+                .Children.OfType<TextBlock>().Last();
+            Require(Thumbnail(longPreview) != IntPtr.Zero && longPreview.Height <= 280,
+                "A long title must leave space for its live thumbnail.");
+            Require(caption.ActualHeight <= caption.LineHeight * 3 && caption.Text == second.Title,
+                "Long captions keep the original text within three lines.");
+            Console.WriteLine($"Preview width={longPreview.Width} height={longPreview.Height} titleHeight={caption.ActualHeight}");
+            ProcessHighlightsProbe.SaveImage(longPreview,
+                @"C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild\tests\captures\after\preview-caption.png");
             Select(a);
             panel.Hide();
             Pump();
