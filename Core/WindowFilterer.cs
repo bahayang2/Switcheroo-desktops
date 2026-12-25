@@ -157,25 +157,28 @@ namespace Switcheroo.Core
                     }
                     return index != 0 ? 2 : value.Length == term.Text.Length ? 4 : 3;
                 }
-                if (term.Literal) return 0;
-
-                // Subsequence matching is linear even for long, repeated characters.
-                int next = 0;
-                foreach (char c in term.Text)
+                if (term.Literal || !FindSubsequence(term.Text, null)) return 0;
+                if (ranked)
                 {
-                    next = value.IndexOf(c.ToString(), next, StringComparison.OrdinalIgnoreCase);
-                    if (next < 0) return 0;
-                    next++;
-                }
-                if (!ranked) return 1;
-                _hits ??= new bool[value.Length];
-                next = 0;
-                foreach (char c in term.Text)
-                {
-                    next = value.IndexOf(c.ToString(), next, StringComparison.OrdinalIgnoreCase);
-                    _hits[next++] = true;
+                    _hits ??= new bool[value.Length];
+                    FindSubsequence(term.Text, _hits);
                 }
                 return 1;
+            }
+
+            // Only mark a complete match: a failed prefix must not leak into other highlights.
+            private bool FindSubsequence(string text, bool[] hits)
+            {
+                int next = 0;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    int offset = value.AsSpan(next).IndexOf(text.AsSpan(i, 1), StringComparison.OrdinalIgnoreCase);
+                    if (offset < 0) return false;
+                    next += offset;
+                    if (hits != null) hits[next] = true;
+                    next++;
+                }
+                return true;
             }
 
             public IList<StringPart> Parts()
