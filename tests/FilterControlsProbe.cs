@@ -43,6 +43,16 @@ internal static class FilterControlsProbe
             Check(popup.IsOpen && choices.Items.Count >= 3, "Filter picker lacks choices");
             Check(KeyHandled(Key.PageUp) && choices.SelectedIndex == 0, "Page Up must stop at the first choice");
             Check(KeyHandled(Key.Enter) && search.Text.Trim() == "is:pinned", "Pinned picker failed");
+            Type("app:\"Two Words\" is:pinned ");
+            var appTag = tags.Children[0];
+            var clear = (Button)panel.FindName("ClearSearchButton");
+            Check(clear.Visibility == Visibility.Collapsed, "A filter-only query showed the clear-keywords action");
+            Type("app:\"Two Words\" is:pinned fixture");
+            Check(clear.IsVisible, "Adding keywords did not show the clear action");
+            Check(tags.Children[0] == appTag, "Editing keywords rebuilt unchanged filters");
+            Type("prefix app:\"Two Words\" is:pinned fixture");
+            Click((Button)tags.Children[0]);
+            Check(search.Text == "prefix is:pinned fixture", "Removing a shifted filter used stale text offsets");
             Type("fixture app:");
             Check(popup.IsOpen && choices.Items.Cast<object>().Any(item =>
                 (int)item.GetType().GetProperty("Count").GetValue(item) >= 2), "Missing grouped app counts");

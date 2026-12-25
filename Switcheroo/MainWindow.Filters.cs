@@ -14,7 +14,7 @@ namespace Switcheroo
     {
         private sealed record FilterChoice(string Token, string Label, int? Count = null, Action Command = null);
         private Filter? _completion;
-        private string _tagQuery;
+        private WindowSearchQuery _tagQuery;
         private (string Text, WindowSearchQuery Parsed) _currentQuery;
 
         private WindowSearchQuery ParseCurrentQuery(string query)
@@ -76,13 +76,17 @@ namespace Switcheroo
 
         private void UpdateFilterTags(string query)
         {
-            if (_tagQuery == query)
-                return;
-            _tagQuery = query;
-            FilterPopup.IsOpen = false;
-            FilterTags.Children.Clear();
             var parsed = ParseCurrentQuery(query);
+            if (_tagQuery == parsed)
+                return;
+            var previous = _tagQuery;
+            _tagQuery = parsed;
+            FilterPopup.IsOpen = false;
             ClearSearchButton.Visibility = parsed.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            // Each click captures the token's position as well as its text.
+            if (previous != null && previous.Filters.SequenceEqual(parsed.Filters))
+                return;
+            FilterTags.Children.Clear();
             ClearAllFilters.Visibility = parsed.HasFilters ? Visibility.Visible : Visibility.Collapsed;
             foreach (var filter in parsed.Filters)
             {
