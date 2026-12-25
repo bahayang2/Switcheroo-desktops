@@ -177,6 +177,30 @@ internal static class SearchUxProbe
             Check(ranked.Count == 1 && Selected() == handles[3], "process.title scopes a quoted phrase");
             ProbeProgram.Settings["MaximumResultCountEnabled"] = true;
             ProbeProgram.Settings["MaximumResultCount"] = 2;
+            var reads = handles.ToDictionary(h => h, _ => 0);
+            IntPtr CountTitles(IntPtr hwnd, int message, IntPtr w, IntPtr l, ref bool handled)
+            {
+                if (message == 0x000D) reads[hwnd]++;
+                return IntPtr.Zero;
+            }
+            foreach (var h in handles) HwndSource.FromHwnd(h).AddHook(CountTitles);
+            try
+            {
+                search.Text = "app:Switcheroo";
+                Check(ranked.Count == 2 && ranked[0].HWnd == handles[1], "filter-only results keep recent-first ordering");
+                Check(reads.All(pair => pair.Value == (ranked.Any(row => row.HWnd == pair.Key) ? 1 : 0)),
+                    "filter-only query reads just visible native titles: " + string.Join(",", reads.Values));
+                foreach (var h in handles) reads[h] = 0;
+                TitleFormatter.Anonymize = true;
+                Call("FilterList", search.Text);
+                Check(reads.Values.All(count => count == 0) && ranked.Count == 2,
+                    "anonymous filter-only query does not read native titles");
+            }
+            finally
+            {
+                TitleFormatter.Anonymize = false;
+                foreach (var h in handles) HwndSource.FromHwnd(h).RemoveHook(CountTitles);
+            }
             search.Text = term;
             var more = (Button)panel.FindName("ShowRemainingButton");
             Check(more.IsVisible && ranked.Count == 2, "first page and expansion action are visible");

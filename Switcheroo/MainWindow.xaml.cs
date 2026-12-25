@@ -1746,10 +1746,42 @@ namespace Switcheroo
                 GetForegroundWindowProcessTitle = GetForegroundProcessTitle
             };
 
-            var matches = new WindowFilterer().Filter(context, search.Text).ToList();
-            _matchCount = matches.Count;
             ShowJumpHints(false);
             _rankedMatches.Clear();
+            if (string.IsNullOrWhiteSpace(search.Text))
+            {
+                // All text scores tie. Page by recency before reading any native titles.
+                var rows = context.Windows.OrderBy(context.RecentIndex).ToList();
+                _matchCount = rows.Count;
+                foreach (var row in rows.Take(_resultLimit))
+                {
+                    _rankedMatches.Add(row);
+                    row.FormattedTitle = TitleFormatter.Anonymize
+                        ? TitleFormatter.GetFakeTitle(row.HWnd.ToInt32()) : row.WindowTitle;
+                    row.FormattedProcessTitle = XamlHighlighter.Literal(row.ProcessTitle);
+                }
+            }
+            else
+            {
+                var matches = new WindowFilterer().Filter(context, search.Text).ToList();
+                _matchCount = matches.Count;
+                var highlighter = new XamlHighlighter();
+                foreach (var match in matches.Take(_resultLimit))
+                {
+                    var row = match.AppWindow;
+                    _rankedMatches.Add(row);
+                    if (TitleFormatter.Anonymize)
+                        row.FormattedTitle = TitleFormatter.GetFakeTitle(row.HWnd.ToInt32());
+                    else
+                    {
+                        IEnumerable<StringPart> parts = match.TitleParts;
+                        if (row.WindowAlias != null)
+                            parts = match.AliasParts.Append(new StringPart(" — ")).Concat(parts);
+                        row.SetSearchTitle(highlighter.Highlight(parts));
+                    }
+                    row.FormattedProcessTitle = highlighter.Highlight(match.ProcessParts);
+                }
+            }
             int remaining = _matchCount - _resultLimit;
             ShowRemainingButton.Visibility = remaining > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (remaining > 0)
@@ -1757,33 +1789,18 @@ namespace Switcheroo
 
             var desktopResults = _desktopColumns.ToDictionary(c => c.Desktop.Id, c => new List<AppWindowViewModel>());
             var unmatchedWindows = new List<AppWindowViewModel>();
-            var highlighter = new XamlHighlighter();
-            foreach (var filterResult in matches.Take(_resultLimit))
+            foreach (var row in _rankedMatches)
             {
-                _rankedMatches.Add(filterResult.AppWindow);
-                if (TitleFormatter.Anonymize)
-                {
-                    filterResult.AppWindow.FormattedTitle = TitleFormatter.GetFakeTitle(filterResult.AppWindow.HWnd.ToInt32());
-                }
-                else
-                {
-                    IEnumerable<StringPart> parts = filterResult.TitleParts;
-                    if (filterResult.AppWindow.WindowAlias != null)
-                        parts = filterResult.AliasParts.Append(new StringPart(" — ")).Concat(parts);
-                    filterResult.AppWindow.SetSearchTitle(highlighter.Highlight(parts));
-                }
-                filterResult.AppWindow.FormattedProcessTitle = highlighter.Highlight(filterResult.ProcessParts);
-
-                var handle = filterResult.AppWindow.HWnd;
+                var handle = row.HWnd;
                 if (!_searchDesktopIds.TryGetValue(handle, out var desktopId))
                 {
                     desktopId = GetWindowDesktopId(handle);
                     _searchDesktopIds[handle] = desktopId;
                 }
                 if (desktopId.HasValue && desktopResults.TryGetValue(desktopId.Value, out var results))
-                    results.Add(filterResult.AppWindow);
+                    results.Add(row);
                 else
-                    unmatchedWindows.Add(filterResult.AppWindow);
+                    unmatchedWindows.Add(row);
             }
 
             if (unmatchedWindows.Count > 0 && _desktopColumns.Count > 0)
