@@ -44,6 +44,7 @@ using Switcheroo.Core.Highlighting;
 using Switcheroo.Highlighting;
 using Switcheroo.Properties;
 using System.Windows.Input;
+using System.Windows.Documents;
 using System.Windows.Automation.Peers;
 using Application = System.Windows.Application;
 using MatchType = Switcheroo.Core.Highlighting.MatchType;
@@ -252,6 +253,21 @@ namespace Switcheroo
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
             var modifiers = Keyboard.Modifiers;
+            if (EmptySearchState.IsKeyboardFocusWithin && modifiers is ModifierKeys.None or ModifierKeys.Control &&
+                key is Key.Back or Key.Delete)
+            {
+                var command = (key, modifiers) switch
+                {
+                    (Key.Back, ModifierKeys.Control) => EditingCommands.DeletePreviousWord,
+                    (Key.Delete, ModifierKeys.Control) => EditingCommands.DeleteNextWord,
+                    (Key.Back, _) => EditingCommands.Backspace,
+                    _ => EditingCommands.Delete
+                };
+                FocusSearch();
+                command.Execute(null, tb);
+                e.Handled = true;
+                return;
+            }
             if (EmptySearchState.IsKeyboardFocusWithin && modifiers is ModifierKeys.None or ModifierKeys.Shift &&
                 key is >= Key.D0 and <= Key.Z or >= Key.NumPad0 and <= Key.Divide or
                     >= Key.OemSemicolon and <= Key.OemBackslash or Key.ImeProcessed or Key.DeadCharProcessed)

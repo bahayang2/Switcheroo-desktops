@@ -382,6 +382,37 @@ internal static class SearchUxProbe
             search.CaretIndex = search.Text.Length;
             Press(Keys.Tab);
             Check(emptyClear.IsKeyboardFocused, "zero results without repair offer clear search");
+            Press(Keys.Back);
+            Check(search.IsKeyboardFocused && search.Text == "NoMatchingFixture1234",
+                "Backspace on an empty action edits the query once");
+            search.Undo();
+            Check(search.Text == "NoMatchingFixture12345", "Undo restores the character removed from an empty action");
+            search.Select(17, 5);
+            Press(Keys.Tab);
+            Press(Keys.Delete);
+            Check(search.IsKeyboardFocused && search.Text == "NoMatchingFixture",
+                "Delete on an empty action removes the selected text");
+            search.Undo();
+            Check(search.Text == "NoMatchingFixture12345", "Undo restores the removed selection");
+            search.Text = "NoMatchingFixture12345 extra";
+            search.CaretIndex = search.Text.Length;
+            Press(Keys.Tab);
+            control.Press();
+            try { Press(Keys.Back); }
+            finally { control.Release(); }
+            Check(search.IsKeyboardFocused && search.Text.TrimEnd() == "NoMatchingFixture12345",
+                "Ctrl+Backspace from an empty action removes the previous word");
+            search.Text = "extra NoMatchingFixture12345";
+            search.CaretIndex = 0;
+            Press(Keys.Tab);
+            control.Press();
+            try { Press(Keys.Delete); }
+            finally { control.Release(); }
+            Check(search.IsKeyboardFocused && search.Text.TrimStart() == "NoMatchingFixture12345",
+                "Ctrl+Delete from an empty action removes the next word");
+            search.Text = "NoMatchingFixture12345";
+            search.CaretIndex = search.Text.Length;
+            Press(Keys.Tab);
             Press(Keys.X);
             Check(search.IsKeyboardFocused && search.Text.Equals("NoMatchingFixture12345x", StringComparison.OrdinalIgnoreCase),
                 "typing from an empty action returns to the query without losing the first character");

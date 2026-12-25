@@ -113,7 +113,9 @@ Use `is:minimized` for minimized windows or `is:restored` for all others
 The search field's **×** clears just the keywords; **Clear all** also removes the filters.
 When there are no results, **Tab** and **Shift+Tab** cycle through suggested
 repairs and **Clear search**. Press **Enter** to apply the focused action or
-start typing to continue editing. If the selected window has closed,
+start typing to continue editing. **Backspace** and **Delete** also return
+to the search field and edit at the current selection. Hold **Ctrl** to
+delete by word. If the selected window has closed,
 Switcheroo removes unavailable entries and keeps your search open.
 Press **F5** to refresh the list and window states.
 
