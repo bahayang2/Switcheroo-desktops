@@ -23,6 +23,7 @@ using System.Globalization;
 using System.Runtime.Caching;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
+using Switcheroo.Core;
 
 namespace Switcheroo
 {
@@ -30,7 +31,10 @@ namespace Switcheroo
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            var key = "IconImage-" + value + "-longCache";
+            if (value is not IntPtr handle || handle == IntPtr.Zero) return null;
+            int pid = new AppWindow(handle).ProcessId;
+            if (pid == 0) return null;
+            var key = $"IconImage-{handle}-{pid}-longCache";
             return MemoryCache.Default.Get(key) as BitmapImage;
         }
 

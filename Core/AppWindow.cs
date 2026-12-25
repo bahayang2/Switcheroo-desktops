@@ -132,12 +132,15 @@ namespace Switcheroo.Core
         {
             get
             {
-                var key = "ExecutablePath-" + HWnd;
+                int pid = ProcessId;
+                if (pid == 0) return null;
+                var key = $"ExecutablePath-{HWnd}-{pid}";
                 var executablePath = MemoryCache.Default.Get(key) as string;
                 if (executablePath == null)
                 {
                     // Pass the raw PID, don't use Process.Id which triggers the slow path
-                    executablePath = GetExecutablePath(ProcessId);
+                    executablePath = GetExecutablePath(pid);
+                    if (executablePath == null || ProcessId != pid) return null;
                     MemoryCache.Default.Add(key, executablePath, DateTimeOffset.Now.AddHours(1));
                 }
                 return executablePath;

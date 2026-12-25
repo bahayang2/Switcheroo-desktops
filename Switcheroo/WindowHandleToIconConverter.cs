@@ -42,16 +42,19 @@ namespace Switcheroo
             if (value is not IntPtr handle || handle == IntPtr.Zero)
                 return null;
 
-            var key = "IconImage-" + handle;
+            var window = new AppWindow(handle);
+            int pid = window.ProcessId;
+            if (pid == 0) return null;
+            var key = $"IconImage-{handle}-{pid}";
             var shortCacheKey = key + "-shortCache";
             var longCacheKey = key + "-longCache";
             var iconImage = MemoryCache.Default.Get(shortCacheKey) as BitmapImage;
             if (iconImage == null)
             {
                 // Console.WriteLine($"[DEBUG] Cache miss for window icon: {handle}");
-                var window = new AppWindow(handle);
                 var icon = ShouldUseSmallTaskbarIcons() ? window.SmallWindowIcon : window.LargeWindowIcon;
                 iconImage = _iconToBitmapConverter.Convert(icon) ?? new BitmapImage();
+                if (window.ProcessId != pid) return null;
                 MemoryCache.Default.Set(shortCacheKey, iconImage, DateTimeOffset.Now.AddSeconds(60));
                 MemoryCache.Default.Set(longCacheKey, iconImage, DateTimeOffset.Now.AddMinutes(120));
             }

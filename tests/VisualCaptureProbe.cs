@@ -86,7 +86,7 @@ internal static class VisualCaptureProbe
                 fixtures.Add(fixture);
                 var handle = new WindowInteropHelper(fixture).EnsureHandle();
                 var window = new AppWindow(handle);
-                MemoryCache.Default.Set("IconImage-" + handle + "-longCache", icon, DateTimeOffset.MaxValue);
+                MemoryCache.Default.Set($"IconImage-{handle}-{Environment.ProcessId}-longCache", icon, DateTimeOffset.MaxValue);
                 var row = new AppWindowViewModel(window) { FormattedTitle = Titles[i], FormattedProcessTitle = Processes[i] };
                 row.ApplyHighlight(rules.FirstOrDefault(rule => rule.Argument == Processes[i]));
                 Property(row, "IsPinned").SetValue(row, i == 0);
@@ -144,7 +144,10 @@ internal static class VisualCaptureProbe
             try
             {
                 Finish(menu);
-                Require(menu.IsOpen && menu.Items.OfType<MenuItem>().Any(item => Equals(item.Header, "Pin")),
+                var commands = menu.Items.OfType<MenuItem>();
+                Require(menu.IsOpen &&
+                    commands.Any(item => Equals(item.Tag, "PinUnpin") && Equals(item.Header, "Pin application")) &&
+                    commands.Any(item => Equals(item.Tag, "PinWindow") && Equals(item.Header, "Pin this window")),
                     "Production row menu did not open with populated actions.");
                 // Popup is a separate HWND; capture its own visual, not the screen under it.
                 SaveVisual(menu, "switcher-row-menu");
@@ -192,7 +195,7 @@ internal static class VisualCaptureProbe
             {
                 Show(options);
                 var shortcutTab = (TabControl)options.FindName("OptionsTabs");
-                PopulateShortcutFixture(options);
+                PopulateShortcutFixture(options, rows[0].HWnd, rows[1].HWnd, rows[4].HWnd);
                 foreach (var tab in shortcutTab.Items.OfType<TabItem>().Where(tab => tab.IsVisible))
                 {
                     var label = ((string)tab.Header).Replace("_", "").ToLowerInvariant();
@@ -330,7 +333,7 @@ internal static class VisualCaptureProbe
         }
     }
 
-    private static void PopulateShortcutFixture(OptionsWindow options)
+    private static void PopulateShortcutFixture(OptionsWindow options, IntPtr atlas, IntPtr orbit, IntPtr vela)
     {
         var host = (ItemsControl)options.FindName("AppShortcutRows");
         var appType = typeof(OptionsWindow).GetNestedType("ShortcutApp", BindingFlags.NonPublic);
@@ -340,9 +343,10 @@ internal static class VisualCaptureProbe
         Require(slots != null && appType != null && rowType != null, "Options shortcut model changed; update fixture.");
         var choices = Array.CreateInstance(appType, 4);
         string[] names = ["Not assigned", "Atlas Notes", "Orbit Studio", "Vela Calendar"];
+        IntPtr[] handles = [IntPtr.Zero, atlas, orbit, vela];
         for (int i = 0; i < names.Length; i++)
             choices.SetValue(Activator.CreateInstance(appType, i == 0 ? "" : names[i],
-                i == 0 ? null : names[i], i != 0), i);
+                i == 0 ? null : names[i], handles[i]), i);
         var fixture = slots.Select(slot => Activator.CreateInstance(rowType, slot, choices,
             choices.GetValue(slot switch { 0 => 1, 2 => 2, 4 => 3, _ => 0 }))).ToArray();
         host.ItemsSource = fixture; // Before dispatcher Loaded/auto-discovery; no chooser records from the real desktop.

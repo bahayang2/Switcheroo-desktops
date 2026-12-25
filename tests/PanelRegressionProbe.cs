@@ -43,6 +43,7 @@ internal static class PanelRegressionProbe
             Check("Alt+Tab respects tool, no-activate and explicit app flags", WindowFlags);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
+            Check("icon and executable caches ignore a former window owner", IconOwner);
             Check("a reloaded search removes the closed window by identity", Reload);
             Check("a later selection survives completion of an earlier close", Reselect);
             Check("column wheel input cannot advance the window selection", MixedWheel);
@@ -206,6 +207,37 @@ internal static class PanelRegressionProbe
                     }
                 }
                 finally { window.ExtendedStyle = original; }
+            }
+
+            void IconOwner()
+            {
+                var fixture = new Window { Title = "Icon owner", ShowActivated = false };
+                var handle = new WindowInteropHelper(fixture).EnsureHandle();
+                var window = new AppWindow(handle);
+                var load = new WindowHandleToIconConverter();
+                var preview = new WindowHandleToCachedIconConverter();
+                var cache = System.Runtime.Caching.MemoryCache.Default;
+                var stale = new System.Windows.Media.Imaging.BitmapImage();
+                try
+                {
+                    foreach (string suffix in new[] { "", "-" + (Environment.ProcessId + 1) })
+                    {
+                        cache.Set($"IconImage-{handle}{suffix}-longCache", stale, DateTimeOffset.MaxValue);
+                        cache.Set($"IconImage-{handle}{suffix}-shortCache", stale, DateTimeOffset.MaxValue);
+                        cache.Set($"ExecutablePath-{handle}{suffix}", "former.exe", DateTimeOffset.MaxValue);
+                    }
+                    if (preview.Convert(handle, null, null, null) != null ||
+                        !string.Equals(window.ExecutablePath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("Reused an old owner's placeholder or executable.");
+                    var loaded = load.Convert(handle, null, null, null);
+                    if (loaded == null || loaded == stale || preview.Convert(handle, null, null, null) != loaded ||
+                        load.Convert(handle, null, null, null) != loaded)
+                        throw new InvalidOperationException("The current owner's icon did not populate both caches.");
+                }
+                finally { fixture.Close(); }
+                if (preview.Convert(handle, null, null, null) != null || load.Convert(handle, null, null, null) != null ||
+                    window.ExecutablePath != null)
+                    throw new InvalidOperationException("A closed window still supplied cached identity data.");
             }
 
             void ChangedOwner()

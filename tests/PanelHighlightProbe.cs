@@ -53,7 +53,7 @@ internal static class PanelHighlightProbe
                 fixtures.Add(fixture);
                 IntPtr handle = new WindowInteropHelper(fixture).EnsureHandle();
                 ids[handle] = desktop.Id;
-                MemoryCache.Default.Set("IconImage-" + handle + "-longCache", icon, DateTimeOffset.MaxValue);
+                MemoryCache.Default.Set($"IconImage-{handle}-{Environment.ProcessId}-longCache", icon, DateTimeOffset.MaxValue);
                 rows.Add(new AppWindowViewModel(new AppWindow(handle))
                     { FormattedTitle = title, FormattedProcessTitle = "fixture" });
             }
