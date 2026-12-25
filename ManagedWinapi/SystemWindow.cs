@@ -494,6 +494,9 @@ namespace ManagedWinapi.Windows
         /// </summary>
         public IntPtr HWnd { get { return _hwnd; } }
 
+        // Eligibility checks need not copy the caption, especially in anonymous mode.
+        protected bool HasWindowTitle() => GetWindowTextLength(_hwnd) > 0;
+
         /// <summary>
         /// The title of this window (by the <c>GetWindowText</c> API function).
         /// </summary>

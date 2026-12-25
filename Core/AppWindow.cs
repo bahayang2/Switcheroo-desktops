@@ -194,11 +194,6 @@ namespace Switcheroo.Core
             return true;
         }
 
-        private bool HasWindowTitle()
-        {
-            return !string.IsNullOrEmpty(Title);
-        }
-
         private IntPtr GetLastActiveVisiblePopup()
         {
             // Which windows appear in the Alt+Tab list? -Raymond Chen

@@ -97,6 +97,8 @@ internal static class PanelRegressionProbe
                     var process = row.FormattedProcessTitle;
                     TitleFormatter.Anonymize = true;
                     reads = 0;
+                    if (!new WindowFinder().GetWindows().Any(w => w.HWnd == row.HWnd) || reads != 0)
+                        throw new InvalidOperationException($"Anonymous enumeration omitted the fixture or read its title {reads} times.");
                     TitleFormatter.FormatTitlesForDisplay([row]);
                     if (reads != 0 || row.FormattedTitle != TitleFormatter.GetFakeTitle(row.HWnd.ToInt32()) ||
                         row.FormattedProcessTitle != process)
@@ -186,6 +188,15 @@ internal static class PanelRegressionProbe
                 var plain = original & ~(WindowExStyleFlags.APPWINDOW | WindowExStyleFlags.TOOLWINDOW | WindowExStyleFlags.NOACTIVATE);
                 try
                 {
+                    var title = windows[0].Title;
+                    try
+                    {
+                        windows[0].Title = "";
+                        if (window.IsAltTabWindow()) throw new InvalidOperationException("Included an empty title.");
+                        windows[0].Title = "窗";
+                        if (!window.IsAltTabWindow()) throw new InvalidOperationException("Excluded a one-character title.");
+                    }
+                    finally { windows[0].Title = title; }
                     foreach (var flag in new[] { WindowExStyleFlags.TOOLWINDOW, WindowExStyleFlags.NOACTIVATE })
                     {
                         window.ExtendedStyle = plain | flag;
