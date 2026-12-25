@@ -65,6 +65,24 @@ internal static class SmartTitleProbe
             ProcessHighlightsProbe.SaveImage(card,
                 @"C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild\tests\captures\after\smart-title.png");
 
+            var reused = Add("");
+            var padding = string.Concat(Enumerable.Repeat("評審 " + cluster + " Archive of records — ", 6));
+            foreach (int width in new[] { 290, 291, 160, 520, 280 })
+            {
+                foreach (var hit in new[] { "R", "R&amp;", "R&amp;D", "👩‍💻", "quarterly report", "版本" })
+                {
+                    reused.Markup = padding + "<Bold>" + hit + "</Bold>" + padding;
+                    var fresh = Add(reused.Markup);
+                    Layout(width);
+                    var label = (TextBlock)reused.Child;
+                    Require(label.Text == ((TextBlock)fresh.Child).Text &&
+                        label.Inlines.OfType<Bold>().Any() && label.Text.Contains('…'),
+                        $"Reusing a title changed its clipping at width {width}, hit {hit}.");
+                    rows.Children.Remove(fresh);
+                }
+            }
+            rows.Children.Remove(reused);
+
             var titleLabel = (TextBlock)normal.Child;
             titleLabel.LineHeight = 17;
             titleLabel.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;

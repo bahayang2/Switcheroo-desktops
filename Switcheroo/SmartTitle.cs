@@ -26,6 +26,7 @@ namespace Switcheroo
         private readonly List<(int Start, int End)> _matches = new();
         private string _text;
         private int[] _starts;
+        private int _lastVisibleCount;
 
         public SmartTitle()
         {
@@ -167,12 +168,26 @@ namespace Switcheroo
             }
 
             int low = 0, high = count;
+            // Adjacent edits often change only the bold span. Recheck both sides of the old cut.
+            if (!expand && _lastVisibleCount > 0 && _lastVisibleCount < count)
+            {
+                int next = _lastVisibleCount + 1;
+                if (next < count && Fits(Show(next)))
+                    low = next;
+                else
+                {
+                    var previous = Show(_lastVisibleCount);
+                    if (Fits(previous)) return previous;
+                    high = _lastVisibleCount;
+                }
+            }
             while (high - low > 1)
             {
                 int mid = low + (high - low) / 2;
                 if (Fits(Show(mid))) low = mid;
                 else high = mid;
             }
+            if (!expand) _lastVisibleCount = low;
             var result = Show(low);
             if (Fits(result)) return result;
             label.Text = "";
