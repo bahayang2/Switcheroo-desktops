@@ -70,6 +70,9 @@ namespace Switcheroo
 
         internal static List<(string Text, bool Bold)> ParseMarkup(string formattedText)
         {
+            const string prefix = Core.XamlHighlighter.LiteralPrefix;
+            if (formattedText.StartsWith(prefix, System.StringComparison.Ordinal))
+                return [(formattedText[prefix.Length..], false)];
             var parts = new List<(string, bool)>();
             try
             {

@@ -129,7 +129,11 @@ namespace Switcheroo
 
         public string FormattedTitle
         {
-            get { return _titleIncludesAlias || WindowAlias == null ? _formattedTitle : $"{WindowAlias} — {_formattedTitle}"; }
+            get
+            {
+                if (_titleIncludesAlias) return _formattedTitle;
+                return XamlHighlighter.Literal(WindowAlias == null ? _formattedTitle : $"{WindowAlias} — {_formattedTitle}");
+            }
             set
             {
                 _titleIncludesAlias = false;

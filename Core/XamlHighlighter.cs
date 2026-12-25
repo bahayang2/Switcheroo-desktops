@@ -28,13 +28,19 @@ namespace Switcheroo.Core
 {
     public class XamlHighlighter
     {
+        // Generated fragments always escape literal '<', so this prefix cannot start a highlighted run.
+        public const string LiteralPrefix = "<PlainText>";
+
+        public static string Literal(string value) =>
+            value?.Contains("<Bold>") == true ? LiteralPrefix + value : value;
+
         public string Highlight(IEnumerable<StringPart> stringParts)
         {
             if (stringParts == null) return string.Empty;
 
             var parts = stringParts as IList<StringPart> ?? stringParts.ToArray();
-            if (parts.Count == 1 && !parts[0].IsMatch) return parts[0].Value ?? "";
-            if (parts.All(p => !p.IsMatch)) return string.Concat(parts.Select(p => p.Value));
+            if (parts.Count == 1 && !parts[0].IsMatch) return Literal(parts[0].Value ?? "");
+            if (parts.All(p => !p.IsMatch)) return Literal(string.Concat(parts.Select(p => p.Value)));
 
             var markup = new StringBuilder();
             try
@@ -51,7 +57,7 @@ namespace Switcheroo.Core
             catch (XmlException)
             {
                 // Native window titles can contain characters that XML cannot represent.
-                return string.Concat(parts.Select(p => p.Value));
+                return Literal(string.Concat(parts.Select(p => p.Value)));
             }
         }
     }

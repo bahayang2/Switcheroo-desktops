@@ -81,7 +81,7 @@ namespace Switcheroo
                         processTitleToShow.All(c => !char.IsLetter(c) || char.IsLower(c)))
                         processTitleToShow = System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(processTitleToShow.ToLower());
 
-                    window.FormattedProcessTitle = processTitleToShow;
+                    window.FormattedProcessTitle = XamlHighlighter.Literal(processTitleToShow);
                 }
             }
         }

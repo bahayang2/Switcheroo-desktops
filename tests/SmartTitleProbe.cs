@@ -85,6 +85,30 @@ internal static class SmartTitleProbe
             Layout(200);
             Require(matched.Text == "Recycled" && !matched.Inlines.OfType<Bold>().Any() && search.FullTitle == null,
                 "Recycled rows must discard stale highlights and tooltip text.");
+            const string literal = "Docs <Bold>title</Bold> &amp; notes";
+            row.FormattedTitle = literal;
+            search.Markup = row.FormattedTitle;
+            Layout(1200);
+            Require(matched.Text == literal && !matched.Inlines.OfType<Bold>().Any(),
+                "A title containing literal Bold tags must not be decoded as search markup.");
+            typeof(AppWindowViewModel).GetProperty("Alias", System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic).SetValue(row, "<PlainText><Bold>Alias</Bold>");
+            search.Markup = row.FormattedTitle;
+            Layout(1200);
+            Require(matched.Text == "<PlainText><Bold>Alias</Bold> — " + literal,
+                "A literal prefix and alias must survive together with the original title.");
+            var highlighter = new XamlHighlighter();
+            var process = new TextBlock();
+            FormattedTextAttribute.SetFormattedText(process, highlighter.Highlight(
+                new[] { new Switcheroo.Core.Matchers.StringPart(literal) }));
+            Require(new TextRange(process.ContentStart, process.ContentEnd).Text == literal &&
+                !process.Inlines.OfType<Bold>().Any(), "An unmatched field must retain literal tags.");
+            search.Markup = highlighter.Highlight(new[] { new Switcheroo.Core.Matchers.StringPart(literal),
+                new Switcheroo.Core.Matchers.StringPart(" hit", true) });
+            Layout(1200);
+            Require(new TextRange(matched.ContentStart, matched.ContentEnd).Text == literal + " hit" &&
+                ((Run)matched.Inlines.OfType<Bold>().Single().Inlines.FirstInline).Text == " hit",
+                "Only actual matches should be bold next to literal markup.");
             TitleFormatter.Anonymize = true;
             Require(normal.FullTitle == null, "Anonymous windows must suppress the tooltip.");
             Console.WriteLine("PASS: smart title widths, highlights, graphemes, recycling and tooltip privacy");
