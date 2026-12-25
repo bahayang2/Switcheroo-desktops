@@ -41,6 +41,7 @@ internal static class FilterControlsProbe
 
             Click((Button)panel.FindName("AddFilterButton"));
             Check(popup.IsOpen && choices.Items.Count >= 3, "Filter picker lacks choices");
+            Check(KeyHandled(Key.PageUp) && choices.SelectedIndex == 0, "Page Up must stop at the first choice");
             Check(KeyHandled(Key.Enter) && search.Text.Trim() == "is:pinned", "Pinned picker failed");
             Type("fixture app:");
             Check(popup.IsOpen && choices.Items.Cast<object>().Any(item =>
@@ -49,6 +50,7 @@ internal static class FilterControlsProbe
             Check(search.Text.StartsWith("fixture app:") && tags.Children.Count == 1 && !popup.IsOpen,
                 "App completion lost query or tag");
             Check(!KeyHandled(Key.Up), "Closed completion stole navigation");
+            Check(!KeyHandled(Key.PageDown), "Closed completion stole Page Down");
             Type("fixture desktop:");
             Check(popup.IsOpen && KeyHandled(Key.Enter) && search.Text.Trim() == "fixture desktop:1",
                 "Desktop completion failed");
@@ -79,13 +81,14 @@ internal static class FilterControlsProbe
             var appKey = typeof(AppWindowViewModel).GetField("_appKey", hidden);
             var read = typeof(AppWindowViewModel).GetField("_appKeyRead", hidden);
             var open = typeof(MainWindow).GetMethod("ShowFilterChoices", hidden);
-            var rows = new[] { "Editor", "Editor Pro", "editor Pro Plus", "Editor Pro", "App3" }.Select(name =>
+            AppWindowViewModel Fixture(string name)
             {
                 var row = new AppWindowViewModel(original[0].AppWindow);
                 appKey.SetValue(row, name);
                 read.SetValue(row, true);
                 return row;
-            }).ToList();
+            }
+            var rows = new[] { "Editor", "Editor Pro", "editor Pro Plus", "Editor Pro", "App3" }.Select(Fixture).ToList();
             snapshot.SetValue(panel, rows);
             try
             {
@@ -102,6 +105,20 @@ internal static class FilterControlsProbe
                     .Where(token => token?.StartsWith("app:") == true);
                 Check(tokens.SequenceEqual(new[] { "app:Editor", "app:\"Editor Pro\"", "app:\"editor Pro Plus\"", "app:App3" }),
                     "App options must remain ordered with zero-result choices last");
+                rows.AddRange(Enumerable.Range(0, 30).Select(i => Fixture($"Program{i:D2}")));
+                search.Focus();
+                open.Invoke(panel, new object[] { null });
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var scroll = (ScrollViewer)typeof(MainWindow).GetMethod("GetScrollViewer", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { choices });
+                int page = (int)scroll.ViewportHeight;
+                Check(scroll.CanContentScroll && page > 1 && page < choices.Items.Count, "Expected multiple logical pages");
+                Check(KeyHandled(Key.PageDown) && choices.SelectedIndex == page && search.IsKeyboardFocused,
+                    "Page Down should move one visible page without taking keyboard focus");
+                Check(KeyHandled(Key.PageUp) && choices.SelectedIndex == 0, "Page Up should return to the first choice");
+                choices.SelectedIndex = choices.Items.Count - 2;
+                Check(KeyHandled(Key.PageDown) && choices.SelectedIndex == choices.Items.Count - 1 &&
+                    search.Text == "app:Other app:pro" && popup.IsOpen, "Page Down must stop at the last choice without applying it");
             }
             finally { snapshot.SetValue(panel, original); }
             Console.WriteLine("PASS: filter picker, counts, completion, keyboard routing and quoted tag removal");

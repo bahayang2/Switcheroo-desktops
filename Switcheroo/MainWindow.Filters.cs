@@ -364,10 +364,19 @@ namespace Switcheroo
                     return true;
                 case Key.Up:
                 case Key.Down:
+                case Key.PageUp:
+                case Key.PageDown:
                     int count = FilterChoices.Items.Count;
                     int current = FilterChoices.SelectedIndex;
-                    FilterChoices.SelectedIndex = key == Key.Down ? (current + 1) % count
-                        : current <= 0 ? count - 1 : current - 1;
+                    if (key is Key.PageUp or Key.PageDown)
+                    {
+                        int page = Math.Max(1, (int)(GetScrollViewer(FilterChoices)?.ViewportHeight ?? 1));
+                        int next = key == Key.PageDown ? current + page : current - page;
+                        FilterChoices.SelectedIndex = Math.Clamp(next, 0, count - 1);
+                    }
+                    else
+                        FilterChoices.SelectedIndex = key == Key.Down ? (current + 1) % count
+                            : current <= 0 ? count - 1 : current - 1;
                     FilterChoices.ScrollIntoView(FilterChoices.SelectedItem);
                     return true;
                 case Key.Enter when FilterChoices.SelectedItem is FilterChoice choice:

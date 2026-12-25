@@ -102,6 +102,8 @@ Click **+ Filter**, a desktop heading or an app icon to filter. On multiple
 displays, click a row's monitor number to filter to that display. Click the
 same number again to remove the filter. Hover for resolution and primary status.
 For `app:`, `desktop:`, `monitor:` and `is:`, choose a suggestion with the arrow keys and Enter.
+In a filter or saved-search menu, **Page Up** and **Page Down** move one
+visible page at a time, stopping at the first or last choice without applying it.
 Use `is:minimized` for minimized windows or `is:restored` for all others
 (including maximized windows). Combine either with `is:pinned`.
 

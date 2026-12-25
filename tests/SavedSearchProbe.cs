@@ -82,6 +82,8 @@ internal static class SavedSearchProbe
             Check(stored.Contains("Reports"), "Explicit save did not persist");
             Type("@por");
             Check(popup.IsOpen && Label(0) == "@Reports", "Name matching failed");
+            Check(KeyHandled(Key.PageDown) && popup.IsOpen && search.Text == "@por",
+                "Paging a single saved search should not apply it");
             Check(KeyHandled(Key.Escape) && search.Text == "@por", "Escape replaced the search");
             Type("@");
             Check(KeyHandled(Key.Down) && KeyHandled(Key.Up) && KeyHandled(Key.Enter) &&
