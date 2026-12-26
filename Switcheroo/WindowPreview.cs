@@ -11,6 +11,7 @@ namespace Switcheroo
     internal sealed class WindowPreview : Window
     {
         private IntPtr _thumbnail;
+        private bool _minimized;
 
         internal WindowPreview()
         {
@@ -31,7 +32,9 @@ namespace Switcheroo
 
         internal void ShowFor(Window panel, AppWindowViewModel row, int width)
         {
-            Owner = panel;
+            bool minimized = IsIconic(row.HWnd);
+            if (IsVisible && _minimized == minimized) return;
+            if (!IsVisible) Owner = panel;
             var area = Screen.FromHandle(new WindowInteropHelper(panel).Handle).WorkingArea;
             var scale = VisualTreeHelper.GetDpi(panel).DpiScaleX;
             var origin = panel.PointToScreen(new Point());
@@ -44,7 +47,13 @@ namespace Switcheroo
             bool beside = sideSpace >= width || (sideSpace >= 180 && sideSpace >= verticalSpace * 1.6);
             Width = Math.Min(width, beside ? sideSpace : right - left);
             double availableHeight = beside ? bottom - top : verticalSpace;
-            if (availableHeight < 72 || Width < 120) return;
+            if (availableHeight < 72 || Width < 120)
+            {
+                if (IsVisible) Hide();
+                return;
+            }
+            ReleaseThumbnail();
+            _minimized = minimized;
 
             var app = new TextBlock { Text = row.ProcessTitle, FontWeight = FontWeights.SemiBold };
             app.SetResourceReference(TextBlock.ForegroundProperty, "SecondaryTextBrush");
@@ -60,7 +69,7 @@ namespace Switcheroo
             labels.Measure(new Size(Width - 24, double.PositiveInfinity));
             double caption = Math.Min(availableHeight, Math.Ceiling(labels.DesiredSize.Height) + 24);
             var image = new Border { Height = Math.Min(Width * 0.6, availableHeight - caption) };
-            if (image.Height < 48 || IsIconic(row.HWnd)) image.Height = 0;
+            if (image.Height < 48 || minimized) image.Height = 0;
             Height = caption + image.Height;
             Content = new StackPanel
             {
@@ -71,7 +80,7 @@ namespace Switcheroo
                           : Math.Clamp(x + (panel.ActualWidth - Width) / 2, left, Math.Max(left, right - Width));
             Top = beside ? Math.Clamp(y, top, Math.Max(top, bottom - Height))
                          : (bottom - below >= Height ? below : y - Height - 6);
-            Show();
+            if (!IsVisible) Show();
             if (image.Height == 0) return;
 
             UpdateLayout();

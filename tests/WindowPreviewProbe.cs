@@ -88,6 +88,18 @@ internal static class WindowPreviewProbe
             Require(fallback?.IsVisible == true && Thumbnail(fallback) == IntPtr.Zero &&
                 Labels(fallback).Contains(first.Title) && Labels(fallback).Contains(a.ProcessTitle),
                 "Minimized fixtures show the full title and process.");
+            first.WindowState = WindowState.Normal;
+            Pump();
+            var restored = Preview();
+            Require(restored == fallback && restored.IsVisible && !restored.IsActive && Thumbnail(restored) != IntPtr.Zero &&
+                Labels(restored).Contains(first.Title) && list.SelectedItem == a,
+                "Restoring the selected source resumes its live preview without reselection.");
+            first.WindowState = WindowState.Minimized;
+            Pump();
+            var minimized = Preview();
+            Require(minimized == restored && minimized.IsVisible && !minimized.IsActive && Thumbnail(minimized) == IntPtr.Zero &&
+                Labels(minimized).Contains(first.Title) && list.SelectedItem == a,
+                "Minimizing the selected source releases the live thumbnail and keeps its caption.");
             Select(b);
             TitleFormatter.Anonymize = true;
             Pump();
