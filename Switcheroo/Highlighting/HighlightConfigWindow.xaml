@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:highlight="clr-namespace:Switcheroo.Highlighting"
+        xmlns:local="clr-namespace:Switcheroo"
         xmlns:emoji="clr-namespace:Emoji.Wpf;assembly=Emoji.Wpf"
         Title="{DynamicResource Ui.ProcessHighlights}" Width="816" Height="608" MinWidth="592" MinHeight="424"
         WindowStartupLocation="CenterScreen"
@@ -12,6 +13,7 @@
         Foreground="{DynamicResource PrimaryTextBrush}"
         Loaded="Window_Loaded" PreviewKeyDown="Window_PreviewKeyDown">
     <Window.Resources>
+        <local:HighlightSwatchConverter x:Key="RuleSwatch"/>
         <Style x:Key="FieldLabel" TargetType="Label">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -121,10 +123,23 @@
                              BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Border x:Name="RuleColor" Grid.RowSpan="2" Width="5" CornerRadius="2"
+                                            HorizontalAlignment="Left" Background="{Binding Converter={StaticResource RuleSwatch}}"
+                                            ToolTip="{Binding ColorHex}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" ToolTip="{Binding Name}" FontWeight="SemiBold"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Argument}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Argument}"
+                                               ToolTip="{Binding Argument}" TextTrimming="CharacterEllipsis">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
                                                 <Setter Property="TextWrapping" Value="NoWrap"/>
@@ -136,7 +151,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Text="{DynamicResource Ui.NeedsProcessName}">
+                                    <TextBlock Grid.Column="1" Grid.Row="1" Text="{DynamicResource Ui.NeedsProcessName}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource FieldHelp}">
                                                 <Setter Property="Visibility" Value="Collapsed"/>
@@ -148,7 +163,21 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                </StackPanel>
+                                    <Border x:Name="RuleMarker" Grid.Column="2" Grid.RowSpan="2" Margin="6,0,0,0"
+                                            MaxWidth="36" MaxHeight="24" ClipToBounds="True" VerticalAlignment="Center"
+                                            ToolTip="{Binding Marker}">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Marker, TargetNullValue=''}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <emoji:TextBlock Text="{Binding Marker}" FontSize="15"/>
+                                    </Border>
+                                </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>

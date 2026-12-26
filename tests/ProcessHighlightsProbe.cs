@@ -109,7 +109,28 @@ internal static class ProcessHighlightsProbe
             colors.SelectedValue = "#00000000";
             var marker = (TextBox)editor.FindName("TxtMarker");
             var list = (ListBox)editor.FindName("RulesList");
+            void CheckPreview(string appName, string expectedColor, string expectedMarker)
+            {
+                var rule = service.FindMatch(appName);
+                list.ScrollIntoView(rule);
+                FinishLayout(editor);
+                var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(rule);
+                var bar = Children<Border>(row).Single(b => b.Name == "RuleColor");
+                var badge = Children<Border>(row).Single(b => b.Name == "RuleMarker");
+                var color = ((SolidColorBrush)bar.Background).Color;
+                Require(expectedColor == null ? color.A == 0 : color.ToString() == expectedColor,
+                    $"{appName} preview uses {color} instead of {expectedColor}");
+                bool empty = string.IsNullOrEmpty(expectedMarker);
+                Require(badge.Visibility == (empty ? Visibility.Collapsed : Visibility.Visible) &&
+                    Equals(badge.ToolTip, expectedMarker), $"{appName} marker: {badge.Visibility}, tooltip='{badge.ToolTip}'");
+                if (empty) return;
+                var title = Children<TextBlock>(row).First(block => block.Text == rule.Name);
+                double Left(FrameworkElement element) => element.TranslatePoint(new Point(), row).X;
+                Require(Left(title) + title.ActualWidth <= Left(badge) && Left(badge) + badge.ActualWidth <= row.ActualWidth &&
+                    Equals(title.ToolTip, rule.Name), "A long name obscures its marker or lacks a tooltip.");
+            }
             var orbit = service.FindMatch("orbit");
+            CheckPreview("relay", TranslucentRed, null);
             foreach (var (button, index) in new[] { ("BtnUp", 2), ("BtnDown", 3) })
             {
                 Click((Button)editor.FindName(button));
@@ -134,6 +155,8 @@ internal static class ProcessHighlightsProbe
             Require(reloaded.FindMatch("orbit") is { Name: "Orbit review", Marker: "⭐", ColorHex: CustomColor } &&
                 reloaded.FindMatch("relay") is { Name: "Relay build", ColorHex: TranslucentRed },
                 "Name and marker edits preserve valid custom colors exactly after reload.");
+            CheckPreview("orbit", CustomColor, "⭐");
+            CheckPreview("relay", TranslucentRed, "");
 
             editor.SelectRule(service.FindMatch("brave"));
             Require(colors.Items.OfType<ConfiguredColor>().All(item => item.Hex != CustomColor && item.Hex != TranslucentRed),
@@ -144,6 +167,7 @@ internal static class ProcessHighlightsProbe
             settings.Reload();
             Require(new HighlightService().FindMatch("orbit") is { ColorHex: "#00000000", Marker: "⭐" },
                 "Explicitly choosing None removes the custom color without clearing the marker.");
+            CheckPreview("orbit", null, "⭐");
             var active = service.FindMatch("orbit");
             name.Text = "In progress";
             var replacement = new HighlightRule
@@ -177,6 +201,13 @@ internal static class ProcessHighlightsProbe
             settings.Reload();
             Require(new HighlightService().FindMatch("comet")?.Name == "comet", "A new rule could not be saved.");
             Console.WriteLine("PASS: stale edits do not duplicate, overwrite or restore externally changed rules");
+            editor.Width = editor.MinWidth;
+            name.Text = "Comet — a long custom name for a workspace";
+            marker.Text = "WIP";
+            Click(save);
+            CheckPreview("comet", null, "WIP");
+            Capture(editor, "editor-long-preview");
+            Console.WriteLine("PASS: rule previews retain custom colors, transparency and long-name marker bounds");
             editor.Close();
             Console.WriteLine("PASS: custom colors are shown and survive edits; explicitly choosing None still clears the color");
             return 0;

@@ -11,6 +11,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Switcheroo.Core;
+using Switcheroo.Core.Highlighting;
 using Switcheroo.Highlighting;
 using Switcheroo.Properties;
 using MessageBox = System.Windows.MessageBox;
@@ -422,7 +423,10 @@ namespace Switcheroo
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            if (HighlightPalette.Find(value)?.Color is not Color color)
+            var swatch = value is HighlightRule rule
+                ? new ConfiguredColor(string.Empty, rule.ColorHex).Color
+                : HighlightPalette.Find(value)?.Color;
+            if (swatch is not Color color || color.A == 0)
                 return Brushes.Transparent;
             var brush = new SolidColorBrush(color);
             brush.Freeze();
