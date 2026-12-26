@@ -194,6 +194,32 @@ internal static class WindowActionsProbe
             Require(other.AppGroupLabel == label && (IntPtr)selection.Invoke(panel, null) == b && pinned.IsPinned,
                 "Ctrl+G on a separately pinned window leaves the other group untouched");
             Console.WriteLine("PASS: Ctrl+G collapse, expand, search and standalone pin");
+            const string query = "Switcheroo probe project";
+            search.Text = query;
+            void SwitchFromMenu(IntPtr target, Action beforeClick, Func<bool> complete)
+            {
+                var item = Rows().Single(r => r.HWnd == target);
+                type.GetMethod("SelectSearchResult", Hidden).Invoke(panel, [item]);
+                Require((bool)type.GetMethod("OpenSelectedWindowActions", Hidden).Invoke(panel, null),
+                    "the selected fixture opens its row menu");
+                var context = (ContextMenu)type.GetField("_rowContextMenu", Hidden).GetValue(panel);
+                var command = (MenuItem)context.Items[0];
+                Require(context.IsOpen && command.DataContext == item, "switch targets only the owned fixture");
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                beforeClick();
+                Require(context.IsOpen && command.DataContext == item, "the menu still targets its original row at click time");
+                typeof(MenuItem).GetMethod("OnClick", Hidden).Invoke(command, null);
+                PanelBehaviorProbe.WaitForMenuUpdate(panel, () => !context.IsOpen && complete());
+            }
+            SwitchFromMenu(c, third.Close, () => Rows().All(item => item.HWnd != c) || !panel.IsVisible);
+            Require(panel.IsVisible && panel.Opacity == 1 && search.Text == query && search.IsKeyboardFocused &&
+                Rows().All(item => item.HWnd != c) && FixtureRows().Length == 2,
+                $"stale menu recovery: visible={panel.IsVisible}, opacity={panel.Opacity}, query={search.Text == query}, " +
+                $"focus={search.IsKeyboardFocused}, stale={Rows().Any(item => item.HWnd == c)}, other={FixtureRows().Length}");
+            SwitchFromMenu(a, () => { }, () => !panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a);
+            Require(!panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a,
+                "a live row menu activates the requested fixture and dismisses the panel");
+            Console.WriteLine("PASS: row menu recovers from a closed target and still switches to a live fixture");
             return 0;
 
             void Populate(AppWindowViewModel window) => type.GetMethod("PopulateWindowActions", Hidden).Invoke(panel, new object[] { menu, window });

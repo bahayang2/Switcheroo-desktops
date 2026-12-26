@@ -592,7 +592,7 @@ internal static class PanelBehaviorProbe
             "Pin/Unpin returns a painted list without reopening or scrolling the panel");
     }
 
-    private static void WaitForMenuUpdate(Window window, Func<bool> complete)
+    internal static void WaitForMenuUpdate(Window window, Func<bool> complete)
     {
         var frame = new DispatcherFrame();
         var deadline = System.Diagnostics.Stopwatch.StartNew();
@@ -609,7 +609,7 @@ internal static class PanelBehaviorProbe
         Dispatcher.PushFrame(frame);
         timer.Stop();
         if (!complete())
-            throw new InvalidOperationException("Popup or pin update did not finish");
+            throw new InvalidOperationException("Popup or window action did not finish");
     }
     private static void Wheel(Window window, MethodInfo wheel, int delta)
     {

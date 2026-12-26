@@ -1912,7 +1912,11 @@ namespace Switcheroo
         {
             int index = digit == 0 ? 9 : digit - 1;
             if (index >= _rankedMatches.Count) return;
-            var row = _rankedMatches[index];
+            SwitchToRow(_rankedMatches[index]);
+        }
+
+        private void SwitchToRow(AppWindowViewModel row)
+        {
             if (!row.IsOriginalWindowOpen)
             {
                 RecoverSelection();
@@ -2502,12 +2506,8 @@ namespace Switcheroo
 
         private void ContextMenu_Switch(object sender, RoutedEventArgs e)
         {
-            var menuItem = sender as System.Windows.Controls.MenuItem;
-            if (menuItem?.DataContext is AppWindowViewModel window)
-            {
-                window.AppWindow.SwitchToLastVisibleActivePopup();
-                HideWindow();
-            }
+            if (sender is System.Windows.Controls.MenuItem { DataContext: AppWindowViewModel row })
+                AfterRowMenu(() => SwitchToRow(row));
         }
 
         private void ContextMenu_Close(object sender, RoutedEventArgs e)
