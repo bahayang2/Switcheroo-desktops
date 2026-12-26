@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Switcheroo.Properties;
 
 namespace Switcheroo
 {
@@ -8,6 +9,15 @@ namespace Switcheroo
     {
         private bool _editingSavedSearch;
         private bool _usedSavedSearch;
+        private (string Data, List<SavedSearch> Items) _savedSearches;
+
+        private List<SavedSearch> ReadSavedSearches()
+        {
+            var data = Settings.Default.SavedSearches;
+            if (_savedSearches.Items == null || _savedSearches.Data != data)
+                _savedSearches = (data, SavedSearch.Parse(data));
+            return _savedSearches.Items;
+        }
 
         private void ResetSavedSearchesForPrivacy()
         {
@@ -25,6 +35,7 @@ namespace Switcheroo
         private void ResetSearchHistory()
         {
             _usedSavedSearch = false;
+            _savedSearches = default;
             if (tb.IsUndoEnabled && (tb.CanUndo || tb.CanRedo))
             {
                 tb.IsUndoEnabled = false;
@@ -42,7 +53,7 @@ namespace Switcheroo
 
         private void OpenSavedSearchEditor(bool manage)
         {
-            var items = SavedSearch.Read();
+            var items = ReadSavedSearches();
             if (manage ? items.Count == 0 : items.Count >= SavedSearch.Limit) return;
             FilterPopup.IsOpen = false;
             ShowJumpHints(false);
@@ -51,7 +62,7 @@ namespace Switcheroo
 
         private void AddSavedSearches(List<FilterChoice> options, string prefix)
         {
-            var items = SavedSearch.Read();
+            var items = ReadSavedSearches();
             if (prefix == null)
             {
                 if (HasSearchQuery && items.Count < SavedSearch.Limit)

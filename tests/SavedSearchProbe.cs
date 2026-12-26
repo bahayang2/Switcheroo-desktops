@@ -68,6 +68,23 @@ internal static class SavedSearchProbe
             KeyHandled(Key.Escape);
             Type("@");
             Check(!popup.IsOpen, "Invalid settings produced a picker");
+            settings["SavedSearches"] = "[" + string.Join(",", Enumerable.Range(0, 64).Select(n =>
+                $"{{\"Name\":\"Probe{n:D2}\",\"Query\":\"report app:editor desktop:current is:pinned\",\"DesktopIds\":[]}}")) + "]";
+            for (int i = -4; i < 24; i++)
+            {
+                bool one = (i & 1) != 0;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                Type(one ? "@Probe00" : "@Probe0");
+                double elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                Check(popup.IsOpen && choices.Items.Count == (one ? 1 : 10) && Label(0) == "@Probe00",
+                    "Editing a saved-search prefix returned the wrong choices");
+                if (i >= 0) Console.WriteLine($"SAVED_PICKER matches={choices.Items.Count} bytes={allocated} ms={elapsed:F3}");
+            }
+            settings["SavedSearches"] = "invalid";
+            Type("@Probe");
+            Check(!popup.IsOpen, "Invalid settings retained an earlier list");
             const string query = "report app:\"Two Words\" desktop:1 is:pinned";
             Type(query);
             Menu();

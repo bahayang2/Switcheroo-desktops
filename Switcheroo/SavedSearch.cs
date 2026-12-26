@@ -27,9 +27,8 @@ namespace Switcheroo
             DesktopFilters(a).Select(f => f.Token).SequenceEqual(DesktopFilters(b).Select(f => f.Token),
                 StringComparer.OrdinalIgnoreCase);
 
-        internal static List<SavedSearch> Read()
+        internal static List<SavedSearch> Parse(string data)
         {
-            var data = Settings.Default.SavedSearches;
             if (string.IsNullOrEmpty(data) || data.Length > 1024 * 1024)
                 return [];
             try
