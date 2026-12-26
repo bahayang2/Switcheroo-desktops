@@ -12,6 +12,7 @@ namespace Switcheroo
         private AppWindowViewModel _previewTarget;
         private WindowPreview _preview;
         private Point? _previewPointer;
+        private bool _previewPaused;
 
         private void InitializeWindowPreview()
         {
@@ -55,12 +56,13 @@ namespace Switcheroo
             IsVisibleChanged += (_, _) =>
             {
                 _previewPointer = null;
+                if (!IsVisible) _previewPaused = false;
                 UpdateWindowPreview();
             };
             Closed += (_, _) => StopWindowPreview();
         }
 
-        private bool CanPreview => IsVisible && !TitleFormatter.Anonymize && Settings.Default.WindowPreviewEnabled;
+        private bool CanPreview => IsVisible && !_previewPaused && !TitleFormatter.Anonymize && Settings.Default.WindowPreviewEnabled;
 
         private void UpdateWindowPreview()
         {

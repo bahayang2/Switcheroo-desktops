@@ -361,6 +361,14 @@ namespace Switcheroo
                 e.Handled = true;
                 if (!e.IsRepeat) LoadData(InitialFocus.NextItem);
             }
+            else if (key == Key.F7 && (modifiers == ModifierKeys.None || (_openedByAltTab && modifiers == ModifierKeys.Alt)) &&
+                !IsWindowActionOpen && Settings.Default.WindowPreviewEnabled && !TitleFormatter.Anonymize)
+            {
+                e.Handled = true;
+                if (e.IsRepeat) return;
+                _previewPaused = !_previewPaused;
+                UpdateWindowPreview();
+            }
             else if ((key == Key.F1 && panelFunctionKey) || (key == Key.Escape && (HelpPopup.IsOpen || _suppressEscapeRelease)))
             {
                 e.Handled = true;

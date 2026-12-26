@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Switcheroo;
@@ -49,8 +50,15 @@ internal static class WindowPreviewProbe
             }
             Window Preview() => (Window)type.GetField("_preview", Hidden).GetValue(panel);
             IntPtr Thumbnail(Window window) => (IntPtr)window.GetType().GetField("_thumbnail", Hidden).GetValue(window);
+            void TogglePreview()
+            {
+                var key = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(panel), 0, Key.F7)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                panel.RaiseEvent(key);
+            }
 
             Select(a);
+            TogglePreview();
             Require(type.GetField("_previewTarget", Hidden).GetValue(panel) == null, "Opt-out prevents scheduling.");
             settings["WindowPreviewEnabled"] = true;
             settings["WindowPreviewWidth"] = 240;
@@ -64,8 +72,19 @@ internal static class WindowPreviewProbe
                 !preview.ShowInTaskbar && preview.Width <= 240 && Thumbnail(preview) != IntPtr.Zero,
                 "A non-activating DWM preview respects the configured width.");
             Require(Labels(preview).Contains(second.Title), "The settled fixture is previewed.");
+            TogglePreview();
+            Require(Preview() == null && !preview.IsVisible && Thumbnail(preview) == IntPtr.Zero &&
+                (bool)settings["WindowPreviewEnabled"], "F7 releases only the current session preview.");
+            Select(a);
+            Pump();
+            Require(Preview() == null, "F7 stays paused when selecting a different row.");
+            TogglePreview();
+            Pump();
+            preview = Preview();
+            Require(preview?.IsVisible == true && Labels(preview).Contains(first.Title), "F7 resumes the new selection.");
             TitleFormatter.Anonymize = true;
             type.GetMethod("UpdateWindowPreview", Hidden).Invoke(panel, null);
+            TogglePreview();
             Require(Preview() == null && !preview.IsVisible && Thumbnail(preview) == IntPtr.Zero,
                 "Anonymizing immediately releases a visible preview.");
             TitleFormatter.Anonymize = false;
@@ -132,6 +151,15 @@ internal static class WindowPreviewProbe
             panel.Hide();
             Pump();
             Require(Preview() == null && !timer.IsEnabled, "Hiding the panel cancels pending previews.");
+            panel.Show();
+            Select(a);
+            TogglePreview();
+            Require(!timer.IsEnabled && Preview() == null, "F7 cancels the pending preview.");
+            panel.Hide();
+            panel.Show();
+            Pump();
+            Require(Preview()?.IsVisible == true && (bool)settings["WindowPreviewEnabled"],
+                "Reopening the panel restores the configured preview preference.");
             return 0;
         }
         finally

@@ -264,6 +264,7 @@
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.SearchAndActionsHelp}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.EditSearchHelp}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.RefreshAndPrivacyHelp}"/>
+                        <TextBlock Style="{StaticResource PaletteCaption}" TextWrapping="Wrap" Text="{DynamicResource Ui.PausePreviewHelp}"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.CloseAndDismissHelp}"/>
                         <TextBlock Margin="0,8,0,0" Text="{DynamicResource Ui.NarrowResults}" FontWeight="SemiBold"/>
                         <TextBlock Style="{StaticResource PaletteCaption}" Text="{DynamicResource Ui.SavedSearchHint}"/>

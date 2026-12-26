@@ -51,7 +51,7 @@ internal static class SearchUxProbe
                 help.UpdateLayout();
                 var hints = ((StackPanel)help.Child).Children.OfType<TextBlock>().Select(t => t.Text).ToArray();
                 Check(popup.IsOpen && hints.Any(s => s.Contains(theme == "Light" ? "adjacent column" : "相鄰欄位")) &&
-                    new[] { "Ctrl+L", "F4", "F5", "F8", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
+                    new[] { "Ctrl+L", "F4", "F5", "F7", "F8", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
                     $"help explains column navigation, editing and privacy in {theme}");
                 ProcessHighlightsProbe.SaveImage(help, Path.Combine(directory, $"help-{theme}.png"));
                 popup.IsOpen = false;
@@ -486,6 +486,8 @@ internal static class SearchUxProbe
             fixtures[3].Close();
             Call("JumpToRank", stale + 1);
             Check(panel.IsVisible && ranked.All(row => row.HWnd != handles[3]), "stale jump never activates a replacement");
+            // Drain any deactivation from the fixture manipulations before sending real keys.
+            ProbeProgram.ShowPanel(panel, activate: false);
             search.Text = "README.md";
             Check(Selected() == handles[0], "jump target is a fixture");
             var panelHandle = new WindowInteropHelper(panel).Handle;
@@ -617,6 +619,16 @@ internal static class SearchUxProbe
             else
                 Console.WriteLine("SKIP: active keyboard did not start IME composition");
             search.PreviewKeyDown -= TrackComposition;
+            string beforePreview = search.Text;
+            var beforeSelection = Selected();
+            ProbeProgram.Settings["WindowPreviewEnabled"] = true;
+            Press(Keys.F7);
+            Check((bool)Field("_previewPaused") && search.IsKeyboardFocused && search.Text == beforePreview &&
+                Selected() == beforeSelection, "F7 pauses previews without changing the active search");
+            Press(Keys.F7);
+            Check(!(bool)Field("_previewPaused"), "F7 resumes previews");
+            ProbeProgram.Settings["WindowPreviewEnabled"] = false;
+            Call("UpdateWindowPreview");
             search.Text = "README.md desktop:98765";
             search.CaretIndex = search.Text.Length;
             var helpPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("HelpPopup");

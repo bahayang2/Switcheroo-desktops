@@ -167,6 +167,7 @@ namespace Switcheroo
             ("JumpHint", "Ctrl+1–9 / Ctrl+0 · switch to result 1–10", "Ctrl+1–9 / Ctrl+0 · 切換至第 1–10 筆結果"),
             ("BringHereHelp", "Ctrl+Enter · bring window to this desktop", "Ctrl+Enter · 將視窗移到此桌面"),
             ("RefreshAndPrivacyHelp", "F4 · filters    F5 · refresh    F8 / Alt+P · hide titles", "F4 · 篩選    F5 · 重新整理    F8 / Alt+P · 隱藏標題"),
+            ("PausePreviewHelp", "F7 · pause or resume previews until closed", "F7 · 暫停或恢復預覽，僅限本次開啟"),
             ("EditSearchHelp", "Ctrl+L · select keywords     Ctrl+End · show all", "Ctrl+L · 選取關鍵字     Ctrl+End · 顯示全部"),
             ("SaveCurrentSearch", "Save current search…", "儲存目前搜尋…"),
             ("ManageSavedSearches", "Manage saved searches…", "管理已儲存的搜尋…"),
