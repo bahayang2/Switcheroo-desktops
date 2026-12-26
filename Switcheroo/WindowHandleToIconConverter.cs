@@ -39,6 +39,7 @@ namespace Switcheroo
 
         internal static void Forget(AppWindowViewModel row)
         {
+            row.AppWindow.ForgetExecutablePath(row.OriginalProcessId);
             var key = $"IconImage-{row.HWnd}-{row.OriginalProcessId}";
             MemoryCache.Default.Remove(key + "-shortCache");
             MemoryCache.Default.Remove(key + "-longCache");

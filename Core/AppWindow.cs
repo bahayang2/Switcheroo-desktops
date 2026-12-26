@@ -116,13 +116,18 @@ namespace Switcheroo.Core
             get { return new WindowIconFinder().Find(this, WindowIconSize.Small); }
         }
 
+        private string ExecutablePathKey(int pid) => $"ExecutablePath-{HWnd}-{pid}";
+
+        public void ForgetExecutablePath(int originalProcessId) =>
+            MemoryCache.Default.Remove(ExecutablePathKey(originalProcessId));
+
         public string ExecutablePath
         {
             get
             {
                 int pid = ProcessId;
                 if (pid == 0) return null;
-                var key = $"ExecutablePath-{HWnd}-{pid}";
+                var key = ExecutablePathKey(pid);
                 var executablePath = MemoryCache.Default.Get(key) as string;
                 if (executablePath == null)
                 {
