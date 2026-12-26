@@ -27,37 +27,60 @@ namespace Switcheroo.Core
     public class WindowFilterer
     {
         public IEnumerable<FilterResult<T>> Filter<T>(WindowFilterContext<T> context, string query) where T : IWindowText =>
-            Rank(context, Parse(context, query), deferTitle: false);
+            Rank(context, Parse(context, query));
 
         public IEnumerable<FilterResult<T>> FilterPage<T>(WindowFilterContext<T> context, string query, int limit, out int count)
             where T : IWindowText
         {
             var parsed = Parse(context, query);
-            // A dotted query can use different terms per row, so keep those highlights inline.
-            bool deferTitle = parsed.Literal == null && limit != int.MaxValue &&
-                (context.Windows is not ICollection<T> rows || rows.Count > limit);
-            var ranked = Rank(context, parsed, deferTitle).ToList();
-            count = ranked.Count;
-            var page = ranked.Take(limit);
-            if (deferTitle)
+            if (limit <= 0)
             {
-                // Use the text captured during ranking. A native window can change title between reads.
-                foreach (var result in page)
-                {
-                    var title = new Field(result.Title.Text, true);
-                    foreach (var term in parsed.Terms)
-                        if (!term.Exclude) title.Find(term);
-                    result.Title = title.Snapshot();
-                }
+                count = context.Windows.Count(window => Match(window, parsed, ranked: false).Matched);
+                return Array.Empty<FilterResult<T>>();
+            }
+
+            // A dotted query can use different terms per row, so keep those highlights inline.
+            if (parsed.Literal != null || limit == int.MaxValue ||
+                (context.Windows is ICollection<T> rows && rows.Count <= limit))
+            {
+                var ranked = Rank(context, parsed).ToList();
+                count = ranked.Count;
+                return count <= limit ? ranked : ranked.Take(limit);
+            }
+
+            // Keep the worst visible hit at the root. Later ties lose, as in the stable full sort.
+            var best = new PriorityQueue<FilterResult<T>, (int Score, int Recency, int Order)>();
+            count = 0;
+            foreach (var window in context.Windows)
+            {
+                var hit = Match(window, parsed, ranked: true, deferTitle: true);
+                if (!hit.Matched) continue;
+                int recency = context.RecentIndex?.Invoke(window) ?? 0;
+                // Complement reverses the entire Int32 range, including MinValue.
+                var priority = (hit.Score, ~recency, -count);
+                count++;
+                if (best.Count < limit) best.Enqueue(hit.Result, priority);
+                else best.EnqueueDequeue(hit.Result, priority);
+            }
+            var page = new FilterResult<T>[best.Count];
+            for (int i = page.Length - 1; i >= 0; i--)
+            {
+                var result = best.Dequeue();
+                page[i] = result;
+                // Highlight the captured text, not a second read of a changing native title.
+                var title = new Field(result.Title.Text, true);
+                foreach (var term in parsed.Terms)
+                    if (!term.Exclude) title.Find(term);
+                result.Title = title.Snapshot();
             }
             return page;
         }
 
         private static IEnumerable<FilterResult<T>> Rank<T>(WindowFilterContext<T> context,
-            (Term[] Literal, Term[] Terms, ProcessScope? Process) parsed, bool deferTitle)
+            (Term[] Literal, Term[] Terms, ProcessScope? Process) parsed)
             where T : IWindowText
         {
-            return context.Windows.Select(window => Match(window, parsed, ranked: true, deferTitle))
+            return context.Windows.Select(window => Match(window, parsed, ranked: true))
                 .Where(match => match.Matched)
                 .OrderByDescending(match => match.Score)
                 .ThenBy(match => context.RecentIndex?.Invoke(match.Result.AppWindow) ?? 0)

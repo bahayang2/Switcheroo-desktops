@@ -532,7 +532,9 @@ internal static class SearchUxProbe
                 Ctrl(Keys.S, manage);
                 panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Check(opened == (edit != null) && panel.IsVisible && search.IsKeyboardFocused && search.Text == text,
-                    $"Ctrl+{(manage ? "Shift+" : "")}S opened={opened}, expected={edit != null}, search retained focus and text");
+                    $"Ctrl+{(manage ? "Shift+" : "")}S opened={opened}, expected={edit != null}, " +
+                    $"visible={panel.IsVisible}, focused={search.IsKeyboardFocused}, sameText={search.Text == text}, " +
+                    $"panelForeground={SystemWindow.ForegroundWindow.HWnd == panelHandle}");
             }
             search.Text = " ";
             SaveChord();
