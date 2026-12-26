@@ -12,6 +12,7 @@ namespace Switcheroo
         private readonly List<SavedSearch> _items;
         private readonly List<VirtualDesktop> _desktops;
         private bool _confirmDelete;
+        private string _resolvedQuery;
 
         internal SavedSearchWindow(List<SavedSearch> items, SavedSearch selected, string current, List<VirtualDesktop> desktops)
         {
@@ -19,8 +20,8 @@ namespace Switcheroo
             _items = items;
             _desktops = desktops;
             Title = UiStrings.Get(selected == null ? "Save current search…" : "Manage saved searches…");
-            SearchName.TextChanged += ResetDelete;
-            Query.TextChanged += ResetDelete;
+            SearchName.TextChanged += UpdateEditState;
+            Query.TextChanged += UpdateEditState;
             if (selected == null)
             {
                 Entries.Visibility = Delete.Visibility = Visibility.Collapsed;
@@ -34,21 +35,39 @@ namespace Switcheroo
             Loaded += (_, _) => { SearchName.Focus(); SearchName.SelectAll(); };
         }
 
-        private void ResetDelete(object sender, TextChangedEventArgs e)
+        private void UpdateEditState(object sender, TextChangedEventArgs e)
         {
             _confirmDelete = false;
             Status.Text = "";
+            if (Entries.SelectedItem is not SavedSearch item) return;
+            bool edited = SearchName.Text != item.Name || Query.Text != (_resolvedQuery ?? item.Query);
+            Entries.IsEnabled = Delete.IsEnabled = !edited;
+            Revert.Visibility = edited ? Visibility.Visible : Visibility.Collapsed;
+            if (edited)
+                Status.Text = UiStrings.Get("Save or revert changes before switching searches.");
+            else if (_resolvedQuery == null)
+                Status.Text = UiStrings.Get("Desktop unavailable. Edit the desktop filter.");
         }
 
         private void EntryChanged(object sender, SelectionChangedEventArgs e)
         {
             if (Entries.SelectedItem is not SavedSearch item)
                 return;
+            _resolvedQuery = item.Resolve(_desktops);
+            RestoreEntry(item);
+        }
+
+        private void RestoreEntry(SavedSearch item)
+        {
             SearchName.Text = item.Name;
-            var resolved = item.Resolve(_desktops);
-            Query.Text = resolved ?? item.Query;
-            if (resolved == null)
-                Status.Text = UiStrings.Get("Desktop unavailable. Edit the desktop filter.");
+            Query.Text = _resolvedQuery ?? item.Query;
+        }
+
+        private void Revert_Click(object sender, RoutedEventArgs e)
+        {
+            RestoreEntry((SavedSearch)Entries.SelectedItem);
+            SearchName.Focus();
+            SearchName.SelectAll();
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)

@@ -21,6 +21,8 @@
                    AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource AccentBrush}"/>
         <DockPanel LastChildFill="False">
             <Button x:Name="Delete" Content="{DynamicResource Ui.DeleteSavedSearch}" Click="Delete_Click"/>
+            <Button x:Name="Revert" Margin="8,0,0,0" Visibility="Collapsed"
+                    Content="{DynamicResource Ui.RevertSavedSearch}" Click="Revert_Click"/>
             <Button x:Name="Save" DockPanel.Dock="Right" IsDefault="True" Style="{DynamicResource PrimaryActionButtonStyle}"
                     Content="{DynamicResource Ui.SaveChanges}" Click="Save_Click"/>
             <Button DockPanel.Dock="Right" Margin="0,0,8,0" IsCancel="True" Content="{DynamicResource Ui.Cancel}"/>

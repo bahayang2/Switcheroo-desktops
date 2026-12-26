@@ -176,6 +176,8 @@ namespace Switcheroo
             ("SavedSearchName", "Search name", "搜尋名稱"),
             ("SavedSearchQuery", "Search query", "搜尋條件"),
             ("DeleteSavedSearch", "Delete", "刪除"),
+            ("RevertSavedSearch", "Revert", "還原"),
+            ("SavedSearchPending", "Save or revert changes before switching searches.", "請先儲存或還原變更，再切換搜尋。"),
             ("SavedSearchInvalid", "Enter a unique name and a search query.", "請輸入不重複的名稱與搜尋條件。"),
             ("SavedSearchMissingDesktop", "Desktop unavailable. Edit the desktop filter.", "桌面不存在，請修改桌面篩選條件。"),
             ("SavedSearchConfirmDelete", "Click Delete again to remove this search.", "再次按下「刪除」即可移除此搜尋。"),

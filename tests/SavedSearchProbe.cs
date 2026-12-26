@@ -167,6 +167,40 @@ internal static class SavedSearchProbe
             });
             settings.Reload();
             Check((string)settings["SavedSearches"] == "[]", "Delete did not persist");
+            const string pair = "[{\"Name\":\"First\",\"Query\":\"one\",\"DesktopIds\":[]}," +
+                "{\"Name\":\"Second\",\"Query\":\"two\",\"DesktopIds\":[]}]";
+            settings["SavedSearches"] = pair;
+            Menu();
+            Dialog(2, dialog =>
+            {
+                var entries = (ComboBox)dialog.FindName("Entries");
+                var name = (TextBox)dialog.FindName("SearchName");
+                var text = (TextBox)dialog.FindName("Query");
+                var delete = (Button)dialog.FindName("Delete");
+                Click(delete);
+                name.Text = "Edited";
+                text.Text = "draft";
+                if (entries.IsEnabled) entries.SelectedIndex = 1;
+                Check(name.Text == "Edited" && text.Text == "draft" && entries.SelectedIndex == 0,
+                    $"Switching entries lost the draft: {name.Text}, {text.Text}");
+                Check(!delete.IsEnabled, "Delete is still available with unsaved changes");
+                Idle();
+                Capture(dialog, "saved-searches-draft");
+                Click((Button)dialog.FindName("Revert"));
+                Check(name.Text == "First" && text.Text == "one" && entries.IsEnabled && delete.IsEnabled,
+                    "Revert did not restore the entry");
+                Click(delete);
+                Check(dialog.IsVisible, "Revert retained a previous delete confirmation");
+                entries.SelectedIndex = 1;
+                Check(name.Text == "Second" && text.Text == "two", "Revert did not restore switching");
+                text.Text = "two!";
+                Check(!entries.IsEnabled, "A query-only edit did not protect the draft");
+                text.Text = "two";
+                Check(entries.IsEnabled, "Typing the original value kept the selector disabled");
+                name.Text = "Unsaved";
+                Check(!entries.IsEnabled, "A name-only edit did not protect the draft");
+            });
+            Check((string)settings["SavedSearches"] == pair, "Closing the draft modified saved data");
             settings["SavedSearches"] = "[{\"Name\":\"Old\",\"Query\":\"\\\"notes desktop:1\",\"DesktopIds\":[\"" +
                 Guid.NewGuid() + "\"]}]";
             Type("@Old");
