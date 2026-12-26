@@ -40,13 +40,13 @@ namespace Switcheroo
             PresentChoices(options, true);
         }
 
-        private void SaveCurrentSearch()
+        private void OpenSavedSearchEditor(bool manage)
         {
             var items = SavedSearch.Read();
-            if (items.Count == SavedSearch.Limit) return;
+            if (manage ? items.Count == 0 : items.Count >= SavedSearch.Limit) return;
             FilterPopup.IsOpen = false;
             ShowJumpHints(false);
-            EditSavedSearch(items, null);
+            EditSavedSearch(items, manage ? items[0] : null);
         }
 
         private void AddSavedSearches(List<FilterChoice> options, string prefix)

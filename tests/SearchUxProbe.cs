@@ -511,13 +511,13 @@ internal static class SearchUxProbe
                 finally { if (reverse) shift.Release(); }
                 panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
             }
-            void Ctrl(Keys key)
+            void Ctrl(Keys key, bool withShift = false)
             {
                 control.Press();
-                try { Press(key); }
+                try { Press(key, withShift); }
                 finally { control.Release(); }
             }
-            void SaveChord(Action<SavedSearchWindow> edit = null)
+            void SaveChord(Action<SavedSearchWindow> edit = null, bool manage = false)
             {
                 bool opened = false;
                 var text = search.Text;
@@ -528,21 +528,25 @@ internal static class SearchUxProbe
                     opened = true;
                     try
                     {
-                        Check(((TextBox)dialog.FindName("Query")).Text == text, "Ctrl+S keeps the current query");
+                        Check(((ComboBox)dialog.FindName("Entries")).IsVisible == manage, "correct saved search editor mode");
+                        if (!manage)
+                            Check(((TextBox)dialog.FindName("Query")).Text == text, "Ctrl+S keeps the current query");
                         edit?.Invoke(dialog);
                     }
                     finally { if (dialog.IsVisible) dialog.Close(); }
                 }));
-                Ctrl(Keys.S);
+                Ctrl(Keys.S, manage);
                 panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Check(opened == (edit != null) && panel.IsVisible && search.IsKeyboardFocused && search.Text == text,
-                    $"Ctrl+S opened={opened}, expected={edit != null}, search retained focus and text");
+                    $"Ctrl+{(manage ? "Shift+" : "")}S opened={opened}, expected={edit != null}, search retained focus and text");
             }
             search.Text = " ";
             SaveChord();
+            SaveChord(manage: true);
             search.Text = "README.md";
             SaveChord(dialog =>
             {
+                ProcessHighlightsProbe.SaveImage(dialog, Path.Combine(directory, "quick-save.png"));
                 ((TextBox)dialog.FindName("SearchName")).Text = "Readme";
                 ((Button)dialog.FindName("Save")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(!dialog.IsVisible, "Ctrl+S saves a new search");
@@ -550,6 +554,14 @@ internal static class SearchUxProbe
             ProbeProgram.Settings.Reload();
             var saved = (string)ProbeProgram.Settings["SavedSearches"];
             Check(saved.Contains("Readme"), "Ctrl+S persists a named search");
+            search.Clear();
+            SaveChord(dialog =>
+            {
+                Check(((TextBox)dialog.FindName("SearchName")).Text == "Readme" &&
+                    ((TextBox)dialog.FindName("Query")).Text == "README.md", "Ctrl+Shift+S loads the saved search");
+                ProcessHighlightsProbe.SaveImage(dialog, Path.Combine(directory, "quick-manage.png"));
+            }, manage: true);
+            search.Text = "README.md";
             SaveChord(dialog =>
             {
                 ((TextBox)dialog.FindName("SearchName")).Text = "readme";
@@ -565,6 +577,7 @@ internal static class SearchUxProbe
             Press(Keys.F8);
             Check(TitleFormatter.Anonymize, "privacy enabled before save shortcut");
             SaveChord();
+            SaveChord(manage: true);
             Press(Keys.F8);
             var alt = new KeyboardKey(Keys.LMenu);
             var privacy = new KeyboardKey(Keys.P);
