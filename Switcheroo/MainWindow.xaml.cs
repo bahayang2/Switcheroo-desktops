@@ -322,6 +322,12 @@ namespace Switcheroo
                 e.Handled = true;
                 if (!e.IsRepeat) ToggleSelectedAppGroup();
             }
+            else if (key == Key.S && modifiers == ModifierKeys.Control && !IsSearchCommandBlocked &&
+                HasSearchQuery && !TitleFormatter.Anonymize)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) SaveCurrentSearch();
+            }
             else if (key == Key.L && modifiers == ModifierKeys.Control && !IsSearchCommandBlocked)
             {
                 e.Handled = true;

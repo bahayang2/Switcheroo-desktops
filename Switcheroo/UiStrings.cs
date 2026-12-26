@@ -170,7 +170,7 @@ namespace Switcheroo
             ("EditSearchHelp", "Ctrl+L · select keywords     Ctrl+End · show all", "Ctrl+L · 選取關鍵字     Ctrl+End · 顯示全部"),
             ("SaveCurrentSearch", "Save current search…", "儲存目前搜尋…"),
             ("ManageSavedSearches", "Manage saved searches…", "管理已儲存的搜尋…"),
-            ("SavedSearchHint", "Type @ to pick a saved search.", "輸入 @ 選取已儲存的搜尋。"),
+            ("SavedSearchHint", "Ctrl+S · save search    @ · saved searches", "Ctrl+S · 儲存搜尋    @ · 選取已儲存的搜尋"),
             ("TermSearchHint", "Any word order · \"exact phrase\" · -exclude", "不限詞序 · \"完整詞組\" · -排除"),
             ("SavedSearchName", "Search name", "搜尋名稱"),
             ("SavedSearchQuery", "Search query", "搜尋條件"),

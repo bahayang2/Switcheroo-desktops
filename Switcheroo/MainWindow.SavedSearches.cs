@@ -40,15 +40,24 @@ namespace Switcheroo
             PresentChoices(options, true);
         }
 
+        private void SaveCurrentSearch()
+        {
+            var items = SavedSearch.Read();
+            if (items.Count == SavedSearch.Limit) return;
+            FilterPopup.IsOpen = false;
+            ShowJumpHints(false);
+            EditSavedSearch(items, null);
+        }
+
         private void AddSavedSearches(List<FilterChoice> options, string prefix)
         {
             var items = SavedSearch.Read();
             if (prefix == null)
             {
                 if (HasSearchQuery && items.Count < SavedSearch.Limit)
-                    options.Add(new(null, UiStrings.Get("Save current search…"), Command: () => Edit(null)));
+                    options.Add(new(null, UiStrings.Get("Save current search…"), Command: () => EditSavedSearch(items, null)));
                 if (items.Count > 0)
-                    options.Add(new(null, UiStrings.Get("Manage saved searches…"), Command: () => Edit(items[0])));
+                    options.Add(new(null, UiStrings.Get("Manage saved searches…"), Command: () => EditSavedSearch(items, items[0])));
             }
             foreach (var item in items)
             {
@@ -61,7 +70,7 @@ namespace Switcheroo
                 var query = item.Resolve(_desktopColumns.Select(c => c.Desktop).ToList());
                 if (query == null)
                 {
-                    Edit(item);
+                    EditSavedSearch(items, item);
                     return;
                 }
                 FocusSearch();
@@ -70,18 +79,18 @@ namespace Switcheroo
                 tb.CaretIndex = query.Length;
                 FilterPopup.IsOpen = false;
             }
+        }
 
-            void Edit(SavedSearch item)
+        private void EditSavedSearch(List<SavedSearch> items, SavedSearch item)
+        {
+            var dialog = new SavedSearchWindow(items, item, tb.Text, _desktopColumns.Select(c => c.Desktop).ToList())
             {
-                var dialog = new SavedSearchWindow(items, item, tb.Text, _desktopColumns.Select(c => c.Desktop).ToList())
-                {
-                    Owner = this
-                };
-                _editingSavedSearch = true;
-                try { dialog.ShowDialog(); }
-                finally { _editingSavedSearch = false; }
-                FocusSearch();
-            }
+                Owner = this
+            };
+            _editingSavedSearch = true;
+            try { dialog.ShowDialog(); }
+            finally { _editingSavedSearch = false; }
+            FocusSearch();
         }
     }
 }

@@ -517,6 +517,55 @@ internal static class SearchUxProbe
                 try { Press(key); }
                 finally { control.Release(); }
             }
+            void SaveChord(Action<SavedSearchWindow> edit = null)
+            {
+                bool opened = false;
+                var text = search.Text;
+                panel.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+                {
+                    var dialog = app.Windows.OfType<SavedSearchWindow>().SingleOrDefault();
+                    if (dialog == null) return;
+                    opened = true;
+                    try
+                    {
+                        Check(((TextBox)dialog.FindName("Query")).Text == text, "Ctrl+S keeps the current query");
+                        edit?.Invoke(dialog);
+                    }
+                    finally { if (dialog.IsVisible) dialog.Close(); }
+                }));
+                Ctrl(Keys.S);
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Check(opened == (edit != null) && panel.IsVisible && search.IsKeyboardFocused && search.Text == text,
+                    $"Ctrl+S opened={opened}, expected={edit != null}, search retained focus and text");
+            }
+            search.Text = " ";
+            SaveChord();
+            search.Text = "README.md";
+            SaveChord(dialog =>
+            {
+                ((TextBox)dialog.FindName("SearchName")).Text = "Readme";
+                ((Button)dialog.FindName("Save")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(!dialog.IsVisible, "Ctrl+S saves a new search");
+            });
+            ProbeProgram.Settings.Reload();
+            var saved = (string)ProbeProgram.Settings["SavedSearches"];
+            Check(saved.Contains("Readme"), "Ctrl+S persists a named search");
+            SaveChord(dialog =>
+            {
+                ((TextBox)dialog.FindName("SearchName")).Text = "readme";
+                ((Button)dialog.FindName("Save")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(dialog.IsVisible && ((TextBlock)dialog.FindName("Status")).Text.Length > 0,
+                    "Ctrl+S rejects duplicate names");
+            });
+            Check((string)ProbeProgram.Settings["SavedSearches"] == saved, "cancel preserves saved searches");
+            ProbeProgram.Settings["SavedSearches"] = "[" + string.Join(",", Enumerable.Range(1, 64)
+                .Select(n => $"{{\"Name\":\"{n}\",\"Query\":\"test\",\"DesktopIds\":[]}}")) + "]";
+            SaveChord();
+            ProbeProgram.Settings["SavedSearches"] = saved;
+            Press(Keys.F8);
+            Check(TitleFormatter.Anonymize, "privacy enabled before save shortcut");
+            SaveChord();
+            Press(Keys.F8);
             var alt = new KeyboardKey(Keys.LMenu);
             var privacy = new KeyboardKey(Keys.P);
             var privacyToggle = (ToggleButton)panel.FindName("QuickPrivacy");
