@@ -144,6 +144,39 @@ internal static class ProcessHighlightsProbe
             settings.Reload();
             Require(new HighlightService().FindMatch("orbit") is { ColorHex: "#00000000", Marker: "⭐" },
                 "Explicitly choosing None removes the custom color without clearing the marker.");
+            var active = service.FindMatch("orbit");
+            name.Text = "In progress";
+            var replacement = new HighlightRule
+            {
+                Id = active.Id, Argument = "orbit", Name = "Orbit review", MatchType = MatchType.ProcessName,
+                ColorHex = "#FFFF0000", Marker = "⭐"
+            };
+            Require(service.ReplaceRule(active, replacement), "The external color change failed.");
+            Click(save);
+            var status = (TextBlock)editor.FindName("RuleStatus");
+            Require(status.Text.Contains("Nothing saved") && list.SelectedIndex == -1, "The editor did not announce the conflict.");
+            Capture(editor, "editor-conflict");
+            Click(save);
+            settings.Reload();
+            var afterChange = new HighlightService().Rules.Where(rule => rule.Id == active.Id).ToList();
+            Require(afterChange.Count == 1 && afterChange[0].ColorHex == "#FFFF0000" &&
+                afterChange[0].Name == "Orbit review" && name.Text == "In progress",
+                $"Saving a stale draft duplicated or overwrote the rule: {afterChange.Count} copies.");
+            editor.SelectRule(replacement);
+            Require(name.Text == replacement.Name && Equals(colors.SelectedValue, replacement.ColorHex),
+                "Reselecting did not show the external change.");
+            name.Text = "Pending";
+            Require(service.RemoveRule(replacement), "The external removal failed.");
+            Click(save);
+            settings.Reload();
+            Require(new HighlightService().FindMatch("orbit") == null && name.Text == "Pending",
+                "Saving a stale draft brought back a removed rule or discarded the edit.");
+            Click((Button)editor.FindName("BtnAdd"));
+            process.Text = "comet";
+            Click(save);
+            settings.Reload();
+            Require(new HighlightService().FindMatch("comet")?.Name == "comet", "A new rule could not be saved.");
+            Console.WriteLine("PASS: stale edits do not duplicate, overwrite or restore externally changed rules");
             editor.Close();
             Console.WriteLine("PASS: custom colors are shown and survive edits; explicitly choosing None still clears the color");
             return 0;

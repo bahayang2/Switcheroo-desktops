@@ -110,6 +110,7 @@ namespace Switcheroo
             ["Rule moved up."] = "已上移規則。",
             ["Rule moved down."] = "已下移規則。",
             ["Rule saved."] = "已儲存規則。",
+            ["Rule changed or removed. Nothing saved. Select a rule to reload it."] = "規則已變更或移除，本次未儲存。請重新選取規則以載入最新內容。",
             ["Enter the executable's process name (without .exe)."] = "請輸入執行檔的程序名稱（不含 .exe）。",
             ["A highlight rule already exists for this process. Select it to make changes."] = "此程序已有醒目提示規則。請選取該規則進行修改。",
             ["None"] = "無",

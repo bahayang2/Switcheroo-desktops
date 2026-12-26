@@ -17,6 +17,7 @@ namespace Switcheroo.Highlighting
         private const string ImmediateActionsHint = "Removing or reordering rules takes effect immediately.";
         private readonly HighlightService _service;
         private HighlightRule _currentRule;
+        private bool _creatingRule;
         private ConfiguredColor _loadedColorChoice;
         private string _ruleStatus = ImmediateActionsHint;
 
@@ -122,7 +123,7 @@ namespace Switcheroo.Highlighting
                 Argument = processName,
                 MatchType = MatchType.ProcessName,
                 ColorHex = HighlightPalette.Colors[0].Hex
-            });
+            }, creating: true);
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -162,9 +163,10 @@ namespace Switcheroo.Highlighting
             BtnDown.IsEnabled = index >= 0 && index < _service.Rules.Count - 1;
         }
 
-        private void ShowRule(HighlightRule rule)
+        private void ShowRule(HighlightRule rule, bool creating = false)
         {
             _currentRule = rule;
+            _creatingRule = creating;
             EditorPanel.IsEnabled = rule != null;
             EditorPanel.Visibility = rule != null ? Visibility.Visible : Visibility.Collapsed;
             EmptyEditor.Visibility = rule == null ? Visibility.Visible : Visibility.Collapsed;
@@ -254,10 +256,7 @@ namespace Switcheroo.Highlighting
             else _service.MoveRuleDown(rule);
 
             if (_service.Rules.IndexOf(rule) == oldIndex) return;
-            // Rebinding reselects the same rule; don't reload its saved values over the draft.
-            RulesList.SelectionChanged -= RulesList_SelectionChanged;
-            try { RefreshList(); }
-            finally { RulesList.SelectionChanged += RulesList_SelectionChanged; }
+            RefreshListKeepingDraft();
             if (hadFocus)
             {
                 if (action.IsEnabled) action.Focus();
@@ -266,9 +265,22 @@ namespace Switcheroo.Highlighting
             AnnounceRuleChange(up ? "Rule moved up." : "Rule moved down.");
         }
 
+        private void RefreshListKeepingDraft()
+        {
+            RulesList.SelectionChanged -= RulesList_SelectionChanged;
+            try { RefreshList(); }
+            finally { RulesList.SelectionChanged += RulesList_SelectionChanged; }
+        }
+
         private void BtnSave_Click(object sender, RoutedEventArgs e)
         {
             if (_currentRule == null) return;
+            if (!_creatingRule && !_service.Rules.Contains(_currentRule))
+            {
+                RefreshListKeepingDraft();
+                AnnounceRuleChange("Rule changed or removed. Nothing saved. Select a rule to reload it.");
+                return;
+            }
 
             var processName = TxtPattern.Text.Trim();
             if (processName.Length == 0)
@@ -280,7 +292,7 @@ namespace Switcheroo.Highlighting
             }
 
             var existing = _service.FindMatch(processName);
-            if (existing != null && existing != _currentRule && !HighlightMatcher.IsMatch(_currentRule, processName))
+            if (existing != null && existing != _currentRule && (_creatingRule || !HighlightMatcher.IsMatch(_currentRule, processName)))
             {
                 MessageBox.Show(this, UiStrings.Get("A highlight rule already exists for this process. Select it to make changes."), Title,
                     MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -299,9 +311,9 @@ namespace Switcheroo.Highlighting
                     ? selectedColor.Hex
                     : _currentRule.ColorHex
             };
-            bool saved = _service.Rules.Contains(_currentRule)
-                ? _service.ReplaceRule(_currentRule, edited)
-                : _service.AddRule(edited);
+            bool saved = _creatingRule
+                ? _service.AddRule(edited)
+                : _service.ReplaceRule(_currentRule, edited);
             if (!saved) return;
             RefreshList();
             SelectRule(edited);
