@@ -254,7 +254,10 @@ namespace Switcheroo.Highlighting
             else _service.MoveRuleDown(rule);
 
             if (_service.Rules.IndexOf(rule) == oldIndex) return;
-            RefreshList();
+            // Rebinding reselects the same rule; don't reload its saved values over the draft.
+            RulesList.SelectionChanged -= RulesList_SelectionChanged;
+            try { RefreshList(); }
+            finally { RulesList.SelectionChanged += RulesList_SelectionChanged; }
             if (hadFocus)
             {
                 if (action.IsEnabled) action.Focus();

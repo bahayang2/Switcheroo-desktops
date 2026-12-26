@@ -104,6 +104,25 @@ internal static class ProcessHighlightsProbe
                 "A valid color outside the palette is shown as Custom, not as None.");
             name.Text = "Orbit review";
             Click(ButtonNamed(palette, "Star"));
+            process.Text = "orbit-preview";
+            var originalColor = colors.SelectedItem;
+            colors.SelectedValue = "#00000000";
+            var marker = (TextBox)editor.FindName("TxtMarker");
+            var list = (ListBox)editor.FindName("RulesList");
+            var orbit = service.FindMatch("orbit");
+            foreach (var (button, index) in new[] { ("BtnUp", 2), ("BtnDown", 3) })
+            {
+                Click((Button)editor.FindName(button));
+                settings.Reload();
+                Require(new HighlightService().Rules[index] is { Argument: "orbit", Name: "Orbit", Marker: "🚩", ColorHex: CustomColor },
+                    "Reordering should persist only the new position, not the draft.");
+                Require(list.SelectedItem == orbit && list.SelectedIndex == index && name.Text == "Orbit review" &&
+                    process.Text == "orbit-preview" && marker.Text == "⭐" && Equals(colors.SelectedValue, "#00000000"),
+                    $"{button} lost draft: {name.Text}, {process.Text}, {marker.Text}, {colors.SelectedValue}");
+            }
+            Console.WriteLine("PASS: moving rules persists order without discarding or committing editor changes");
+            process.Text = "orbit";
+            colors.SelectedItem = originalColor;
             Click(save);
             editor.SelectRule(service.FindMatch("relay"));
             Require(colors.SelectedValue is string color && color == TranslucentRed,
