@@ -85,6 +85,7 @@ internal static class PanelRegressionProbe
             Check("title suffixes require a strict majority and preserve distinct names", TitleSuffixes);
             Check("row notifications preserve property names and order", RowNotifications);
             Check("Alt+Tab respects tool, no-activate and explicit app flags", WindowFlags);
+            Check("blank input preserves the unfiltered list even with a result limit", BlankSearch);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
             Check("process name, icon and executable caches ignore a former window owner", IconOwner);
@@ -483,6 +484,40 @@ internal static class PanelRegressionProbe
                     (IntPtr)Invoke("GetSelectedWindowHandle") != rows[2].HWnd)
                     throw new InvalidOperationException("The source column reclaimed focus.");
                 Dismiss();
+            }
+
+            void BlankSearch()
+            {
+                var enabled = settings["MaximumResultCountEnabled"];
+                var limit = settings["MaximumResultCount"];
+                var more = (Button)panel.FindName("ShowRemainingButton");
+                var rank = (TextBlock)panel.FindName("SearchRank");
+                void CheckBlank(string text)
+                {
+                    int visible = Rows().Count(row => fixtures.Contains(row.HWnd));
+                    if (search.Text != text || visible != fixtures.Length || more.IsVisible || rank.IsVisible)
+                        throw new InvalidOperationException($"Blank input: fixtures={visible}/{fixtures.Length}, more={more.IsVisible}, rank={rank.IsVisible}");
+                }
+                try
+                {
+                    settings["MaximumResultCountEnabled"] = true;
+                    settings["MaximumResultCount"] = 2;
+                    search.Text = " ";
+                    CheckBlank(" ");
+                    search.Text = $" \"{token}\" ";
+                    if (Rows().Count() != 2 || !more.IsVisible || !rank.IsVisible)
+                        throw new InvalidOperationException("A quoted search lost pagination.");
+                    search.Text = " \u3000";
+                    CheckBlank(" \u3000");
+                    ProbeProgram.LoadPanel(panel);
+                    CheckBlank(" \u3000");
+                }
+                finally
+                {
+                    settings["MaximumResultCountEnabled"] = enabled;
+                    settings["MaximumResultCount"] = limit;
+                    search.Clear();
+                }
             }
 
             void RepeatTab()

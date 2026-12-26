@@ -109,6 +109,8 @@ internal static class WindowActionsProbe
                 "expanding reveals group members in recency order");
             ToggleGroup(row);
             Require(FixtureRows().Count() == 1, "collapse restores one representative");
+            search.Text = "  ";
+            Require(FixtureRows().Single().AppGroupLabel == "▸ 2", "blank input leaves the group collapsed");
 
             search.Text = $"app:{key} Zephyr";
             Require(FixtureRows().Select(item => item.HWnd).SequenceEqual(new[] { a }), "app and title filters reveal a collapsed member");

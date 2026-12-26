@@ -976,7 +976,7 @@ namespace Switcheroo
             long tLayout = sw.ElapsedMilliseconds;
 
             // Restore searching state
-            bool isSearching = isReload && !string.IsNullOrEmpty(tb.Text) && tb.IsEnabled;
+            bool isSearching = isReload && HasSearchQuery;
 
             if (isSearching)
             {
@@ -986,9 +986,12 @@ namespace Switcheroo
             }
             else
             {
-                tb.TextChanged -= TextChanged;
-                tb.Clear();
-                tb.TextChanged += TextChanged;
+                if (!isReload || !tb.IsEnabled)
+                {
+                    tb.TextChanged -= TextChanged;
+                    tb.Clear();
+                    tb.TextChanged += TextChanged;
+                }
                 if (!isReload)
                     ResetSearchHistory();
                 _rankedMatches.Clear();
@@ -1792,13 +1795,12 @@ namespace Switcheroo
         {
             if (!tb.IsEnabled) return;
 
-            if (string.IsNullOrEmpty(tb.Text))
-            {
+            if (HasSearchQuery)
+                FilterList(tb.Text);
+            else if (_rankedQuery != null || tb.Text.Length == 0)
                 LoadData(InitialFocus.NextItem);
-                return;
-            }
-
-            FilterList(tb.Text);
+            else
+                UpdateSearchPresentation();
         }
 
         private void FilterList(string query)
