@@ -88,6 +88,7 @@ internal static class PanelRegressionProbe
             Check("blank input preserves the unfiltered list even with a result limit", BlankSearch);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
+            Check("highlight actions reject a replacement owner but accept the current window", HighlightOwner);
             Check("process name, icon and executable caches ignore a former window owner", IconOwner);
             Check("both shell icon sizes release their handles", ShellIconLifetime);
             Check("reloading retires icons and paths only for departed windows", RetireWindowCaches);
@@ -336,6 +337,27 @@ internal static class PanelRegressionProbe
                 if (preview.Convert(handle, null, null, null) != null || load.Convert(handle, null, null, null) != null ||
                     window.ExecutablePath != null)
                     throw new InvalidOperationException("A closed window still supplied cached identity data.");
+            }
+
+            void HighlightOwner()
+            {
+                var live = SearchFixtures().First();
+                var stale = new AppWindowViewModel(live.AppWindow);
+                typeof(AppWindowViewModel).GetField("<OriginalProcessId>k__BackingField", Hidden)
+                    .SetValue(stale, Environment.ProcessId + 1);
+                var before = settings["HighlightRules"];
+                var color = new Button { Tag = "Red", DataContext = stale };
+                Invoke("ContextMenu_Highlight_Change", color, new RoutedEventArgs());
+                if (!Equals(before, settings["HighlightRules"]))
+                    throw new InvalidOperationException("A stale swatch changed the replacement process rule.");
+                Invoke("ContextMenu_HighlightConfigure", new MenuItem { DataContext = stale }, new RoutedEventArgs());
+                if (Field("_highlightConfigWindow") != null || !panel.IsVisible || search.Text != token)
+                    throw new InvalidOperationException("A stale configure action left the search.");
+                color.DataContext = live;
+                Invoke("ContextMenu_Highlight_Change", color, new RoutedEventArgs());
+                if (Equals(before, settings["HighlightRules"]))
+                    throw new InvalidOperationException("The live window could not be highlighted.");
+                Invoke("ContextMenu_Highlight_Change", color, new RoutedEventArgs());
             }
 
             void ChangedOwner()

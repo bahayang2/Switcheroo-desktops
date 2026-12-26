@@ -221,7 +221,7 @@ internal static class WindowActionsProbe
                 Rows().All(item => item.HWnd != c) && FixtureRows().Length == 2,
                 $"stale menu recovery: visible={panel.IsVisible}, opacity={panel.Opacity}, query={search.Text == query}, " +
                 $"focus={search.IsKeyboardFocused}, stale={Rows().Any(item => item.HWnd == c)}, other={FixtureRows().Length}");
-            foreach (string action in new[] { "Ui.CopyWindowTitle", "Ui.OpenFileLocation", "Alt+N" })
+            foreach (string action in new[] { "Ui.CopyWindowTitle", "Ui.OpenFileLocation", "Ui.ConfigureHighlights", "Alt+N" })
             {
                 var temporary = Fixture(query + " transient");
                 var target = new WindowInteropHelper(temporary).Handle;
@@ -240,7 +240,15 @@ internal static class WindowActionsProbe
                     Rows().All(item => item.HWnd != target) && FixtureRows().Length == 2,
                     $"{action} removes a closed target and keeps the search ready");
             }
-            Console.WriteLine("PASS: copy title, open location and Alt+N recover from closed targets");
+            Console.WriteLine("PASS: copy title, open location, highlight configuration and Alt+N recover from closed targets");
+            string process = Rows().Single(row => row.HWnd == a).ProcessTitle;
+            Window Editor() => (Window)type.GetField("_highlightConfigWindow", Hidden).GetValue(panel);
+            RunFromMenu(a, () => { }, () => Editor()?.IsVisible == true, "Ui.ConfigureHighlights");
+            Require(!panel.IsVisible && !string.IsNullOrWhiteSpace(process) &&
+                ((TextBox)Editor().FindName("TxtPattern")).Text == process, "the highlight editor targets the live fixture");
+            Editor().Close();
+            ProbeProgram.ShowPanel(panel);
+            search.Text = query;
             RunFromMenu(a, () => { }, () => !panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a);
             Require(!panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a,
                 "a live row menu activates the requested fixture and dismisses the panel");

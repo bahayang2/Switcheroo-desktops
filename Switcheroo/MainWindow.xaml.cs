@@ -2717,13 +2717,23 @@ namespace Switcheroo
             }
         }
 
+        private bool TryGetHighlightProcess(AppWindowViewModel row, out string processName)
+        {
+            processName = null;
+            if (!CheckWindowTarget(row)) return false;
+            processName = row.ProcessTitle?.Trim();
+            return CheckWindowTarget(row);
+        }
+
         private void ContextMenu_HighlightConfigure(object sender, RoutedEventArgs e)
         {
+            if (sender is not FrameworkElement { DataContext: AppWindowViewModel window } ||
+                !TryGetHighlightProcess(window, out var processName))
+                return;
+
             EnsureHighlightConfigWindow();
-            if (sender is FrameworkElement { DataContext: AppWindowViewModel window } &&
-                !string.IsNullOrWhiteSpace(window.ProcessTitle))
+            if (!string.IsNullOrEmpty(processName))
             {
-                var processName = window.ProcessTitle.Trim();
                 var rule = _highlightService.FindMatch(processName);
                 if (rule != null)
                     _highlightConfigWindow.SelectRule(rule);
@@ -2744,7 +2754,8 @@ namespace Switcheroo
                 HighlightPalette.Find(button.Tag) is { } preset &&
                 (button.DataContext as AppWindowViewModel ?? _rowContextMenu?.DataContext as AppWindowViewModel) is { } window)
             {
-                _highlightService.ToggleProcessHighlight(window.ProcessTitle, preset);
+                if (TryGetHighlightProcess(window, out var processName))
+                    _highlightService.ToggleProcessHighlight(processName, preset);
                 if (_rowContextMenu != null)
                     _rowContextMenu.IsOpen = false;
             }
