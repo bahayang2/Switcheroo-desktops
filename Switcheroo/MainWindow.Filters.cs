@@ -82,9 +82,14 @@ namespace Switcheroo
             var previous = _tagQuery;
             _tagQuery = parsed;
             // A moving caret will refresh or dismiss the completion in SelectionChanged.
-            if (FilterPopup.IsOpen && (_completion is not Filter active || !tb.IsKeyboardFocused ||
-                tb.SelectionLength != 0 || tb.CaretIndex == active.Start + active.Token.Length))
-                FilterPopup.IsOpen = false;
+            if (FilterPopup.IsOpen)
+            {
+                bool moving = _completion is Filter active
+                    ? tb.CaretIndex != active.Start + active.Token.Length
+                    : query.StartsWith('@') && tb.CaretIndex == query.Length && previous?.Text.Length != query.Length;
+                if (!moving || !tb.IsKeyboardFocused || tb.SelectionLength != 0)
+                    FilterPopup.IsOpen = false;
+            }
             ClearSearchButton.Visibility = parsed.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             // Each click captures the token's position as well as its text.
             if (previous != null && previous.Filters.SequenceEqual(parsed.Filters))

@@ -9,13 +9,18 @@ namespace Switcheroo
     {
         private bool _editingSavedSearch;
         private bool _usedSavedSearch;
-        private (string Data, List<SavedSearch> Items) _savedSearches;
+        private (string Data, List<SavedSearch> Items, List<FilterChoice> Choices) _savedSearches;
 
         private List<SavedSearch> ReadSavedSearches()
         {
             var data = Settings.Default.SavedSearches;
             if (_savedSearches.Items == null || _savedSearches.Data != data)
-                _savedSearches = (data, SavedSearch.Parse(data));
+            {
+                var items = SavedSearch.Parse(data);
+                var choices = items.Select(item => new FilterChoice(null, "@" + item.Name,
+                    Command: () => ApplySavedSearch(items, item))).ToList();
+                _savedSearches = (data, items, choices);
+            }
             return _savedSearches.Items;
         }
 
@@ -48,6 +53,8 @@ namespace Switcheroo
             _completion = null;
             var options = new List<FilterChoice>();
             AddSavedSearches(options, tb.Text[1..].Trim());
+            if (FilterPopup.IsOpen && FilterChoices.ItemsSource is List<FilterChoice> current && current.SequenceEqual(options))
+                return;
             PresentChoices(options, true);
         }
 
@@ -70,26 +77,26 @@ namespace Switcheroo
                 if (items.Count > 0)
                     options.Add(new(null, UiStrings.Get("Manage saved searches…"), Command: () => EditSavedSearch(items, items[0])));
             }
-            foreach (var item in items)
+            for (int i = 0; i < items.Count; i++)
             {
-                if (prefix == null || item.Name.Contains(prefix, StringComparison.OrdinalIgnoreCase))
-                    options.Add(new(null, "@" + item.Name, Command: () => Apply(item)));
+                if (prefix == null || items[i].Name.Contains(prefix, StringComparison.OrdinalIgnoreCase))
+                    options.Add(_savedSearches.Choices[i]);
             }
+        }
 
-            void Apply(SavedSearch item)
+        private void ApplySavedSearch(List<SavedSearch> items, SavedSearch item)
+        {
+            var query = item.Resolve(_desktopColumns.Select(c => c.Desktop).ToList());
+            if (query == null)
             {
-                var query = item.Resolve(_desktopColumns.Select(c => c.Desktop).ToList());
-                if (query == null)
-                {
-                    EditSavedSearch(items, item);
-                    return;
-                }
-                FocusSearch();
-                tb.Text = query;
-                _usedSavedSearch = true;
-                tb.CaretIndex = query.Length;
-                FilterPopup.IsOpen = false;
+                EditSavedSearch(items, item);
+                return;
             }
+            FocusSearch();
+            tb.Text = query;
+            _usedSavedSearch = true;
+            tb.CaretIndex = query.Length;
+            FilterPopup.IsOpen = false;
         }
 
         private void EditSavedSearch(List<SavedSearch> items, SavedSearch item)

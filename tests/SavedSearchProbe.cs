@@ -170,6 +170,28 @@ internal static class SavedSearchProbe
             const string pair = "[{\"Name\":\"First\",\"Query\":\"one\",\"DesktopIds\":[]}," +
                 "{\"Name\":\"Second\",\"Query\":\"two\",\"DesktopIds\":[]}]";
             settings["SavedSearches"] = pair;
+            Type("@");
+            Check(KeyHandled(Key.Down) && choices.SelectedIndex == 1, "Could not select the second saved search");
+            var source = choices.ItemsSource;
+            search.AppendText("s");
+            search.CaretIndex = search.Text.Length;
+            Idle();
+            Check(popup.IsOpen && choices.Items.Count == 2 && choices.SelectedIndex == 1 && choices.ItemsSource == source,
+                $"Same matches: selected={choices.SelectedIndex}, reused={choices.ItemsSource == source}");
+            Check(KeyHandled(Key.Enter) && search.Text == "two", "Enter applied the wrong saved search");
+            settings["SavedSearches"] = pair.Replace("two", "updated");
+            Type("@s");
+            Check(KeyHandled(Key.Down) && KeyHandled(Key.Enter) && search.Text == "updated",
+                "An unchanged label kept a stale saved search");
+            settings["SavedSearches"] = pair;
+            Type("@");
+            KeyHandled(Key.Down);
+            search.SelectAll();
+            Check(!popup.IsOpen, "Selecting the prefix kept saved searches open");
+            search.CaretIndex = search.Text.Length;
+            Check(popup.IsOpen && choices.SelectedIndex == 0 && KeyHandled(Key.Escape) && !popup.IsOpen,
+                "Reopening should reset selection and allow Escape");
+            Type("fixture");
             Menu();
             Dialog(2, dialog =>
             {
