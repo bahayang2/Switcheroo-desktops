@@ -32,6 +32,7 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe startup-link
 & $probe hook
 & $probe app-shortcuts
+& $probe window-actions
 & $probe window-actions --quick-toggles
 & $probe appearance-preview
 & $probe alt-tab-callback
@@ -103,13 +104,18 @@ rejects close requests to check timeout and retry behavior, reloads search durin
 close, and checks selection changes within and across desktops. It also checks
 batch cancellation, limited search refill, and dot-search after a repeated Tab.
 It uses in-memory desktop assignments for mixed wheel navigation and supplies
-two hosted process names for a single PID to exercise the process-name cache.
+two hosted process names for a single PID to check per-frame names. It also
+checks that closed windows leave no icon or executable path entries after a
+reload and that a live window retains both.
 It does not send global input or change virtual desktops.
 
-`window-actions` opens its own two windows without activating them and checks
-row-menu shortcut assignments, immediate marker updates and persistence,
-opt-in app grouping, structured filters, and selecting a hidden group member
-with a repeated digit. It does not synthesize keyboard or mouse input.
+Run `window-actions` on an unlocked desktop without other input. It sends
+Ctrl+G only with the probe panel in front and its search box focused. It checks
+shortcut assignments and persistence, grouping, structured filters and
+selecting a hidden group member with a repeated digit. It closes its own
+fixtures to check that switching, copying a title, opening a file location
+and the Alt+N command preserve the search when the target disappears.
+The final switch brings a live fixture to the foreground.
 
 `window-actions --quick-toggles` clicks the real WPF header controls and checks
 the temporary settings after reload, including two-way Options synchronization

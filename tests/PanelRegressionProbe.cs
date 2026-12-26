@@ -343,6 +343,8 @@ internal static class PanelRegressionProbe
                 // Simulate reuse without redirecting any message to a non-probe window.
                 typeof(AppWindowViewModel).GetField("<OriginalProcessId>k__BackingField", Hidden)
                     .SetValue(stale, Environment.ProcessId + 1);
+                if ((bool)Invoke("CheckWindowTarget", stale))
+                    throw new InvalidOperationException("A row action accepted a different process at the old handle.");
                 Close(new[] { stale });
                 if (!windows[0].IsVisible || Rows().All(row => row.HWnd != fixtures[0]))
                     throw new InvalidOperationException("The replacement window was closed or removed.");

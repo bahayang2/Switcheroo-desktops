@@ -1915,13 +1915,16 @@ namespace Switcheroo
             SwitchToRow(_rankedMatches[index]);
         }
 
+        private bool CheckWindowTarget(AppWindowViewModel row)
+        {
+            if (row.IsOriginalWindowOpen) return true;
+            AfterRowMenu(RecoverSelection);
+            return false;
+        }
+
         private void SwitchToRow(AppWindowViewModel row)
         {
-            if (!row.IsOriginalWindowOpen)
-            {
-                RecoverSelection();
-                return;
-            }
+            if (!CheckWindowTarget(row)) return;
             ClearAppShortcut();
             _altTabAutoSwitch = false;
             SelectSearchResult(row);
@@ -2184,18 +2187,17 @@ namespace Switcheroo
         /// </summary>
         private void StartNewInstance(object sender, ExecutedRoutedEventArgs e)
         {
-            var currentListBox = _visibleListBoxes[_activeColumnIndex];
-            if (currentListBox.SelectedItem == null)
-            {
-                e.Handled = true;
+            e.Handled = true;
+            if (_visibleListBoxes.ElementAtOrDefault(_activeColumnIndex)?.SelectedItem is not AppWindowViewModel selectedWindow ||
+                !CheckWindowTarget(selectedWindow))
                 return;
-            }
 
-            var selectedWindow = (AppWindowViewModel)currentListBox.SelectedItem;
             try
             {
                 var executablePath = selectedWindow.AppWindow.ExecutablePath;
-                if (!string.IsNullOrEmpty(executablePath) && File.Exists(executablePath))
+                bool exists = File.Exists(executablePath);
+                if (!CheckWindowTarget(selectedWindow)) return;
+                if (exists)
                 {
                     Process.Start(executablePath);
                     HideWindow();
@@ -2209,7 +2211,6 @@ namespace Switcheroo
             {
                 MessageBox.Show(string.Format(UiStrings.Get("Failed to start new instance of {0}: {1}"), selectedWindow.ProcessTitle, ex.Message), UiStrings.Get("Error"), MessageBoxButton.OK, MessageBoxImage.Error);
             }
-            e.Handled = true;
         }
 
         private bool RemoveWindowFromAllLists(AppWindowViewModel closed)
@@ -2650,11 +2651,13 @@ namespace Switcheroo
         private void ContextMenu_CopyWindowTitle(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as System.Windows.Controls.MenuItem;
-            if (menuItem?.DataContext is AppWindowViewModel window)
+            if (menuItem?.DataContext is AppWindowViewModel window && CheckWindowTarget(window))
             {
                 try
                 {
-                    System.Windows.Clipboard.SetText(window.WindowTitle);
+                    var title = window.WindowTitle;
+                    if (CheckWindowTarget(window))
+                        System.Windows.Clipboard.SetText(title);
                 }
                 catch (Exception ex)
                 {
@@ -2666,12 +2669,14 @@ namespace Switcheroo
         private void ContextMenu_OpenFileLocation(object sender, RoutedEventArgs e)
         {
             var menuItem = sender as System.Windows.Controls.MenuItem;
-            if (menuItem?.DataContext is AppWindowViewModel window)
+            if (menuItem?.DataContext is AppWindowViewModel window && CheckWindowTarget(window))
             {
                 try
                 {
                     string executablePath = window.AppWindow.ExecutablePath;
-                    if (!string.IsNullOrEmpty(executablePath) && File.Exists(executablePath))
+                    bool exists = File.Exists(executablePath);
+                    if (!CheckWindowTarget(window)) return;
+                    if (exists)
                     {
                         Process.Start("explorer.exe", $"/select,\"{executablePath}\"");
                     }

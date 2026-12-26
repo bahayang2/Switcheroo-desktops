@@ -196,27 +196,50 @@ internal static class WindowActionsProbe
             Console.WriteLine("PASS: Ctrl+G collapse, expand, search and standalone pin");
             const string query = "Switcheroo probe project";
             search.Text = query;
-            void SwitchFromMenu(IntPtr target, Action beforeClick, Func<bool> complete)
+            void RunFromMenu(IntPtr target, Action beforeClick, Func<bool> complete, string resource = "Ui.SwitchToWindow")
             {
                 var item = Rows().Single(r => r.HWnd == target);
                 type.GetMethod("SelectSearchResult", Hidden).Invoke(panel, [item]);
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
                 Require((bool)type.GetMethod("OpenSelectedWindowActions", Hidden).Invoke(panel, null),
                     "the selected fixture opens its row menu");
                 var context = (ContextMenu)type.GetField("_rowContextMenu", Hidden).GetValue(panel);
-                var command = (MenuItem)context.Items[0];
-                Require(context.IsOpen && command.DataContext == item, "switch targets only the owned fixture");
+                var command = context.Items.OfType<MenuItem>().Single(entry => Equals(entry.Header, panel.FindResource(resource)));
+                Require(context.IsOpen && command.DataContext == item, "action targets only the owned fixture");
                 panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                Require(context.IsOpen && command.DataContext == item, $"{resource} still targets the fixture after layout");
                 beforeClick();
-                Require(context.IsOpen && command.DataContext == item, "the menu still targets its original row at click time");
+                Require(context.IsOpen && command.DataContext == item,
+                    $"{resource} at click: open={context.IsOpen}, same row={command.DataContext == item}");
                 typeof(MenuItem).GetMethod("OnClick", Hidden).Invoke(command, null);
                 PanelBehaviorProbe.WaitForMenuUpdate(panel, () => !context.IsOpen && complete());
             }
-            SwitchFromMenu(c, third.Close, () => Rows().All(item => item.HWnd != c) || !panel.IsVisible);
+            RunFromMenu(c, third.Close, () => Rows().All(item => item.HWnd != c) || !panel.IsVisible);
             Require(panel.IsVisible && panel.Opacity == 1 && search.Text == query && search.IsKeyboardFocused &&
                 Rows().All(item => item.HWnd != c) && FixtureRows().Length == 2,
                 $"stale menu recovery: visible={panel.IsVisible}, opacity={panel.Opacity}, query={search.Text == query}, " +
                 $"focus={search.IsKeyboardFocused}, stale={Rows().Any(item => item.HWnd == c)}, other={FixtureRows().Length}");
-            SwitchFromMenu(a, () => { }, () => !panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a);
+            foreach (string action in new[] { "Ui.CopyWindowTitle", "Ui.OpenFileLocation", "Alt+N" })
+            {
+                var temporary = Fixture(query + " transient");
+                var target = new WindowInteropHelper(temporary).Handle;
+                ProbeProgram.LoadPanel(panel);
+                if (action == "Alt+N")
+                {
+                    var selected = Rows().Single(item => item.HWnd == target);
+                    type.GetMethod("SelectSearchResult", Hidden).Invoke(panel, [selected]);
+                    temporary.Close();
+                    Require((IntPtr)selection.Invoke(panel, null) == target, "Alt+N targets only the closed fixture");
+                    MainWindow.StartNewInstanceCommand.Execute(null, panel);
+                }
+                else
+                    RunFromMenu(target, temporary.Close, () => Rows().All(item => item.HWnd != target), action);
+                Require(panel.IsVisible && search.IsKeyboardFocused && search.Text == query &&
+                    Rows().All(item => item.HWnd != target) && FixtureRows().Length == 2,
+                    $"{action} removes a closed target and keeps the search ready");
+            }
+            Console.WriteLine("PASS: copy title, open location and Alt+N recover from closed targets");
+            RunFromMenu(a, () => { }, () => !panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a);
             Require(!panel.IsVisible && ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == a,
                 "a live row menu activates the requested fixture and dismisses the panel");
             Console.WriteLine("PASS: row menu recovers from a closed target and still switches to a live fixture");
