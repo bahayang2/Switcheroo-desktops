@@ -278,6 +278,7 @@
               <DockPanel>
                 <Button x:Name="AddFilterButton" DockPanel.Dock="Right" Margin="6,0,0,0"
                         Style="{StaticResource PaletteButton}" Content="{DynamicResource Ui.AddFilter}"
+                        ToolTip="{DynamicResource Ui.AddFilterTip}" AutomationProperties.AcceleratorKey="F4"
                         BorderBrush="{DynamicResource SubtleBorderBrush}" Click="AddFilter_Click"/>
             <Border Height="40" CornerRadius="4" BorderThickness="1"
                     Background="{DynamicResource InputBackgroundBrush}" PreviewMouseDown="SearchBoxContainer_PreviewMouseDown">

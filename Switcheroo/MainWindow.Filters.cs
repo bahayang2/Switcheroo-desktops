@@ -265,7 +265,9 @@ namespace Switcheroo
             }
         }
 
-        private void AddFilter_Click(object sender, RoutedEventArgs e)
+        private void AddFilter_Click(object sender, RoutedEventArgs e) => OpenFilterMenu();
+
+        private void OpenFilterMenu()
         {
             FocusSearch();
             ShowFilterChoices(null);

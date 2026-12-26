@@ -104,7 +104,8 @@ order. The counter shows the selection's rank and the total before any
 result limit. At the end of a limited page, Tab loads the next batch.
 Shift+Tab from the first result reaches the last. Click **Show more** or
 press **Ctrl+End** to expand all results until you change the query.
-Click **+ Filter**, a desktop heading or an app icon to filter. On multiple
+Press **F4** to open the **+ Filter** menu or close it without choosing a filter.
+You can also click a desktop heading or an app icon to filter. On multiple
 displays, click a row's monitor number to filter to that display. Click the
 same number again to remove the filter. Hover for resolution and primary status.
 For `app:`, `desktop:`, `monitor:` and `is:`, choose a suggestion with the arrow keys and Enter.

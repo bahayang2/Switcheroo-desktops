@@ -51,7 +51,7 @@ internal static class SearchUxProbe
                 help.UpdateLayout();
                 var hints = ((StackPanel)help.Child).Children.OfType<TextBlock>().Select(t => t.Text).ToArray();
                 Check(popup.IsOpen && hints.Any(s => s.Contains(theme == "Light" ? "adjacent column" : "相鄰欄位")) &&
-                    new[] { "Ctrl+L", "F5", "F8", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
+                    new[] { "Ctrl+L", "F4", "F5", "F8", "Alt+P", "Ctrl+Enter", "Ctrl+End" }.All(key => hints.Any(s => s.Contains(key))),
                     $"help explains column navigation, editing and privacy in {theme}");
                 ProcessHighlightsProbe.SaveImage(help, Path.Combine(directory, $"help-{theme}.png"));
                 popup.IsOpen = false;
@@ -568,6 +568,18 @@ internal static class SearchUxProbe
             Check(!helpPopup.IsOpen && panel.IsVisible && search.Text == "README.md desktop:98765",
                 "Escape closes help without dismissing the panel or clearing the query");
             var completionPopup = (System.Windows.Controls.Primitives.Popup)panel.FindName("FilterPopup");
+            search.Text = "README.md";
+            search.CaretIndex = search.Text.Length;
+            Press(Keys.F4);
+            Check(completionPopup.IsOpen && search.IsKeyboardFocused && search.Text == "README.md",
+                "F4 opens the filter menu without changing keywords or focus");
+            Press(Keys.F4);
+            Check(!completionPopup.IsOpen && search.Text == "README.md" && panel.IsVisible,
+                "F4 closes the filter menu without applying a choice");
+            Press(Keys.F4);
+            Press(Keys.Enter);
+            Check(!completionPopup.IsOpen && search.Text.Trim() == "README.md is:pinned" && panel.IsVisible,
+                "F4 then Enter applies the first filter without switching windows");
             search.Text = "desktop:";
             search.CaretIndex = search.Text.Length;
             panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);

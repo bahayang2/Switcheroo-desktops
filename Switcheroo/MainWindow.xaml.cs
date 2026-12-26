@@ -336,6 +336,13 @@ namespace Switcheroo
                 if (!e.IsRepeat)
                     MoveSelectionToAdjacentDesktop(key == Key.Left ? -1 : 1);
             }
+            else if (key == Key.F4 && modifiers == ModifierKeys.None && !IsSearchCommandBlocked)
+            {
+                e.Handled = true;
+                if (e.IsRepeat) return;
+                if (FilterPopup.IsOpen) FilterPopup.IsOpen = false;
+                else OpenFilterMenu();
+            }
             else if (key == Key.F5 && modifiers == ModifierKeys.None && !IsSearchCommandBlocked)
             {
                 e.Handled = true;
