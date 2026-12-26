@@ -206,7 +206,28 @@ internal static class ProcessHighlightsProbe
             marker.Text = "WIP";
             Click(save);
             CheckPreview("comet", null, "WIP");
-            Capture(editor, "editor-long-preview");
+            foreach (string theme in new[] { "Dark", "Light" })
+            {
+                settings["Theme"] = theme;
+                Theme.Apply();
+                foreach (double width in new[] { editor.MinWidth, 816d })
+                {
+                    editor.Width = width;
+                    FinishLayout(editor);
+                    var document = Children<RichTextBox>(marker).Single().Document;
+                    var run = new System.Windows.Documents.TextRange(document.ContentStart, document.ContentEnd);
+                    var ink = run.GetPropertyValue(System.Windows.Documents.TextElement.ForegroundProperty);
+                    var label = Children<TextBlock>(colors).Single(t => t.Text == "None");
+                    bool stacked = colors.TranslatePoint(new Point(), editor).Y > name.TranslatePoint(new Point(), editor).Y + name.ActualHeight;
+                    Capture(editor, $"editor-{theme}-{width}");
+                    Require(stacked == (width == editor.MinWidth) && colors.ActualWidth >= 150 &&
+                        label.TranslatePoint(new Point(label.ActualWidth, 0), colors).X <= colors.ActualWidth - 18,
+                        $"{theme} {width}: color label clipped or misaligned: {colors.ActualWidth}, stacked={stacked}");
+                    Require(run.Text.Trim() == "WIP" && ink.ToString() == editor.Foreground.ToString(),
+                        $"{theme} {width}: marker {ink}, expected {editor.Foreground}, outer={marker.Foreground}");
+                }
+            }
+            Console.WriteLine("PASS: readable marker and color label at both editor widths in both themes");
             Console.WriteLine("PASS: rule previews retain custom colors, transparency and long-name marker bounds");
             editor.Close();
             Console.WriteLine("PASS: custom colors are shown and survive edits; explicitly choosing None still clears the color");

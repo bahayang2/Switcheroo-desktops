@@ -235,19 +235,23 @@
                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </Border>
 
-                            <Grid Margin="0,12,0,12">
+                            <Grid Margin="0,12,0,12" SizeChanged="RuleFields_SizeChanged">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="3*"/>
                                     <ColumnDefinition Width="12"/>
                                     <ColumnDefinition Width="2*"/>
                                 </Grid.ColumnDefinitions>
-                                <StackPanel>
+                                <StackPanel x:Name="NameField">
                                     <Label Content="{DynamicResource Ui.OptionalRuleName}" Style="{StaticResource FieldLabel}"
                                            Target="{Binding ElementName=TxtName}"/>
                                     <TextBox x:Name="TxtName" MinHeight="32" Padding="8,4" VerticalContentAlignment="Center"
                                              AutomationProperties.HelpText="{DynamicResource Ui.OptionalRuleNameHelp}"/>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
+                                <StackPanel x:Name="ColorField" Grid.Column="2">
                                     <Label Content="{DynamicResource Ui.RuleColor}" Style="{StaticResource FieldLabel}" Target="{Binding ElementName=CmbColor}"/>
                                     <ComboBox x:Name="CmbColor" MinHeight="32" SelectedValuePath="Hex"
                                               ItemTemplate="{StaticResource ColorTemplate}" VerticalContentAlignment="Center"/>
@@ -272,6 +276,7 @@
                                     </Style>
                                 </StackPanel.Resources>
                                 <emoji:TextBox x:Name="TxtMarker" MaxLength="8" Width="88" Height="32" FontSize="16"
+                                               Foreground="{DynamicResource PrimaryTextBrush}"
                                                TextAlignment="Center" AutomationProperties.Name="{DynamicResource Ui.Marker}"
                                                AutomationProperties.HelpText="{DynamicResource Ui.MarkerHelp}"/>
                                 <Button Style="{StaticResource RuleAction}" Content="{DynamicResource Ui.ClearMarker}"

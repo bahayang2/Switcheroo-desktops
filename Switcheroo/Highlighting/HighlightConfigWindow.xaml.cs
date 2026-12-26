@@ -138,6 +138,17 @@ namespace Switcheroo.Highlighting
                 BtnAdd.Focus();
         }
 
+        private void RuleFields_SizeChanged(object sender, SizeChangedEventArgs e)
+        {
+            if (!e.WidthChanged) return;
+            bool stack = e.NewSize.Width < 400;
+            Grid.SetColumnSpan(NameField, stack ? 3 : 1);
+            Grid.SetColumnSpan(ColorField, stack ? 3 : 1);
+            Grid.SetColumn(ColorField, stack ? 0 : 2);
+            Grid.SetRow(ColorField, stack ? 1 : 0);
+            ColorField.Margin = new Thickness(0, stack ? 12 : 0, 0, 0);
+        }
+
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (e.Key == Key.Escape && !CmbColor.IsDropDownOpen)
