@@ -87,7 +87,7 @@ internal static class PanelRegressionProbe
             Check("Alt+Tab respects tool, no-activate and explicit app flags", WindowFlags);
             Check("repeat Tab keeps the original process for dot-search", RepeatTab);
             Check("a reused handle owned by a different PID receives no close request", ChangedOwner);
-            Check("icon and executable caches ignore a former window owner", IconOwner);
+            Check("process name, icon and executable caches ignore a former window owner", IconOwner);
             Check("both shell icon sizes release their handles", ShellIconLifetime);
             Check("reloading retires icons only for departed windows", RetireIcons);
             Check("a reloaded search removes the closed window by identity", Reload);
@@ -301,8 +301,10 @@ internal static class PanelRegressionProbe
                 var preview = new WindowHandleToCachedIconConverter();
                 var cache = System.Runtime.Caching.MemoryCache.Default;
                 var stale = new System.Windows.Media.Imaging.BitmapImage();
+                string reusedPid = $"ProcessTitle-PID-{Environment.ProcessId}";
                 try
                 {
+                    cache.Set(reusedPid, "FormerProcess", DateTimeOffset.MaxValue);
                     foreach (string suffix in new[] { "", "-" + (Environment.ProcessId + 1) })
                     {
                         cache.Set($"IconImage-{handle}{suffix}-longCache", stale, DateTimeOffset.MaxValue);
@@ -312,12 +314,18 @@ internal static class PanelRegressionProbe
                     if (preview.Convert(handle, null, null, null) != null ||
                         !string.Equals(window.ExecutablePath, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("Reused an old owner's placeholder or executable.");
+                    if (window.ProcessTitle != System.IO.Path.GetFileNameWithoutExtension(Environment.ProcessPath))
+                        throw new InvalidOperationException($"Inherited process name from a reused PID: {window.ProcessTitle}");
                     var loaded = load.Convert(handle, null, null, null);
                     if (loaded == null || loaded == stale || preview.Convert(handle, null, null, null) != loaded ||
                         load.Convert(handle, null, null, null) != loaded)
                         throw new InvalidOperationException("The current owner's icon did not populate both caches.");
                 }
-                finally { fixture.Close(); }
+                finally
+                {
+                    cache.Remove(reusedPid);
+                    fixture.Close();
+                }
                 if (preview.Convert(handle, null, null, null) != null || load.Convert(handle, null, null, null) != null ||
                     window.ExecutablePath != null)
                     throw new InvalidOperationException("A closed window still supplied cached identity data.");
@@ -415,13 +423,13 @@ internal static class PanelRegressionProbe
 
             void SharedHost()
             {
-                var resolve = typeof(AppWindow).GetMethod("ResolveProcessTitle", BindingFlags.Static | BindingFlags.NonPublic)
-                    .CreateDelegate<Func<int, string, string>>();
-                int host = Environment.ProcessId;
+                var host = new AppWindow(new WindowInteropHelper(panel).Handle);
+                var resolve = typeof(AppWindow).GetMethod("ResolveProcessTitle", Hidden)
+                    .CreateDelegate<Func<string, string>>(host);
                 using var process = System.Diagnostics.Process.GetCurrentProcess();
                 var normal = process.ProcessName;
-                if (resolve(host, "AppOne") != "AppOne" || resolve(host, "AppTwo") != "AppTwo" ||
-                    resolve(host, string.Empty) != string.Empty || resolve(host, null) != normal)
+                if (resolve("AppOne") != "AppOne" || resolve("AppTwo") != "AppTwo" ||
+                    resolve(string.Empty) != string.Empty || resolve(null) != normal)
                     throw new InvalidOperationException("A frame inherited the name of its host or sibling.");
             }
 

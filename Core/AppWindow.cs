@@ -53,11 +53,10 @@ namespace Switcheroo.Core
 
         private string ReadProcessTitle()
         {
-            int pid = ProcessId;
-            if (pid == 0) return string.Empty;
+            if (ProcessId == 0) return string.Empty;
             try
             {
-                return ResolveProcessTitle(pid, IsUwpApp() ? GetUwpProcessTitle() : null);
+                return ResolveProcessTitle(IsUwpApp() ? GetUwpProcessTitle() : null);
             }
             catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException)
             {
@@ -66,20 +65,9 @@ namespace Switcheroo.Core
             }
         }
 
-        private static string ResolveProcessTitle(int pid, string frameTitle)
-        {
-            // Several frames can share one host PID. Only native process names belong in this cache.
-            if (frameTitle != null) return frameTitle;
-
-            var key = "ProcessTitle-PID-" + pid;
-            var processTitle = MemoryCache.Default.Get(key) as string;
-            if (processTitle == null)
-            {
-                processTitle = GetProcessNameDirect(pid) ?? string.Empty;
-                MemoryCache.Default.Add(key, processTitle, DateTimeOffset.Now.AddHours(1));
-            }
-            return processTitle;
-        }
+        // A frame can share its host PID, and Windows can reuse a PID for a different app.
+        private string ResolveProcessTitle(string frameTitle) =>
+            frameTitle ?? Path.GetFileNameWithoutExtension(ExecutablePath) ?? string.Empty;
 
         public Process UwpUnderlyingProcess
         {
@@ -287,24 +275,6 @@ namespace Switcheroo.Core
             finally
             {
                 WinApi.CloseHandle(hprocess);
-            }
-            return null;
-        }
-
-        // Retrieves just the process name (e.g. "notepad") efficiently
-        private static string GetProcessNameDirect(int processId)
-        {
-            string fullPath = GetExecutablePath(processId);
-            if (!string.IsNullOrEmpty(fullPath))
-            {
-                try 
-                {
-                    return Path.GetFileNameWithoutExtension(fullPath);
-                }
-                catch 
-                {
-                    // Fallback to empty if path is invalid
-                }
             }
             return null;
         }
