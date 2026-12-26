@@ -61,6 +61,7 @@ namespace Switcheroo
             ("PinnedApplication", "Pinned application", "已釘選的應用程式"),
             ("ExpandCollapseAppWindows", "Expand or collapse app windows", "展開或收合應用程式視窗"),
             ("ExpandCollapseAppWindowsTip", "Expand or collapse windows from this app", "展開或收合這個應用程式的視窗"),
+            ("ToggleAppGroupTip", "Expand or collapse windows from this app (Ctrl+G)", "展開或收合這個應用程式的視窗（Ctrl+G）"),
             ("NoMatchingWindows", "No matching windows", "沒有符合條件的視窗"),
             ("NoMatchingWindowsHelp", "Try another title or app, or remove a filter.", "請試試其他視窗標題或應用程式，或移除篩選條件。"),
             ("OptionsTitle", "Switcheroo Options", "Switcheroo 選項"),

@@ -178,6 +178,20 @@ namespace Switcheroo
             return column;
         }
 
+        private void ToggleSelectedAppGroup()
+        {
+            if (GetSelectedWindowHandle() == IntPtr.Zero) return;
+            var list = _visibleListBoxes[_activeColumnIndex];
+            if (list.SelectedItems.Count != 1 || list.SelectedItem is not AppWindowViewModel { WindowPinned: false } member)
+                return;
+
+            var representative = list.Items.OfType<AppWindowViewModel>().FirstOrDefault(row =>
+                row.AppGroupLabel != null && AppShortcuts.AppComparer.Equals(row.AppKey, member.AppKey));
+            if (representative == null) return;
+            list.SelectedItem = representative;
+            ToggleAppGroup(representative);
+        }
+
         private void ToggleAppGroup(AppWindowViewModel row)
         {
             if (row?.AppGroupLabel == null || HasSearchQuery)

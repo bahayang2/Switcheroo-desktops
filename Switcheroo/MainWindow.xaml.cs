@@ -316,6 +316,12 @@ namespace Switcheroo
                 if (!e.IsRepeat)
                     JumpToRank(key >= Key.NumPad0 ? key - Key.NumPad0 : key - Key.D0);
             }
+            else if (key == Key.G && modifiers == ModifierKeys.Control && Settings.Default.GroupAppWindows &&
+                !HasSearchQuery && !IsWindowActionOpen)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) ToggleSelectedAppGroup();
+            }
             else if (key == Key.L && modifiers == ModifierKeys.Control && !IsSearchCommandBlocked)
             {
                 e.Handled = true;

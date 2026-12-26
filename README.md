@@ -159,8 +159,10 @@ not the original window titles. **Copy Window Title** copies the substitute.
 
 Under **Options → Appearance**, enable **Group windows from the same app** to
 collapse windows of that app on each desktop to one row. The row represents the
-most recently used window observed by Switcheroo. Click the count on the row or
-choose **Expand app windows** from its menu to reveal the rest in recency order.
+most recently used window observed by Switcheroo. Press **Ctrl+G**, click the count
+on the row or choose **Expand app windows** from its menu to reveal the rest
+in recency order. Press **Ctrl+G** on any group member to collapse the group
+and select its representative.
 Expansion applies to the current panel session. Search results still show
 individual matching windows, and repeating an app's number can reveal a hidden
 member. Grouping is off by default. Switching or closing a collapsed row acts

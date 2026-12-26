@@ -14,6 +14,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using Switcheroo;
 using Switcheroo.Core;
+using Keys = System.Windows.Forms.Keys;
 
 internal static class WindowActionsProbe
 {
@@ -157,6 +158,42 @@ internal static class WindowActionsProbe
             var groupedContainer = (ListBoxItem)groupList.ItemContainerGenerator.ContainerFromItem(row);
             type.GetMethod("PopulateWindowActions", Hidden).Invoke(panel, new object[] { groupedContainer.ContextMenu, row });
             VerifyShortcutMenuTheme(groupedContainer);
+            var handle = new WindowInteropHelper(panel).Handle;
+            AppShortcutProbe.ActivateFixture(panel, handle);
+            search.Focus();
+            void GroupKey()
+            {
+                Require(ManagedWinapi.Windows.SystemWindow.ForegroundWindow.HWnd == handle &&
+                    search.IsKeyboardFocused && Keyboard.Modifiers == ModifierKeys.None,
+                    "Ctrl+G targets only the owned panel");
+                var ctrl = new ManagedWinapi.KeyboardKey(Keys.LControlKey);
+                var g = new ManagedWinapi.KeyboardKey(Keys.G);
+                ctrl.Press();
+                try { g.Press(); g.Release(); }
+                finally { ctrl.Release(); }
+                panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+            }
+            groupList.SelectedItem = FixtureRows().Single(item => item.HWnd == a);
+            GroupKey();
+            Require(FixtureRows().Single().HWnd == b && (IntPtr)selection.Invoke(panel, null) == b,
+                "Ctrl+G on a member collapses to the group's representative");
+            GroupKey();
+            Require(FixtureRows().Select(item => item.HWnd).SequenceEqual(new[] { b, a }),
+                "Ctrl+G on a representative expands in recency order");
+            var third = Fixture("Switcheroo probe project Zenith");
+            var c = new WindowInteropHelper(third).Handle;
+            search.Text = $"app:{key}";
+            GroupKey();
+            Require(search.Text == $"app:{key}" && FixtureRows().Length == 2, "Ctrl+G leaves search results flat");
+            search.Clear();
+            var pinned = FixtureRows().Single(item => item.HWnd == b);
+            type.GetMethod("SetWindowPreference", Hidden).Invoke(panel, [pinned, true, null, null]);
+            var other = Rows().Single(item => (item.HWnd == a || item.HWnd == c) && item.AppGroupLabel != null);
+            var label = other.AppGroupLabel;
+            GroupKey();
+            Require(other.AppGroupLabel == label && (IntPtr)selection.Invoke(panel, null) == b && pinned.IsPinned,
+                "Ctrl+G on a separately pinned window leaves the other group untouched");
+            Console.WriteLine("PASS: Ctrl+G collapse, expand, search and standalone pin");
             return 0;
 
             void Populate(AppWindowViewModel window) => type.GetMethod("PopulateWindowActions", Hidden).Invoke(panel, new object[] { menu, window });
@@ -167,6 +204,9 @@ internal static class WindowActionsProbe
                 panel.UpdateLayout();
                 var toggle = DescendantNamed<Button>((DependencyObject)list.ItemContainerGenerator.ContainerFromItem(window), "AppGroupToggle");
                 Require(toggle != null && toggle.IsVisible && Equals(toggle.Content, window.AppGroupLabel), "the real group button renders on the representative row");
+                Require(toggle.ToolTip?.ToString().Contains("Ctrl+G") == true &&
+                    System.Windows.Automation.AutomationProperties.GetAcceleratorKey(toggle) == "Ctrl+G",
+                    "the group button exposes the keyboard shortcut visually and to accessibility tools");
                 var isToggle = type.GetMethod("IsAppGroupToggle", BindingFlags.Static | BindingFlags.NonPublic);
                 Require((bool)isToggle.Invoke(null, new object[] { toggle }), "row click handling recognizes the group button");
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -197,6 +237,10 @@ internal static class WindowActionsProbe
                 settings["Theme"] = theme;
                 Theme.Apply();
                 menu.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                var group = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "ToggleAppGroup"));
+                var hint = DescendantNamed<TextBlock>(group, "GestureHint");
+                Require(hint?.IsVisible == true && hint.Text == "Ctrl+G" && hint.ActualWidth > 0,
+                    $"{theme}: group shortcut is visible in the menu");
                 var popup = (Popup)shortcuts.Template.FindName("PART_Popup", shortcuts);
                 Require(popup?.IsOpen == true, $"{theme}: the real shortcut popup is open");
                 var surface = FindSurface(popup.Child);
