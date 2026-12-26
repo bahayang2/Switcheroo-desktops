@@ -187,6 +187,7 @@ namespace Switcheroo
             ("FilterByDesktop", "Filter by desktop", "依桌面篩選"),
             ("RemoveFilter", "Remove filter", "移除篩選條件"),
             ("FilterChoices", "Filter suggestions", "篩選建議"),
+            ("FilterChoiceCount", "{0}, results: {1}", "{0}，{1} 筆結果"),
             ("ReadOnlySeeBackup", "Read-only · See Backup", "唯讀 · 請查看「備份」"),
             ("HighlightRed", "Highlight process with Red", "以紅色標示此處理程序"),
             ("HighlightOrange", "Highlight process with Orange", "以橙色標示此處理程序"),

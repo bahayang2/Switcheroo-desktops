@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -10,6 +11,13 @@ using Switcheroo;
 
 internal static class FilterControlsProbe
 {
+    internal static string FirstChoiceName(ListBox choices)
+    {
+        choices.UpdateLayout();
+        var peer = UIElementAutomationPeer.CreatePeerForElement(choices);
+        return peer.GetChildren().First(child => child.GetAutomationControlType() == AutomationControlType.ListItem).GetName();
+    }
+
     internal static int Run()
     {
         var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
@@ -42,6 +50,9 @@ internal static class FilterControlsProbe
 
             Click((Button)panel.FindName("AddFilterButton"));
             Check(popup.IsOpen && choices.Items.Count >= 3, "Filter picker lacks choices");
+            var pinned = FirstChoiceName(choices);
+            Console.WriteLine($"Pinned choice name: {pinned}");
+            Check(pinned == "is:pinned, results: 0", "Missing pinned label or zero count");
             Check(KeyHandled(Key.PageUp) && choices.SelectedIndex == 0, "Page Up must stop at the first choice");
             Check(KeyHandled(Key.Enter) && search.Text.Trim() == "is:pinned", "Pinned picker failed");
             Type("\"notes is:pinned desktop:1");
@@ -171,6 +182,7 @@ internal static class FilterControlsProbe
             try
             {
                 Type("app:Ed");
+                Check(FirstChoiceName(choices) == "app:Editor, results: 4", "Missing app label or result count");
                 var editorChoices = choices.ItemsSource;
                 search.SelectedText = "i";
                 Check(search.SelectedText == "i" && !popup.IsOpen, "Selecting text should close suggestions");
@@ -181,6 +193,12 @@ internal static class FilterControlsProbe
                     Count("app:Editor") == 4, "Equivalent suggestions should keep their list without preselection");
                 Check(KeyHandled(Key.Down) && KeyHandled(Key.Enter) && search.Text.Trim() == "app:Editor",
                     "A retained suggestion must replace the latest prefix");
+                var applyLanguage = ProbeProgram.AppAssembly.GetType("Switcheroo.UiStrings")
+                    .GetMethod("Apply", BindingFlags.NonPublic | BindingFlags.Static);
+                applyLanguage.Invoke(null, ["zh-TW"]);
+                Type("app:Editor");
+                Check(FirstChoiceName(choices) == "app:Editor，4 筆結果", "Missing translated result count");
+                applyLanguage.Invoke(null, ["en"]);
                 Type("app:Other app:pro");
                 open.Invoke(panel, new object[] { null });
                 Check(Count("app:Editor") == 3 && Count("app:\"Editor Pro\"") == 3 &&

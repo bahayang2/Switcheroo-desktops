@@ -12,7 +12,13 @@ namespace Switcheroo
 {
     public partial class MainWindow
     {
-        private sealed record FilterChoice(string Token, string Label, int? Count = null, Action Command = null);
+        private sealed record FilterChoice(string Token, string Label, int? Count = null, Action Command = null)
+        {
+            // WPF also uses the item's text for its automation name.
+            public override string ToString() => Count.HasValue
+                ? string.Format(UiStrings.Get("{0}, results: {1}"), Label, Count)
+                : Label;
+        }
         private Filter? _completion;
         private WindowSearchQuery _tagQuery;
         private (string Text, WindowSearchQuery Parsed) _currentQuery;

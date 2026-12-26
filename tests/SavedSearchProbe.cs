@@ -99,6 +99,9 @@ internal static class SavedSearchProbe
             Check(stored.Contains("Reports"), "Explicit save did not persist");
             Type("@por");
             Check(popup.IsOpen && Label(0) == "@Reports", "Name matching failed");
+            var reportName = FilterControlsProbe.FirstChoiceName(choices);
+            Console.WriteLine($"Saved choice name: {reportName}");
+            Check(reportName == "@Reports", "Saved-search automation should expose only the label");
             ProbeProgram.LoadPanel(panel);
             Idle();
             Check(popup.IsOpen && choices.Items.Count == 1 && choices.SelectedIndex == 0 && Label(0) == "@Reports",
@@ -223,6 +226,10 @@ internal static class SavedSearchProbe
                 Check(!entries.IsEnabled, "A name-only edit did not protect the draft");
             });
             Check((string)settings["SavedSearches"] == pair, "Closing the draft modified saved data");
+            string longName = new string('A', 64);
+            settings["SavedSearches"] = pair.Replace("First", longName);
+            Type("@AA");
+            Check(FilterControlsProbe.FirstChoiceName(choices) == "@" + longName, "Automation truncated a long name");
             settings["SavedSearches"] = "[{\"Name\":\"Old\",\"Query\":\"\\\"notes desktop:1\",\"DesktopIds\":[\"" +
                 Guid.NewGuid() + "\"]}]";
             Type("@Old");
