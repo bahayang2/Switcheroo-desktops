@@ -106,10 +106,20 @@ internal static class WindowPreviewProbe
             Console.WriteLine($"Preview width={longPreview.Width} height={longPreview.Height} titleHeight={caption.ActualHeight}");
             ProcessHighlightsProbe.SaveImage(longPreview,
                 @"C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild\tests\captures\after\preview-caption.png");
+            Pump();
+            Require(Preview() == longPreview && Thumbnail(longPreview) != IntPtr.Zero,
+                "An unchanged source keeps its existing thumbnail.");
+            second.Close();
+            Pump();
+            var timer = (DispatcherTimer)type.GetField("_previewDelay", Hidden).GetValue(panel);
+            Require(Preview() == null && !longPreview.IsVisible && Thumbnail(longPreview) == IntPtr.Zero &&
+                type.GetField("_previewTarget", Hidden).GetValue(panel) == null && !timer.IsEnabled,
+                $"Closed source cleanup: visible={longPreview.IsVisible}, thumbnail={Thumbnail(longPreview)}, timer={timer.IsEnabled}");
             Select(a);
+            Require(timer.IsEnabled, "A new selection still schedules a preview.");
             panel.Hide();
             Pump();
-            Require(Preview() == null, "Hiding the panel cancels pending previews.");
+            Require(Preview() == null && !timer.IsEnabled, "Hiding the panel cancels pending previews.");
             return 0;
         }
         finally

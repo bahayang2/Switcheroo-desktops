@@ -17,15 +17,19 @@ namespace Switcheroo
         {
             _previewDelay.Tick += (_, _) =>
             {
-                _previewDelay.Stop();
                 if (!CanPreview || _previewTarget?.IsOriginalWindowOpen != true)
                 {
                     StopWindowPreview();
                     return;
                 }
 
+                // A source can close without another mouse or selection event.
+                if (_preview != null) return;
+                _previewDelay.Interval = TimeSpan.FromMilliseconds(250);
                 _preview = new WindowPreview();
                 _preview.ShowFor(this, _previewTarget, Math.Clamp(Settings.Default.WindowPreviewWidth, 200, 640));
+                if (_preview?.IsVisible == false)
+                    StopWindowPreview();
             };
 
             PreviewMouseMove += (_, e) =>
