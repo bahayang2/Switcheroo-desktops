@@ -105,6 +105,7 @@ namespace Switcheroo
         {
             UiStrings.Apply(Settings.Default.UiLanguage);
             InitializeComponent();
+            InitializeIconHover();
             InitializeWindowPreview();
             Closed += (_, _) => ClearWindowPreferences();
             HeaderVersion.Text = "v" + typeof(MainWindow).Assembly.GetName().Version;

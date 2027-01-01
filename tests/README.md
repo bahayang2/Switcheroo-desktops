@@ -33,6 +33,8 @@ $probe = Join-Path $probeOutput 'Switcheroo.Probes.exe'
 & $probe hook
 & $probe app-shortcuts
 & $probe window-actions
+& $probe icon-hover
+& $probe icon-drag
 & $probe window-actions --quick-toggles
 & $probe appearance-preview
 & $probe alt-tab-callback
@@ -124,6 +126,14 @@ visible grouping while keeping the panel and search open and selecting the
 representative if the chosen member is collapsed. It checks header bounds
 and labels at 760 and 240 DIPs. It also replays the production Alt-release
 callback before and after a click, without a switch target or global input.
+
+Run `icon-hover` and `icon-drag` on an unlocked desktop without other input.
+Both move and restore the pointer. `icon-hover` checks clicking the actual row icon,
+crossing rows, small movements, early departure, reload, hiding, closed
+targets and the two-column layout. `icon-drag` presses the left button on
+an owned source window and drags an isolated file across threads. It checks
+foreground activation before release, moving to a different drop location,
+cancellation and a target that does not accept files.
 
 `appearance-preview` checks the Main header version against the application
 assembly, then uses the real QuickTheme button to apply and reload both themes.

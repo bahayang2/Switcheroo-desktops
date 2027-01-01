@@ -132,6 +132,10 @@ internal static class ProbeProgram
                     return AppShortcutProbe.RunFixture();
                 case ["window-actions"]:
                     return RunDesktop((_, _) => WindowActionsProbe.Run());
+                case ["icon-hover"]:
+                    return RunDesktop((_, _) => IconHoverProbe.Run());
+                case ["icon-drag"]:
+                    return RunDesktop((folder, _) => IconDragProbe.Run(folder));
                 case ["panel-regressions"]:
                     return RunDesktop((_, _) => PanelRegressionProbe.Run());
                 case ["window-actions", "--quick-toggles"]:
