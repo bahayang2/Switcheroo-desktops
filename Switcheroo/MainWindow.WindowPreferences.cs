@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
-using Switcheroo.Properties;
 
 namespace Switcheroo
 {
@@ -14,7 +13,7 @@ namespace Switcheroo
         // A handle can be reused by the same process. Only a marker on the original
         // window survives a title change without also surviving its destruction.
         private readonly string _windowMarker = "Switcheroo." + Guid.NewGuid().ToString("N");
-        private sealed record WindowPreference(int ProcessId, bool Pinned, string Alias, int? Shortcut);
+        private sealed record WindowPreference(int ProcessId, bool Pinned, string Alias);
         private readonly Dictionary<IntPtr, WindowPreference> _windowPreferences = new();
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -38,9 +37,6 @@ namespace Switcheroo
             _windowPreferences.Clear();
         }
 
-        private bool HasWindowShortcut(int slot) => _windowPreferences.Any(entry =>
-            entry.Value.Shortcut == slot && GetProp(entry.Key, _windowMarker) != IntPtr.Zero);
-
         private void ApplyWindowPreferences(AppWindowViewModel row)
         {
             _windowPreferences.TryGetValue(row.HWnd, out var preference);
@@ -48,11 +44,9 @@ namespace Switcheroo
             row.WindowPinned = preference?.Pinned == true;
             row.IsPinned = row.AppPinned || row.WindowPinned;
             row.Alias = preference?.Alias;
-            row.WindowShortcut = preference?.Shortcut;
-            row.ShortcutDigit = row.WindowShortcut ?? row.AppShortcut;
         }
 
-        private void SetWindowPreference(AppWindowViewModel row, bool pinned, string alias, int? slot)
+        private void SetWindowPreference(AppWindowViewModel row, bool pinned, string alias)
         {
             if (!_unfilteredWindowList.Contains(row) || !row.IsOriginalWindowOpen ||
                 (_windowPreferences.ContainsKey(row.HWnd) && GetProp(row.HWnd, _windowMarker) == IntPtr.Zero))
@@ -61,7 +55,7 @@ namespace Switcheroo
                 return;
             }
             alias = string.IsNullOrWhiteSpace(alias) ? null : alias.Trim();
-            if (!pinned && alias == null && slot == null)
+            if (!pinned && alias == null)
             {
                 _windowPreferences.Remove(row.HWnd);
                 RemoveProp(row.HWnd, _windowMarker);
@@ -73,7 +67,7 @@ namespace Switcheroo
                     NotifyWindowActionFailure("Could not update this window", "The window closed or access was denied.");
                     return;
                 }
-                _windowPreferences[row.HWnd] = new(row.OriginalProcessId, pinned, alias, slot);
+                _windowPreferences[row.HWnd] = new(row.OriginalProcessId, pinned, alias);
             }
             ApplyWindowPreferences(row);
             ClearAppShortcut();
@@ -92,29 +86,7 @@ namespace Switcheroo
         private void PinWindow_Click(object sender, RoutedEventArgs e)
         {
             if (sender is MenuItem { DataContext: AppWindowViewModel row })
-                AfterRowMenu(() => SetWindowPreference(row, !row.WindowPinned, row.Alias, row.WindowShortcut));
-        }
-
-        private void PopulateWindowShortcuts(MenuItem parent, AppWindowViewModel row)
-        {
-            parent.Items.Clear();
-            var apps = AppShortcuts.Read(Settings.Default.AppShortcutProcesses);
-            foreach (int slot in AppShortcuts.DisplaySlots)
-            {
-                bool assigned = HasWindowShortcut(slot);
-                string occupant = apps[slot] ?? UiStrings.Get(assigned ? "Assigned to a window" : "Available");
-                var item = new MenuItem
-                {
-                    Header = string.Format(UiStrings.Get("{0} — {1}"), AppShortcuts.GetLabel(slot), occupant),
-                    IsEnabled = !assigned && apps[slot] == null,
-                    IsCheckable = row.WindowShortcut == slot, IsChecked = row.WindowShortcut == slot
-                };
-                item.Click += (_, _) => AfterRowMenu(() => SetWindowPreference(row, row.WindowPinned, row.Alias, slot));
-                parent.Items.Add(item);
-            }
-            var clear = new MenuItem { Header = UiStrings.Get("Clear window shortcut"), IsEnabled = row.WindowShortcut != null };
-            clear.Click += (_, _) => AfterRowMenu(() => SetWindowPreference(row, row.WindowPinned, row.Alias, null));
-            parent.Items.Add(clear);
+                AfterRowMenu(() => SetWindowPreference(row, !row.WindowPinned, row.Alias));
         }
 
         private void WindowAlias_Click(object sender, RoutedEventArgs e)
@@ -151,7 +123,7 @@ namespace Switcheroo
             try
             {
                 if (dialog.ShowDialog() == true)
-                    SetWindowPreference(row, row.WindowPinned, input.Text, row.WindowShortcut);
+                    SetWindowPreference(row, row.WindowPinned, input.Text);
             }
             finally { _confirmingShortcutReplacement = false; }
         }

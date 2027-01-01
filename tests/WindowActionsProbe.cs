@@ -48,7 +48,8 @@ internal static class WindowActionsProbe
             panel.UpdateLayout();
             var container = (ListBoxItem)fixtureList.ItemContainerGenerator.ContainerFromItem(row);
             var menu = container?.ContextMenu ?? throw new InvalidOperationException("The real window row did not expose a context menu.");
-            var shortcuts = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Tag, "AppShortcuts"));
+            var shortcuts = menu.Items.OfType<MenuItem>().Single(item => item.Tag is string tag && tag.Contains("Shortcut"));
+            Require(Equals(shortcuts.Tag, "AppShortcuts"), "the row offers only app shortcut assignment");
             Populate(row);
             var slots = shortcuts.Items.OfType<MenuItem>().ToArray();
             Require(slots.Length == 37 && Equals(slots[0].Header, "Alt+1 — Available") &&
@@ -189,7 +190,7 @@ internal static class WindowActionsProbe
             Require(search.Text == $"app:{key}" && FixtureRows().Length == 2, "Ctrl+G leaves search results flat");
             search.Clear();
             var pinned = FixtureRows().Single(item => item.HWnd == b);
-            type.GetMethod("SetWindowPreference", Hidden).Invoke(panel, [pinned, true, null, null]);
+            type.GetMethod("SetWindowPreference", Hidden).Invoke(panel, [pinned, true, null]);
             var other = Rows().Single(item => (item.HWnd == a || item.HWnd == c) && item.AppGroupLabel != null);
             var label = other.AppGroupLabel;
             GroupKey();

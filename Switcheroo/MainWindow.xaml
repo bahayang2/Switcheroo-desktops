@@ -550,11 +550,6 @@
                         </MenuItem>
                         <MenuItem Tag="PinWindow" Click="PinWindow_Click"/>
                         <MenuItem Tag="Alias" Header="{DynamicResource Ui.WindowAlias}" Click="WindowAlias_Click"/>
-                        <MenuItem Tag="WindowShortcut" Header="{DynamicResource Ui.WindowShortcut}" Style="{StaticResource CtxShortcutMenuItemStyle}">
-                            <MenuItem.Resources>
-                                <Style TargetType="MenuItem" BasedOn="{StaticResource CtxShortcutMenuItemStyle}"/>
-                            </MenuItem.Resources>
-                        </MenuItem>
                         <MenuItem Header="{DynamicResource Ui.SetAppShortcut}" Tag="AppShortcuts" Style="{StaticResource CtxShortcutMenuItemStyle}">
                             <MenuItem.Icon>
                                 <TextBlock Text="&#xE765;" FontFamily="Segoe MDL2 Assets" FontSize="14"/>

@@ -47,7 +47,7 @@ Avoid resizing rows or moving the search field when the selection changes.
 | Query edited | Best global match, rank and total; Tab cycles | Stale column selection |
 | Filter in progress | Matching choices with counts, removable applied terms | Rewriting unrelated text |
 | No matches | Clear search or remove a filter | Actions on hidden rows |
-| Window identified | Pin, alias or shortcut for this window | Inheriting data after close |
+| Window identified | Pin or alias for this window | Inheriting data after close |
 | Batch moved | Counts, retry failed selections, time-limited undo | Switching the current desktop |
 | Stable selection or hover | Delayed preview or title and app if unavailable | Updating while cycling |
 | Privacy mode | Anonymized titles | Thumbnails or aliases |

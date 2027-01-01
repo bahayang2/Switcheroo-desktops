@@ -27,7 +27,7 @@ namespace Switcheroo
 
         private bool HasSearchQuery => tb.IsEnabled && !string.IsNullOrWhiteSpace(tb.Text);
         private bool HasAltSearchAssignment =>
-            AppShortcuts.GetSlot(Key.S) is int slot && (HasWindowShortcut(slot) || AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot] != null);
+            AppShortcuts.GetSlot(Key.S) is int slot && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot] != null;
 
         private void FocusSearch()
         {
@@ -244,7 +244,6 @@ namespace Switcheroo
                     case "Alias":
                         item.IsEnabled = !TitleFormatter.Anonymize;
                         break;
-                    case "WindowShortcut": PopulateWindowShortcuts(item, row); break;
                     case "AppShortcuts": PopulateShortcutSlots(item, row); break;
                     case "MoveDesktop": PopulateMoveDestinations(item, row); break;
                     case "BringHere":
@@ -279,11 +278,10 @@ namespace Switcheroo
                 string label = AppShortcuts.GetLabel(slot);
                 var item = new MenuItem
                 {
-                    Header = string.Format(UiStrings.Get("{0} — {1}"), label, slots[slot] ??
-                        UiStrings.Get(HasWindowShortcut(slot) ? "Assigned to a window" : "Available")),
+                    Header = string.Format(UiStrings.Get("{0} — {1}"), label, slots[slot] ?? UiStrings.Get("Available")),
                     IsCheckable = slot == bound,
                     IsChecked = slot == bound,
-                    IsEnabled = slot != bound && !HasWindowShortcut(slot),
+                    IsEnabled = slot != bound,
                     ToolTip = slot == AppShortcuts.GetSlot(Key.S)
                         ? UiStrings.Get("Assigning Alt+S makes it an app shortcut in Alt+Tab. F3 always opens search.")
                         : null
@@ -356,7 +354,6 @@ namespace Switcheroo
             {
                 int assigned = Array.FindIndex(slots, app => app != null && AppShortcuts.AppComparer.Equals(row.AppKey, app));
                 row.AppShortcut = assigned >= 0 ? assigned : null;
-                row.ShortcutDigit = row.WindowShortcut ?? row.AppShortcut;
             }
             RefreshSearchChrome();
         }

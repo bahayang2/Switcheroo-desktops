@@ -60,16 +60,14 @@ namespace Switcheroo
             }
         }
 
-        private int? _shortcutDigit;
-        internal int? WindowShortcut { get; set; }
-        internal int? AppShortcut { get; set; }
-        internal int? ShortcutDigit
+        private int? _appShortcut;
+        internal int? AppShortcut
         {
-            get => _shortcutDigit;
+            get => _appShortcut;
             set
             {
-                if (_shortcutDigit == value) return;
-                _shortcutDigit = value;
+                if (_appShortcut == value) return;
+                _appShortcut = value;
                 PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
             }
         }
@@ -81,7 +79,7 @@ namespace Switcheroo
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ShortcutLabel)));
         }
 
-        public string ShortcutLabel => _jumpLabel ?? (ShortcutDigit is int slot ? AppShortcuts.GetLabel(slot) : null);
+        public string ShortcutLabel => _jumpLabel ?? (AppShortcut is int slot ? AppShortcuts.GetLabel(slot) : null);
 
         private string _appGroupLabel;
         public string AppGroupLabel

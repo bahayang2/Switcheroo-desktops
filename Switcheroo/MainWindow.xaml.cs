@@ -493,7 +493,7 @@ namespace Switcheroo
 
             var slot = AppShortcuts.GetSlot(key);
             // Preserve Alt+N for opening a new instance unless the user assigned the key.
-            return key == Key.N && !HasWindowShortcut(slot.Value) && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot.Value] == null
+            return key == Key.N && AppShortcuts.Read(Settings.Default.AppShortcutProcesses)[slot.Value] == null
                 ? null : slot;
         }
 
@@ -501,14 +501,13 @@ namespace Switcheroo
         {
             _shortcutAttempted = true;
             // Rank observed foreground windows first, then use the normal Windows window order for unobserved ones.
-            var matches = _unfilteredWindowList.Where(row => (row.AppShortcut == digit || row.WindowShortcut == digit)
-                && row.IsOriginalWindowOpen && (row.WindowShortcut != digit || HasWindowShortcut(digit)))
+            var matches = _unfilteredWindowList.Where(row => row.AppShortcut == digit && row.IsOriginalWindowOpen)
                 .OrderBy(row =>
                 {
                     int index = _recentForegroundWindows.IndexOf((row.HWnd, row.OriginalProcessId));
                     return index < 0 ? int.MaxValue : index;
                 }).ToList();
-            int previous = _shortcutTarget?.AppShortcut == digit || _shortcutTarget?.WindowShortcut == digit
+            int previous = _shortcutTarget?.AppShortcut == digit
                 ? matches.FindIndex(row => row.HWnd == _shortcutTarget.HWnd) : -1;
             _shortcutTarget = null;
             if (matches.Count == 0)
@@ -523,8 +522,7 @@ namespace Switcheroo
                 var pid = target.OriginalProcessId;
                 tb.Clear(); // TextChanged restores the unfiltered rows.
                 _shortcutAttempted = true;
-                target = _unfilteredWindowList.Find(row => row.HWnd == handle && row.OriginalProcessId == pid &&
-                    (row.WindowShortcut == digit || row.AppShortcut == digit));
+                target = _unfilteredWindowList.Find(row => row.HWnd == handle && row.OriginalProcessId == pid && row.AppShortcut == digit);
                 list = target == null ? null : _visibleListBoxes.FirstOrDefault(box => box.Items.Contains(target));
             }
             if (list == null && target != null)

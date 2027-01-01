@@ -35,6 +35,12 @@ internal static class SearchUxProbe
             foreach (var window in fixtures) window.Show();
             fixtures[1].WindowState = WindowState.Minimized;
             ProbeProgram.ShowPanel(panel, activate: false);
+            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+            var handles = fixtures.Select(f => new WindowInteropHelper(f).Handle).ToArray();
+            // Unrelated desktop titles can fuzzy-match even the full fixture term.
+            void LimitToFixtures() => ((List<AppWindowViewModel>)Field("_unfilteredWindowList"))
+                .RemoveAll(row => !handles.Contains(row.HWnd));
+            LimitToFixtures();
             var search = (TextBox)panel.FindName("tb");
             var rankLabel = (TextBlock)panel.FindName("SearchRank");
             foreach (var theme in new[] { "Light", "Dark" })
@@ -81,10 +87,8 @@ internal static class SearchUxProbe
                 privacyButton.IsChecked = false;
             }
             Console.WriteLine("PASS: captured panel states");
-            const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
             object Field(string name) => typeof(MainWindow).GetField(name, hidden).GetValue(panel);
             object Call(string name, params object[] args) => typeof(MainWindow).GetMethod(name, hidden).Invoke(panel, args);
-            var handles = fixtures.Select(f => new WindowInteropHelper(f).Handle).ToArray();
             var ranked = (List<AppWindowViewModel>)Field("_rankedMatches");
             IntPtr Selected() => (IntPtr)Call("GetSelectedWindowHandle");
             void Check(bool ok, string text)
@@ -433,18 +437,19 @@ internal static class SearchUxProbe
                 "minimized filter combines with desktop and process without restoring the window");
             fixtures[1].WindowState = WindowState.Normal;
             search.Clear();
+            LimitToFixtures();
             search.Text = term + " is:restored";
             Check(ranked.Count == 4 && ranked.All(row => !row.IsMinimized), "refresh recognizes restored windows");
             preference = ranked.Single(row => row.HWnd == handles[2]);
-            Call("SetWindowPreference", preference, true, "WorkBudget", 7);
+            Call("SetWindowPreference", preference, true, "WorkBudget");
             fixtures[2].Title = "Title changed";
             search.Clear();
             search.Text = "changed workbudget";
             Check(ranked.Count == 1 && ranked[0].FormattedTitle == "<Bold>WorkBudget</Bold> — Title <Bold>changed</Bold>",
                 "alias and title are both searchable and highlighted");
             search.Text = "is:pinned WorkBudget";
-            Check(ranked.Count == 1 && Selected() == handles[2] && ranked[0].ShortcutLabel == "Alt+7" &&
-                ranked[0].FormattedTitle.Contains("Title changed"), "a pin, alias and shortcut survive a title change and reload");
+            Check(ranked.Count == 1 && Selected() == handles[2] && ranked[0].FormattedTitle.Contains("Title changed"),
+                "a pin and alias survive a title change and reload");
             TitleFormatter.Anonymize = true;
             Call("FilterList", search.Text);
             Check(ranked.Count == 0, "anonymous mode excludes alias searches");
@@ -457,7 +462,7 @@ internal static class SearchUxProbe
             Check(panel.IsVisible && panel.Opacity == 1 && search.Text == "app:Switcheroo" && Selected() != IntPtr.Zero &&
                 ranked.All(row => row.HWnd != handles[2]), "stale Enter restores the panel, query and next valid selection");
             search.Clear();
-            Check(!(bool)Call("HasWindowShortcut", 7) && ((System.Collections.IDictionary)Field("_windowPreferences")).Count == 0,
+            Check(((System.Collections.IDictionary)Field("_windowPreferences")).Count == 0,
                 "closed windows release temporary preferences");
             fixtures[0].Title = "ControlTitle & notes\u0001";
             search.Text = "ControlTitle";

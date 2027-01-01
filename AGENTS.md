@@ -6,7 +6,7 @@
 
 ## 固定本機建置目錄
 
-本機建置一律使用專案工作樹以外的 `C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild`。每次重複使用同一個根目錄及固定子目錄：`portable\build` 放可攜版編譯產物、`portable\publish` 放可攜版發佈檔、`tests\build` 放測試編譯產物、`tests\probes` 放整合探針、`tests\results` 放測試結果、`tests\captures` 放測試截圖。使用 `--artifacts-path` 指定編譯產物目錄，避免在工作樹內產生 `bin`、`obj`；不依日期、時間戳、GUID 或執行次數建立目錄。
+本機建置一律使用專案工作樹以外的 `C:\Users\baha\AppData\Local\SwitcherooDesktopsBuild`。每次重複使用同一個根目錄及固定子目錄：`portable\build` 放可攜版編譯產物、`portable\publish` 放可攜版發佈檔、`tests\build` 放測試編譯產物、`tests\probes` 放整合探針、`tests\results` 放測試結果、`tests\captures` 放測試截圖。使用 `--artifacts-path` 指定編譯產物目錄，避免在工作樹內產生 `bin`、`obj`；新版原地覆蓋舊產物，不依版本、分支、日期、時間戳、GUID 或測試次數建立目錄。乾淨建置也只清理對應的固定子目錄並在原處重建。
 
 同一固定子目錄的建置、發佈與驗證應依序執行。發佈前只清空該次使用的固定發佈子目錄，避免把上次留下的檔案交付出去；重用編譯子目錄，加快增量建置。使用者設定、交付檔案及回復備份不放在可清空的建置目錄內。
 

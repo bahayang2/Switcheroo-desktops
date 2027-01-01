@@ -90,7 +90,7 @@ internal static class VisualCaptureProbe
                 var row = new AppWindowViewModel(window) { FormattedTitle = Titles[i], FormattedProcessTitle = Processes[i] };
                 row.ApplyHighlight(rules.FirstOrDefault(rule => rule.Argument == Processes[i]));
                 Property(row, "IsPinned").SetValue(row, i == 0);
-                Property(row, "ShortcutDigit").SetValue(row, i switch { 0 or 2 => 0, 1 => 2, 4 => 4, _ => (int?)null });
+                Property(row, "AppShortcut").SetValue(row, i switch { 0 or 2 => 0, 1 => 2, 4 => 4, _ => (int?)null });
                 // The display/process labels are fixtures; the actual Win32 title is used by search.
                 Require(row.WindowTitle == Titles[i], "Owned HWND lost its fixture title.");
                 rows.Add(row);
