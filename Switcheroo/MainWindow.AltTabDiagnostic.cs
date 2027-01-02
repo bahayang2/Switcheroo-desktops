@@ -110,7 +110,7 @@ namespace Switcheroo
             }
             BeginAltTabDiagnosticGesture(capture);
             capture.Accepted = true;
-            capture.Record($"Tab accepted: Ctrl={e.CtrlDown}, Shift={e.ShiftDown}, panel visible={IsVisible}");
+            capture.Record($"Tab accepted: Ctrl={e.CtrlDown}, Shift={e.ShiftDown}, CapsLock={e.CapsLockOn}, panel visible={IsVisible}");
         }
 
         private static IntPtr CurrentAltTabDiagnosticForeground() => SystemWindow.ForegroundWindow.HWnd;

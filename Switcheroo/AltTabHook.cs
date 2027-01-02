@@ -37,6 +37,8 @@ namespace Switcheroo
     {
         public bool CtrlDown { get; set; }
         public bool ShiftDown { get; set; }
+        internal bool CapsLockOn { get; init; }
+        internal bool Reverse => ShiftDown || (CapsLockOn && !CtrlDown);
         public bool Handled { get; set; }
         internal SystemWindow Foreground { get; init; }
     }
@@ -155,7 +157,8 @@ namespace Switcheroo
                 _ui.BeginInvoke(new Action(() => { if (!_disposed) Released?.Invoke(ctrl); }));
             }
             else if (key == Keys.Tab && keyboardMessage.Message is WM_KEYDOWN or WM_SYSKEYDOWN && IsKeyDown(_altKey))
-                handled = OnPressed(IsKeyDown(_leftShiftKey) || IsKeyDown(_rightShiftKey), IsKeyDown(_ctrlKey)).Handled;
+                handled = OnPressed(IsKeyDown(_leftShiftKey) || IsKeyDown(_rightShiftKey),
+                    IsKeyDown(_ctrlKey), Control.IsKeyLocked(Keys.CapsLock)).Handled;
         }
 
         private void OnSameAppMessage(LowLevelMessage message, ref bool handled)
@@ -210,9 +213,9 @@ namespace Switcheroo
             return (keyboardKey.AsyncState & 32768) != 0;
         }
 
-        private AltTabHookEventArgs OnPressed(bool shiftDown, bool ctrlDown)
+        private AltTabHookEventArgs OnPressed(bool shiftDown, bool ctrlDown, bool capsLockOn)
         {
-            var args = new AltTabHookEventArgs { ShiftDown = shiftDown, CtrlDown = ctrlDown,
+            var args = new AltTabHookEventArgs { ShiftDown = shiftDown, CtrlDown = ctrlDown, CapsLockOn = capsLockOn,
                 Foreground = SystemWindow.ForegroundWindow };
             var handler = Pressed;
             if (!_enabled || handler == null || AcceptForeground?.Invoke(args.Foreground) == false)

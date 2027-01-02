@@ -23,6 +23,8 @@ When upgrading a portable copy, exit Switcheroo first. Extract into a clean fold
 
 Right-click the tray icon and choose **Options**. Under **Appearance**, choose English or Traditional Chinese and a light, dark or system theme. Under **Controls**, change the activation shortcut or enable **Replace the Windows Alt+Tab switcher**. By default, Windows keeps its own Alt+Tab.
 
+With the replacement enabled, `Alt+Tab` selects the next window when Caps Lock is off and the previous window when it is on. Toggle Caps Lock while holding Alt to change direction on the next Tab press. `Alt+Shift+Tab` always selects the previous window.
+
 ## Find a window
 
 Try `atlas agenda` with the sample windows above. This narrows the list to **Atlas — Conference agenda**. Words can appear in any order, and the search checks titles, aliases and process names.

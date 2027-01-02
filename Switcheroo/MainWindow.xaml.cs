@@ -1759,7 +1759,7 @@ namespace Switcheroo
                 _foregroundWindow = foreground;
                 var cursorMonitor = MonitorHelper.GetMonitorFromCursor();
                 RememberForeground(_foregroundWindow?.HWnd ?? IntPtr.Zero);
-                LoadData(e.ShiftDown ? InitialFocus.PreviousItem : InitialFocus.NextItem, cursorMonitor);
+                LoadData(e.Reverse ? InitialFocus.PreviousItem : InitialFocus.NextItem, cursorMonitor);
                 _openedByAltTab = true;
                 tb.IsEnabled = true;
                 ActivateAndFocusMainWindow();
@@ -1776,7 +1776,7 @@ namespace Switcheroo
             }
             else
             {
-                if (e.ShiftDown)
+                if (e.Reverse)
                 {
                     PreviousItem();
                 }

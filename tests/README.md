@@ -111,6 +111,11 @@ checks that closed windows leave no icon or executable path entries after a
 reload and that a live window retains both.
 It does not send global input or change virtual desktops.
 
+Run `& $probe app-shortcuts --caps-lock` on an unlocked desktop without other input.
+It temporarily toggles the system Caps Lock state on owned windows and restores it
+on exit. It checks the first Alt+Tab in both directions, changes direction while
+Alt stays down, wraps three owned rows and verifies the foreground on release.
+
 Run `window-actions` on an unlocked desktop without other input. It sends
 Ctrl+G only with the probe panel in front and its search box focused. It checks
 shortcut assignments and persistence, grouping, structured filters and

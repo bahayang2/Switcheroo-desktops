@@ -25,7 +25,7 @@ internal static class AppShortcutProbe
     private const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
     private const string Setting = "AppShortcutProcesses";
 
-    internal static int Run(bool plainAltTab = false)
+    internal static int Run(bool plainAltTab = false, bool capsLock = false)
     {
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, RedirectStandardInput = true };
         start.ArgumentList.Add(typeof(AppShortcutProbe).Assembly.Location);
@@ -92,6 +92,66 @@ internal static class AppShortcutProbe
 
                 settings["AltTabHook"] = true;
                 IntPtr Selected() => (IntPtr)selected.Invoke(panel, null);
+                if (capsLock)
+                {
+                    settings["AutoSwitch"] = true;
+                    settings["GroupAppWindows"] = false;
+                    bool original = Locked();
+                    try
+                    {
+                        foreach (bool start in new[] { original, !original })
+                        {
+                            await Activate(a, ah);
+                            await SetLock(start);
+                            await OpenFrom(ah);
+                            var lists = (System.Collections.IList)type.GetField("_visibleListBoxes", Hidden).GetValue(panel);
+                            var list = (ListBox)lists[(int)type.GetField("_activeColumnIndex", Hidden).GetValue(panel)];
+                            Require(list.Items.Count >= 3 && list.SelectedIndex == (start ? list.Items.Count - 1 : 1),
+                                $"initial CapsLock={start}: selected {list.SelectedIndex} of {list.Items.Count}");
+                            Console.WriteLine($"PASS: initial CapsLock={start}: row {list.SelectedIndex} of {list.Items.Count}");
+                            var originalRows = list.ItemsSource;
+                            list.ItemsSource = list.Items.OfType<AppWindowViewModel>()
+                                .Where(row => row.HWnd == ah || row.HWnd == bh || row.HWnd == c)
+                                .OrderByDescending(row => row.HWnd == ah).ToArray();
+                            Require(list.Items.Count == 3, "all three owned windows share a desktop");
+                            list.SelectedIndex = 0;
+                            foreach (var (on, expected) in new[] { (true, 2), (true, 1), (false, 2), (false, 0), (true, 2) })
+                            {
+                                await SetLock(on);
+                                Require(IsPanelForeground() && (alt.AsyncState & 0x8000) != 0, "same panel with Alt held");
+                                Tap(Keys.Tab);
+                                await WaitFor(() => list.SelectedIndex == expected, $"CapsLock={on}: expected row {expected}");
+                                Require(Locked() == on && !leakedTab, "Tab preserves Caps Lock and is suppressed");
+                                Console.WriteLine($"PASS: held Alt, CapsLock={on}: row {list.SelectedIndex}");
+                            }
+                            var target = Selected();
+                            Require(IsPanelForeground() && (target == bh || target == c), "only commit a different owned fixture");
+                            alt.Release();
+                            held = false;
+                            await WaitFor(() => !panel.IsVisible && GetForegroundWindow() == target, "Alt release commits reverse selection");
+                            list.ItemsSource = originalRows;
+                            Console.WriteLine("PASS: Alt release foregrounds a different selected fixture and dismisses the panel");
+                        }
+                    }
+                    finally
+                    {
+                        if (Locked() != original)
+                        {
+                            if (!IsPanelForeground()) await Activate(a, ah);
+                            await SetLock(original);
+                        }
+                    }
+                    return;
+
+                    static bool Locked() => System.Windows.Forms.Control.IsKeyLocked(Keys.CapsLock);
+                    async Task SetLock(bool on)
+                    {
+                        if (Locked() == on) return;
+                        Require(IsPanelForeground() || GetForegroundWindow() == ah, "toggle Caps Lock only on an owned window");
+                        Tap(Keys.CapsLock);
+                        await WaitFor(() => Locked() == on, $"Windows Caps Lock={on}");
+                    }
+                }
                 if (plainAltTab)
                 {
                     settings["AutoSwitch"] = true;
@@ -137,15 +197,17 @@ internal static class AppShortcutProbe
                             .Where(row => row.HWnd == c || row.HWnd == ah || row.HWnd == bh).ToArray();
                         Require(list.Items.Count == 3, "all three owned windows share a desktop");
                         list.SelectedIndex = 0;
+                        int step = System.Windows.Forms.Control.IsKeyLocked(Keys.CapsLock) ? -1 : 1;
+                        int expectedIndex = 0;
                         for (int i = 1; i < presses; i++)
                         {
                             Require(IsPanelForeground(), $"only send Tab to the foreground probe panel; leaked={leakedTab}\n" + string.Join("\n", trace));
                             Tap(Keys.Tab);
-                            int expectedIndex = i % list.Items.Count;
+                            expectedIndex = (expectedIndex + step + list.Items.Count) % list.Items.Count;
                             if (!rapid)
                                 await WaitFor(() => list.SelectedIndex == expectedIndex, $"Alt+Tab advances on press {i + 1}");
                         }
-                        var target = ((AppWindowViewModel)list.Items[(presses - 1) % list.Items.Count]).HWnd;
+                        var target = ((AppWindowViewModel)list.Items[expectedIndex]).HWnd;
                         Require(target == ah || target == bh || target == c, "only commit an owned fixture");
                         bool suppressed = false;
                         void Filter(ref MSG message, ref bool handled)

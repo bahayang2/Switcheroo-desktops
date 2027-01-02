@@ -21,6 +21,8 @@
 
 在系統匣圖示按右鍵，開啟「**選項**」。在「**外觀**」可切換繁體中文或英文，並選擇淺色、深色或跟隨系統。預設保留 Windows 原生的 Alt+Tab；若要改用 Switcheroo，請到「**操作**」勾選「**取代 Windows Alt+Tab 視窗切換器**」，也可在這裡變更啟動快速鍵。
 
+啟用替代功能後，`Alt+Tab` 在 Caps Lock 關閉時選取下一個視窗，開啟時選取上一個。按住 Alt 期間切換 Caps Lock，下一次按 Tab 就會改變方向。`Alt+Shift+Tab` 一律選取上一個視窗。
+
 ## 搜尋視窗
 
 以上圖為例，輸入 `atlas agenda` 就能找到 **Atlas — Conference agenda**。關鍵字不必依照標題順序輸入，也可以比對視窗別名和處理程序名稱。

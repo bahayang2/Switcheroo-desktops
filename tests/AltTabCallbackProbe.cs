@@ -46,19 +46,31 @@ internal static class AltTabCallbackProbe
             var hook = type.GetField("_altTabHook", hidden).GetValue(panel);
             var native = hook.GetType().GetMethod("OnMessageIntercepted", hidden);
             var press = hook.GetType().GetMethod("OnPressed", hidden)
-                .CreateDelegate<Func<bool, bool, AltTabHookEventArgs>>(hook);
+                .CreateDelegate<Func<bool, bool, bool, AltTabHookEventArgs>>(hook);
             list.SelectedIndex = last;
-            if (press(false, false).Handled)
+            if (press(false, false, true).Handled)
                 throw new InvalidOperationException("Disabled replacement must pass Tab through to Windows.");
             settings["AltTabHook"] = true;
             try
             {
-                if (!press(false, false).Handled || list.SelectedIndex != last)
+                if (!press(false, false, false).Handled || list.SelectedIndex != last)
                     throw new InvalidOperationException("Windows must receive the handled decision before UI navigation runs.");
                 Release(Keys.LMenu);
                 if (!panel.IsVisible || list.SelectedIndex != 0)
                     throw new InvalidOperationException("Queued Tab did not advance before fast Alt release.");
                 Console.WriteLine("PASS: synchronous suppression and queued Tab with fast Alt release");
+                foreach (var (shift, ctrl, caps, expected) in new[]
+                {
+                    (false, false, true, last), (false, false, false, 0),
+                    (true, false, true, last), (false, true, true, 0)
+                })
+                {
+                    var args = press(shift, ctrl, caps);
+                    Drain();
+                    if (!args.Handled || args.ShiftDown != shift || !panel.IsVisible || list.SelectedIndex != expected)
+                        throw new InvalidOperationException($"CapsLock={caps}, Shift={shift}, Ctrl={ctrl}: expected {expected}, got {list.SelectedIndex}");
+                    Console.WriteLine($"PASS: CapsLock={caps}, Shift={shift}, Ctrl={ctrl}: row {expected}");
+                }
             }
             finally { settings["AltTabHook"] = false; }
             list.SelectedItems.Clear();
